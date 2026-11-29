@@ -4,6 +4,7 @@ Plugd shows the newest section in its update window and in "What's New" after an
 Keep each line plain text, one change per "- " line.
 
 ## 0.3.8
+- Plugd's code is now under the GPL-3.0 license. Versions up to 0.3.7 stay MIT.
 - Engine codes now shows the car's self-checks: how many have finished since the last clear, and which are still waiting.
 - New Copy button on Engine codes: the codes, their meanings and the saved readings as text, ready to send to a mechanic.
 - If your adapter is plugged in but macOS has no driver for its chip, Plugd now says so and links to the driver, instead of "No adapter plugged in".

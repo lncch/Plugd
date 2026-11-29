@@ -248,7 +248,7 @@ struct PlugdCommands: Commands {
     static func showAbout() {
         let text = """
         Runs FORScan on Macs with Wine.
-        Open source under the MIT license.
+        Open source under the GPL-3.0 license.
         github.com/lncch/Plugd
 
         FORScan is made by Alexey Savin (forscan.org).

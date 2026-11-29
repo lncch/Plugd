@@ -1,0 +1,9 @@
+Plugd
+Copyright (c) 2026 Almoayyad Abuljdail
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License, version 3, as published by the
+Free Software Foundation. It comes with no warranty. See LICENSE for the terms.
+
+Versions up to 0.3.7 were released under the MIT License.
+FORScan, Wine, innoextract and Sparkle keep their own licenses (see THIRD_PARTY.md).
