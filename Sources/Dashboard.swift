@@ -174,7 +174,7 @@ private struct Gauge: View {
 }
 
 /// A plain line of the recent values, scaled to its own lowest and highest.
-private struct Sparkline: View {
+struct Sparkline: View {
     let values: [Double]
 
     var body: some View {

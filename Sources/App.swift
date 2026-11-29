@@ -17,6 +17,15 @@ enum OS {
 @main
 enum Launcher {
     @MainActor static func main() {
+        // Arabic texts alone leave the window left to right (sidebar on the left). These two macOS switches
+        // turn the whole app around: window, menus, alerts and every page.
+        // They only count as launch arguments, so they are added to that list here; nothing is saved.
+        if Settings.rightToLeft {
+            var args = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+            args["AppleTextDirection"] = true
+            args["NSForceRightToLeftWritingDirection"] = true
+            UserDefaults.standard.setVolatileDomain(args, forName: UserDefaults.argumentDomain)
+        }
         // Test hook: run the whole setup with no window, print the log, exit.
         if CommandLine.arguments.contains("--headless-setup") {
             let e = Engine()
@@ -327,7 +336,7 @@ struct ContentView: View {
     @AppStorage("seenWelcome") private var seenWelcome = false
     /// The version whose What's New was last shown; a new version shows it once.
     @AppStorage("whatsNewSeen") private var whatsNewSeen = ""
-    @State private var showWhatsNew = false
+    @State private var showWhatsNew = ProcessInfo.processInfo.environment["PLUGD_WHATSNEW"] != nil
     // PLUGD_PAGE opens a page directly, for screenshots.
     @State private var page: Page? = Page(rawValue: ProcessInfo.processInfo.environment["PLUGD_PAGE"] ?? "") ?? .home
     @State private var dropTargeted = false
@@ -1055,7 +1064,8 @@ private struct FreezeView: View {
                 ForEach(ELM.pids.filter { freeze.values[$0.id] != nil }, id: \.id) { pid in
                     HStack(spacing: 4) {
                         Text(LocalizedStringKey(pid.name)).foregroundStyle(.secondary)
-                        Text("\(pid.format(freeze.values[pid.id] ?? 0)) \(pid.unit)").monospacedDigit()
+                        // The marks keep "40 %" in that order when the page is Arabic.
+                        Text(verbatim: "\u{200E}\(pid.format(freeze.values[pid.id] ?? 0)) \(pid.unit)\u{200E}").monospacedDigit()
                     }
                     .font(.caption)
                 }

@@ -14,6 +14,32 @@ enum Settings {
     static let wifiChoice = "wifi", wifiDefault = "192.168.0.10:35000"
     static var wifiAddress: String { UserDefaults.standard.string(forKey: "wifiAddress") ?? wifiDefault }
 
+    /// The language picked for Plugd alone ("en", "ar"), or "" to follow the Mac. macOS reads it when the app starts.
+    static var language: String {
+        get {
+            let own = Bundle.main.bundleIdentifier.flatMap { UserDefaults.standard.persistentDomain(forName: $0) }
+            return (own?["AppleLanguages"] as? [String])?.first.map { String($0.prefix(2)) } ?? ""
+        }
+        set {
+            if newValue.isEmpty { UserDefaults.standard.removeObject(forKey: "AppleLanguages") }
+            else { UserDefaults.standard.set([newValue], forKey: "AppleLanguages") }
+        }
+    }
+
+    /// True when Plugd's texts are in a right-to-left language (Arabic).
+    static var rightToLeft: Bool {
+        Locale.characterDirection(forLanguage: Bundle.main.preferredLocalizations.first ?? "en") == .rightToLeft
+    }
+
+    /// Quits, then opens Plugd again a moment later, so the old copy is gone before the new one starts.
+    static func reopen() {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        try? p.run()
+        NSApp.terminate(nil)
+    }
+
     static func applyDock() {
         NSApp.setActivationPolicy(showDock ? .regular : .accessory)
     }
@@ -36,6 +62,8 @@ struct SettingsPage: View {
     @AppStorage("wifiAddress") private var wifiAddress = Settings.wifiDefault
     @State private var openAtLogin = Settings.openAtLogin
     @State private var loginError: String?
+    @State private var language = Settings.language
+    private let languageAtStart = Settings.language
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -54,6 +82,17 @@ struct SettingsPage: View {
                     .disabled(!showMenuBar)
                 Divider()
             }
+            row("Language", language == languageAtStart ? "Plugd follows your Mac's language unless you pick one here." : "Reopen Plugd to change the language.") {
+                if language != languageAtStart { Button("Reopen Plugd") { Settings.reopen() } }
+                Picker("Language", selection: $language) {
+                    Text("Same as the Mac").tag("")
+                    Text(verbatim: "English").tag("en")
+                    Text(verbatim: "العربية").tag("ar")
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+            Divider()
             row("Check for updates", "When Plugd starts, it looks at forscan.org and GitHub and tells you when a new FORScan or Plugd is out.", isOn: $checkUpdates)
             Divider()
             row("Adapter", "Automatic finds USB adapters, and paired Bluetooth ones with OBD in the name. Pick yours if Plugd misses it.") {
@@ -94,6 +133,7 @@ struct SettingsPage: View {
             Settings.applyDock()
         }
         .onChange(of: checkUpdates) { on in Updater.shared.setAutomatic(on) }
+        .onChange(of: language) { Settings.language = $0 }
         .onChange(of: showDock) { _ in
             Settings.applyDock()
             // Leaving the Dock moves the window behind other apps; bring it back.
