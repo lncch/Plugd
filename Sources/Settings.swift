@@ -10,6 +10,9 @@ enum Settings {
     static var checkUpdates: Bool { on("checkUpdates") }
     /// A /dev name like "cu.OBDLinkMXPlus"; empty means find the adapter automatically.
     static var adapterPort: String { UserDefaults.standard.string(forKey: "adapterPort") ?? "" }
+    /// "wifi" in adapterPort means a Wi-Fi adapter at this address.
+    static let wifiChoice = "wifi", wifiDefault = "192.168.0.10:35000"
+    static var wifiAddress: String { UserDefaults.standard.string(forKey: "wifiAddress") ?? wifiDefault }
 
     static func applyDock() {
         NSApp.setActivationPolicy(showDock ? .regular : .accessory)
@@ -30,6 +33,7 @@ struct SettingsPage: View {
     @AppStorage("checkUpdates") private var checkUpdates = true
     @AppStorage("seenWelcome") private var seenWelcome = false
     @AppStorage("adapterPort") private var adapterPort = ""
+    @AppStorage("wifiAddress") private var wifiAddress = Settings.wifiDefault
     @State private var openAtLogin = Settings.openAtLogin
     @State private var loginError: String?
 
@@ -56,9 +60,20 @@ struct SettingsPage: View {
                 Picker("Adapter", selection: $adapterPort) {
                     Text("Automatic").tag("")
                     ForEach(portChoices, id: \.self) { Text($0.dropFirst(3)).tag($0) }
+                    Divider()
+                    Text("Wi-Fi adapter").tag(Settings.wifiChoice)
                 }
                 .labelsHidden()
                 .fixedSize()
+            }
+            if adapterPort == Settings.wifiChoice {
+                row("Wi-Fi adapter address", ELM.tcpAddress(wifiAddress) == nil
+                    ? "That is not an address. It looks like 192.168.0.10:35000."
+                    : "Join the adapter's Wi-Fi network first. Most adapters use 192.168.0.10:35000. In FORScan, set the connection type to WiFi yourself.") {
+                    TextField(Settings.wifiDefault, text: $wifiAddress)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 190)
+                }
             }
             Divider()
             row("Remove Wine and FORScan", "Frees about 1 GB. Do this before you delete Plugd. Your files and backups in Documents/Plugd stay.") {
@@ -91,18 +106,18 @@ struct SettingsPage: View {
     /// Ports on this Mac now, plus the saved choice if its adapter isn't paired at the moment.
     private var portChoices: [String] {
         let ports = Engine.serialPorts((try? FileManager.default.contentsOfDirectory(atPath: "/dev")) ?? [])
-        return adapterPort.isEmpty || ports.contains(adapterPort) ? ports : ports + [adapterPort]
+        return adapterPort.isEmpty || adapterPort == Settings.wifiChoice || ports.contains(adapterPort) ? ports : ports + [adapterPort]
     }
 
     private func row(_ title: String, _ detail: String, isOn: Binding<Bool>) -> some View {
-        row(title, detail) { Toggle(title, isOn: isOn).toggleStyle(.switch).labelsHidden() }
+        row(title, detail) { Toggle(LocalizedStringKey(title), isOn: isOn).toggleStyle(.switch).labelsHidden() }
     }
 
     private func row<Control: View>(_ title: String, _ detail: String, @ViewBuilder control: () -> Control) -> some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(LocalizedStringKey(title))
+                Text(LocalizedStringKey(detail)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             control()
@@ -116,7 +131,7 @@ struct SettingsPage: View {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             loginError = nil
         } catch {
-            loginError = "macOS said no: \(error.localizedDescription). Move Plugd to Applications and try again."
+            loginError = String(format: L("macOS said no: %@. Move Plugd to Applications and try again."), error.localizedDescription)
         }
         openAtLogin = Settings.openAtLogin
     }

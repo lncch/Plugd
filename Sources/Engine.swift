@@ -43,11 +43,18 @@ final class Engine: ObservableObject {
     @Published var files: [URL] = []
     @Published var adapter: ELM.Info?    // read while FORScan is closed
     @Published var chip: String?
+    @Published var driverMissing: String?   // chip name: on USB, but macOS made no port
+    var chipWithoutPort: String?
+    private var polling = false
+    private var warmTask: Task<Void, Never>?
+    private(set) var warmed = false
+    var warmTaskRunning: Bool { warmTask != nil }
     @Published var serialBusy = false
     @Published var portHeld = false
     @Published var codes: ELM.Codes?
     @Published var codesCheckedAt: Date?
     @Published var freeze: ELM.Freeze?
+    @Published var readiness: ELM.Readiness?
     /// Dashboard recording: CSV rows since the start time.
     @Published var recordingSince: Date?
     var recordRows: [String] = []
@@ -59,6 +66,8 @@ final class Engine: ObservableObject {
     /// Dashboard: latest value per mode-01 PID, the PIDs the car supports, and the reading loop.
     @Published var live: [UInt8: Double] = [:]
     @Published var liveSupported: [UInt8]?
+    /// The last two minutes or so of each reading, for the small line under it. Redrawn with `live`.
+    var history: [UInt8: [Double]] = [:]
     @Published var liveError: String?
     var liveTask: Task<Void, Never>?
     @Published var license: License?
@@ -97,7 +106,7 @@ final class Engine: ObservableObject {
         poll()
         if Settings.checkUpdates { Task { await checkForscanUpdate() } }
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.poll() }
+            Task { @MainActor in self?.pollInBackground() }
         }
     }
 
@@ -111,19 +120,63 @@ final class Engine: ObservableObject {
         forscan = fm.fileExists(atPath: forscanExe.path) ? .done : .waiting
     }
 
-    func poll() {
-        let oldPort = port, wasRunning = running
-        defer { pollChanged(oldPort: oldPort, wasRunning: wasRunning) }
+    /// What one poll finds out. Gathering it runs two lsof commands, so the timer does it off the main thread.
+    struct Snapshot: Sendable {
+        var port: String?
+        var running: Bool
+        var portHeld: Bool
+    }
+
+    /// `wifi` is the Wi-Fi adapter's address. `keep` is the Wi-Fi port to keep without asking the adapter again:
+    /// Wi-Fi adapters take one connection at a time, so Plugd must not knock while it or FORScan is talking to one.
+    nonisolated static func snapshot(chosen: String, wifi: String, keep: String?, forscanDir: URL) -> Snapshot {
+        let running = forscanRunning(in: forscanDir)
+        let port: String?
         // PLUGD_PORT lets a test use a fake adapter (e.g. ELM327-emulator's pty).
         if let fake = ProcessInfo.processInfo.environment["PLUGD_PORT"] {
             port = fake
+        } else if chosen == Settings.wifiChoice {
+            let path = ELM.tcpAddress(wifi).map { "tcp:\($0.host):\($0.port)" }
+            port = path.flatMap { $0 == keep || running || ELM.reachable($0) ? $0 : nil }
         } else {
             let names = (try? FileManager.default.contentsOfDirectory(atPath: "/dev")) ?? []
-            port = Self.pickPort(names, chosen: Settings.adapterPort)
+            port = pickPort(names, chosen: chosen)
         }
-        running = Self.forscanRunning(in: forscanDir)
-        if !serialBusy { portHeld = Self.portHeld(port) }
+        return Snapshot(port: port, running: running, portHeld: portHeld(port))
+    }
+
+    nonisolated static func isWiFi(_ port: String) -> Bool { port.hasPrefix("tcp:") }
+
+    /// The Wi-Fi port Plugd itself is using right now, if any.
+    private var wifiInUse: String? { serialBusy ? port.flatMap { Self.isWiFi($0) ? $0 : nil } : nil }
+
+    /// Publishes only what changed: setting a @Published value redraws every view, even with the same value.
+    private func apply(_ s: Snapshot, serialWasBusy: Bool) {
+        let oldPort = port, wasRunning = running
+        if port != s.port { port = s.port }
+        if running != s.running { running = s.running }
+        // While Plugd itself has the port open, lsof reports Plugd: skip that answer.
+        if !serialWasBusy, !serialBusy, portHeld != s.portHeld { portHeld = s.portHeld }
+        checkDriver()
         refreshFiles()
+        pollChanged(oldPort: oldPort, wasRunning: wasRunning)
+    }
+
+    /// Polls now and waits for the answer. For code that needs the new state on the next line.
+    func poll() {
+        apply(Self.snapshot(chosen: Settings.adapterPort, wifi: Settings.wifiAddress, keep: wifiInUse, forscanDir: forscanDir), serialWasBusy: serialBusy)
+    }
+
+    /// The timer's poll: the slow part runs off the main thread, so the window never stutters.
+    func pollInBackground() {
+        guard !polling else { return }
+        polling = true
+        let chosen = Settings.adapterPort, wifi = Settings.wifiAddress, keep = wifiInUse, dir = forscanDir, busy = serialBusy
+        Task {
+            let s = await Task.detached { Self.snapshot(chosen: chosen, wifi: wifi, keep: keep, forscanDir: dir) }.value
+            polling = false
+            apply(s, serialWasBusy: busy)
+        }
     }
 
     /// No idle sleep while FORScan is open: sleep cuts the adapter off, even in the middle of a write.
@@ -177,7 +230,7 @@ final class Engine: ObservableObject {
     }
 
     /// A paired Bluetooth adapter keeps its port while it's off or out of range, so it only counts as connected once it answers.
-    var bluetoothWaiting: Bool { port.map { !Self.isUSB($0) } == true && adapter == nil }
+    var bluetoothWaiting: Bool { port.map { !Self.isUSB($0) && !Self.isWiFi($0) } == true && adapter == nil }
 
     func refreshFiles() {
         let keys: [URLResourceKey] = [.contentModificationDateKey, .isRegularFileKey]
@@ -369,19 +422,50 @@ final class Engine: ObservableObject {
 
     // MARK: - FORScan
 
+    /// Starts Wine's background services ahead of time, and maps COM1 if the adapter changed.
+    /// Measured on an M-series Mac: FORScan's process then starts in 0.3 s instead of 2.0 s.
+    /// The services use about 95 MB and show no Dock icon. coolWine() stops them when Plugd quits.
+    func warmWine() {
+        // Not in tests (PLUGD_HOME, PLUGD_PORT): they must not leave Wine running.
+        let env = ProcessInfo.processInfo.environment
+        guard ready, !running, !busy, warmTask == nil, env["PLUGD_HOME"] == nil, env["PLUGD_PORT"] == nil else { return }
+        warmed = true   // set before Wine starts, so quitting in the middle of a warm-up still stops it
+        warmTask = Task {
+            await mapPort()
+            _ = await wineRun("wineserver", ["-p"], timeout: 10)
+            _ = await wineRun("wine", ["cmd", "/c", "exit"], timeout: 60)
+            warmTask = nil
+        }
+    }
+
+    /// Called when Plugd quits: Wine's services go too, unless FORScan is still open.
+    func coolWine() {
+        guard warmed, !Self.forscanRunning(in: forscanDir) else { return }
+        _ = Self.shell(wineBin.appendingPathComponent("wineserver").path, ["-k"], env: wineEnv(), timeout: 5)
+    }
+
+    /// Points COM1 at the adapter. Wine reads the port list when it starts, so a change restarts it.
+    private func mapPort() async {
+        guard let port, !Self.isWiFi(port), port != mappedPort else { return }
+        _ = await wineRun("wine", ["reg", "add", "HKLM\\Software\\Wine\\Ports", "/v", "COM1", "/t", "REG_SZ", "/d", port, "/f"])
+        _ = await wineRun("wineserver", ["-k"])
+        mappedPort = port
+        say("COM1 → \(port)")
+    }
+
     func openForscan() async {
         guard !running else { return }
         await stopLive()   // FORScan needs the adapter to itself
         busy = true
         defer { busy = false }
-        if let port, port != mappedPort {
-            _ = await wineRun("wine", ["reg", "add", "HKLM\\Software\\Wine\\Ports", "/v", "COM1", "/t", "REG_SZ", "/d", port, "/f"])
-            // Wine reads the port list when it starts, so restart it.
-            _ = await wineRun("wineserver", ["-k"])
-            mappedPort = port
-            say("COM1 → \(port)")
+        await warmTask?.value   // a warm-up in flight finishes first, so two Wine starts never overlap
+        if let port, Self.isWiFi(port) {
+            // FORScan talks to a Wi-Fi adapter itself; there is no COM port to map.
+            say("Wi-Fi adapter: in FORScan, set Settings > Connection > Connection type to WiFi.")
         } else if port == nil {
             say("No adapter plugged in. FORScan opens but cannot connect.")
+        } else {
+            await mapPort()
         }
         linkFilesDrive()
         let p = Process()
@@ -393,8 +477,8 @@ final class Engine: ObservableObject {
         p.standardError = FileHandle.nullDevice
         do { try p.run(); say("FORScan starting…") } catch { say("Could not start FORScan: \(error.localizedDescription)"); return }
         // The first start under Rosetta can take 20 s or more.
-        for _ in 0..<60 {
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
+        for _ in 0..<240 {
+            try? await Task.sleep(nanoseconds: 250_000_000)
             poll()
             if running { say("FORScan is open"); return }
         }
@@ -403,8 +487,10 @@ final class Engine: ObservableObject {
 
     func quitForscan() async {
         _ = await wineRun("wineserver", ["-k"])
+        warmed = false
         poll()
         say("FORScan closed")
+        warmWine()
     }
 
     // MARK: - Files (drive O:)
@@ -450,7 +536,7 @@ final class Engine: ObservableObject {
         }
         refreshFiles()
         if let key = added.first(where: { $0.lowercased().hasSuffix(".key") }) {
-            notice = "License key added as O:\\\(key)\n\nIn FORScan: click the last icon on the left (About), then Load key, and pick it from drive O:."
+            notice = String(format: L("License key added as O:\\%@\n\nIn FORScan: click the last icon on the left (About), then Load key, and pick it from drive O:."), key)
         }
     }
 
@@ -458,7 +544,7 @@ final class Engine: ObservableObject {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        panel.message = "Choose files for FORScan: license keys, As-Built backups, profiles"
+        panel.message = L("Choose files for FORScan: license keys, As-Built backups, profiles")
         guard panel.runModal() == .OK else { return }
         addFiles(panel.urls)
     }
@@ -523,13 +609,13 @@ final class Engine: ObservableObject {
         let pipe = Pipe()
         p.standardOutput = pipe
         p.standardError = pipe
+        let done = DispatchSemaphore(value: 0)
+        p.terminationHandler = { _ in done.signal() }
         do { try p.run() } catch { return (-1, error.localizedDescription) }
-        let deadline = Date().addingTimeInterval(timeout)
         var data = Data()
         let read = DispatchSemaphore(value: 0)
         DispatchQueue(label: "read").async { data = pipe.fileHandleForReading.readDataToEndOfFile(); read.signal() }
-        while p.isRunning && Date() < deadline { usleep(100_000) }
-        if p.isRunning { p.terminate() }
+        if done.wait(timeout: .now() + timeout) == .timedOut { p.terminate() }
         p.waitUntilExit()
         // Programs it started (Wine's helpers) can keep the pipe open after it exits; don't wait on them forever.
         guard read.wait(timeout: .now() + 5) == .success else { return (p.terminationStatus, "(output still open after exit)") }

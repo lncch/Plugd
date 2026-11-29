@@ -20,8 +20,10 @@ extension Engine {
             codes = nil
             codesCheckedAt = nil
             freeze = nil
+            readiness = nil
             chip = port.map(Self.isUSB) == true ? Self.usbChip() : nil
             if port != nil { Task { await probeAdapter() } }
+            if port != nil, warmed || warmTaskRunning { warmWine() }   // a new adapter: map COM1 now, not at Open
         }
         if wasRunning && !running {
             readLicense()
@@ -47,14 +49,70 @@ extension Engine {
         defer { serialBusy = false }
         codes = .checking
         freeze = nil
-        let (result, frame) = await Task.detached { ELM.readCodes(port) }.value
+        readiness = nil
+        let (result, frame, ready) = await Task.detached { ELM.readCodes(port) }.value
         codes = result
         freeze = frame
+        readiness = ready
         codesCheckedAt = Date()
         switch result {
         case .ok(let s, let p): say("Engine codes: \(s.isEmpty ? "none stored" : s.joined(separator: ", "))\(p.isEmpty ? "" : ", pending \(p.joined(separator: ", "))")")
         case .failed(let m): say("Code check: \(m)")
         case .checking: break
+        }
+    }
+
+    /// The last check as plain text, to paste to a mechanic. English, like the codes themselves.
+    nonisolated static func codesReport(stored: [String], pending: [String], freeze: ELM.Freeze?, readiness: ELM.Readiness?, volts: String?) -> String {
+        var lines = ["Engine codes, read by Plugd"]
+        let line = { (code: String, kind: String) in "\(code) (\(kind)): \(DTC.meaning(code) ?? DTC.system(code))" }
+        lines += stored.map { line($0, "stored") } + pending.filter { !stored.contains($0) }.map { line($0, "pending") }
+        if stored.isEmpty && pending.isEmpty { lines.append("No codes") }
+        if let freeze {
+            lines.append("")
+            lines.append("When \(freeze.code) was set:")
+            lines += ELM.pids.compactMap { pid in freeze.values[pid.id].map { "  \(pid.name): \(pid.format($0)) \(pid.unit)" } }
+        }
+        if let readiness {
+            lines.append("")
+            lines.append("Check engine light: \(readiness.light ? "on" : "off")")
+            lines.append("Self-checks finished: \(readiness.done.count) of \(readiness.done.count + readiness.waiting.count)")
+            if !readiness.waiting.isEmpty { lines.append("Still waiting: \(readiness.waiting.joined(separator: ", "))") }
+        }
+        if let volts { lines += ["", "Battery: \(volts)"] }
+        return lines.joined(separator: "\n")
+    }
+
+    /// The text for the Copy button, once a check has worked.
+    var codesText: String? {
+        guard case .ok(let s, let p) = codes else { return nil }
+        return Self.codesReport(stored: s, pending: p, freeze: freeze, readiness: readiness, volts: adapter?.volts)
+    }
+
+    static func reportSelfTest() -> [String] {
+        let text = codesReport(stored: ["P0133"], pending: ["P0133", "P0300"], freeze: ELM.Freeze(code: "P0133", values: [0x0D: 80]),
+                               readiness: ELM.Readiness([0x81, 0x07, 0x65, 0x04]), volts: "12.6 V")
+        let want = ["P0133 (stored): ", "P0300 (pending): ", "When P0133 was set:", "Speed: 80 km/h", "Check engine light: on",
+                    "Self-checks finished: 6 of 7", "Still waiting: Evaporative system", "Battery: 12.6 V"]
+        var fails = want.filter { !text.contains($0) }.map { "report lacks \($0.debugDescription)" }
+        if text.components(separatedBy: "P0133 (").count != 2 { fails.append("report lists P0133 twice") }
+        if !codesReport(stored: [], pending: [], freeze: nil, readiness: nil, volts: nil).contains("No codes") { fails.append("empty report") }
+        return fails
+    }
+
+    /// Clears the engine's codes, then reads them again so the page shows what the car says now.
+    func clearCodes() async {
+        portHeld = Self.portHeld(port)
+        guard let port, canUseAdapter else { return }
+        serialBusy = true
+        codes = .checking
+        let error = await Task.detached { ELM.clearCodes(port) }.value
+        serialBusy = false
+        say(error.map { "Clear codes: \($0)" } ?? "Engine codes cleared")
+        if let error {
+            codes = .failed(error)
+        } else {
+            await checkCodes()
         }
     }
 
@@ -66,18 +124,61 @@ extension Engine {
     /// Another program has the port open. Checked in poll(), not on every redraw.
     nonisolated static func portHeld(_ port: String?) -> Bool {
         // The test emulator (PLUGD_PORT) always holds its own pty open, so skip the check there.
-        guard let port, ProcessInfo.processInfo.environment["PLUGD_PORT"] == nil else { return false }
+        guard let port, port.hasPrefix("/dev/"), ProcessInfo.processInfo.environment["PLUGD_PORT"] == nil else { return false }
         return !shell("/usr/sbin/lsof", ["-t", port]).out.isEmpty
     }
 
     /// The USB-serial chip inside the adapter, from its USB vendor id.
     nonisolated static func usbChip() -> String? {
+        usbChip(in: shell("/usr/sbin/ioreg", ["-p", "IOUSB", "-l", "-w0"]).out)
+    }
+
+    nonisolated static func usbChip(in ioreg: String) -> String? {
         let chips = [0x1A86: "CH340", 0x0403: "FTDI", 0x10C4: "CP210x", 0x067B: "PL2303"]
-        let out = shell("/usr/sbin/ioreg", ["-p", "IOUSB", "-l", "-w0"]).out
-        for line in out.split(separator: "\n") where line.contains("\"idVendor\" = ") {
+        for line in ioreg.split(separator: "\n") where line.contains("\"idVendor\" = ") {
             if let v = Int(line.split(separator: "=").last!.trimmingCharacters(in: .whitespaces)), let c = chips[v] { return c }
         }
         return nil
+    }
+
+    /// Where the chip's maker publishes its macOS driver.
+    nonisolated static func driverURL(_ chip: String) -> URL? {
+        let pages = [
+            "CH340": "https://www.wch-ic.com/downloads/CH34XSER_MAC_ZIP.html",
+            "FTDI": "https://ftdichip.com/drivers/vcp-drivers/",
+            "CP210x": "https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers",
+            "PL2303": "https://apps.apple.com/app/pl2303-serial/id1624835354",
+        ]
+        return pages[chip].flatMap(URL.init(string:))
+    }
+
+    /// An adapter chip is on USB but macOS made no serial port for it: its driver is missing.
+    /// The chip has to be seen on two polls in a row, because the port shows up a moment after the plug goes in.
+    func checkDriver() {
+        guard port == nil else {
+            if driverMissing != nil { driverMissing = nil }
+            chipWithoutPort = nil
+            return
+        }
+        Task {
+            let fake = ProcessInfo.processInfo.environment["PLUGD_USB_CHIP"]   // test hook
+            let seen = fake != nil ? fake : await Task.detached { Self.usbChip() }.value
+            guard port == nil else { return }
+            let missing = seen != nil && seen == chipWithoutPort ? seen : nil
+            if driverMissing != missing { driverMissing = missing }
+            chipWithoutPort = seen
+        }
+    }
+
+    nonisolated static func driverSelfTest() -> [String] {
+        var fails: [String] = []
+        let usb = "    | |   \"idProduct\" = 29987\n    | |   \"idVendor\" = 6790\n    | |   \"USB Product Name\" = \"USB Serial\"\n"
+        if usbChip(in: usb) != "CH340" { fails.append("usbChip CH340") }
+        if usbChip(in: "    | |   \"idVendor\" = 1452\n") != nil { fails.append("usbChip saw a chip in an Apple device") }
+        if usbChip(in: "    | |   \"idVendor\" = 1452\n    | |   \"idVendor\" = 1659\n") != "PL2303" { fails.append("usbChip PL2303") }
+        for chip in ["CH340", "FTDI", "CP210x", "PL2303"] where driverURL(chip) == nil { fails.append("driverURL \(chip)") }
+        if driverURL("Nope") != nil { fails.append("driverURL for an unknown chip") }
+        return fails
     }
 
     // MARK: - License
@@ -197,7 +298,7 @@ extension Engine {
             for url in targets { try fm.trashItem(at: url, resultingItemURL: nil) }
             say("Moved Wine and FORScan to the Trash")
         } catch {
-            notice = "Could not move Wine and FORScan to the Trash: \(error.localizedDescription)"
+            notice = String(format: L("Could not move Wine and FORScan to the Trash: %@"), error.localizedDescription)
         }
         mappedPort = nil
         license = nil
@@ -233,14 +334,14 @@ extension Engine {
             ? base : FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop")
         let out = dir.appendingPathComponent("Plugd report \(f.string(from: Date())).txt")
         do { try r.write(to: out, atomically: true, encoding: .utf8) } catch {
-            notice = "Could not save the report: \(error.localizedDescription)"
+            notice = String(format: L("Could not save the report: %@"), error.localizedDescription)
             return nil
         }
         say("Report saved: \(out.path)")
         if open {
             reveal(out)
             NSWorkspace.shared.open(URL(string: "https://github.com/lncch/Plugd/issues/new")!)
-            notice = "Report saved on your Desktop. The license key and hardware id were removed.\n\nAttach it to the GitHub issue that just opened."
+            notice = L("Report saved on your Desktop. The license key and hardware id were removed.\n\nAttach it to the GitHub issue that just opened.")
         }
         return out
     }

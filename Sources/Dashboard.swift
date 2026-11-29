@@ -7,6 +7,7 @@ extension Engine {
         serialBusy = true
         liveError = nil
         live = [:]
+        history = [:]
         liveTask = Task {
             // The loop runs off the main thread; pass Stop (cancel) through to it.
             let loop = Task.detached { [self] () -> String? in
@@ -23,7 +24,7 @@ extension Engine {
                         got = true
                         await MainActor.run { self.live[pid.id] = v }
                     }
-                    if got { await MainActor.run { self.recordRow() } }
+                    if got { await MainActor.run { self.noteHistory(); self.recordRow() } }
                     // Unplugged or ignition off: stop instead of spinning.
                     misses = got ? 0 : misses + 1
                     if misses >= 3 { return "The car stopped answering." }
@@ -43,6 +44,15 @@ extension Engine {
         guard let task = liveTask else { return }
         task.cancel()
         await task.value
+    }
+
+    /// Keeps the newest 120 passes of every reading.
+    func noteHistory() {
+        for (id, v) in live { history[id] = Self.pushed(v, onto: history[id] ?? [], keep: 120) }
+    }
+
+    nonisolated static func pushed(_ v: Double, onto a: [Double], keep: Int) -> [Double] {
+        Array((a + [v]).suffix(keep))
     }
 
     // MARK: - Recording
@@ -71,7 +81,7 @@ extension Engine {
             refreshFiles()
             reveal(url)
         } catch {
-            notice = "Could not save the recording: \(error.localizedDescription)"
+            notice = String(format: L("Could not save the recording: %@"), error.localizedDescription)
         }
         recordRows = []
     }
@@ -114,13 +124,13 @@ struct DashboardPage: View {
             } else {
                 Button { stopped = false; engine.startLive() } label: { Label("Start", systemImage: "play.fill") }
                     .disabled(!engine.canUseAdapter)
-                Text(hint).font(.caption).foregroundStyle(engine.liveError == nil ? Color.secondary : .orange)
+                Text(LocalizedStringKey(hint)).font(.caption).foregroundStyle(engine.liveError == nil ? Color.secondary : .orange)
             }
         }
         if let ids = engine.liveSupported {
             LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(ELM.pids.filter { ids.contains($0.id) }, id: \.id) { pid in
-                    Gauge(pid: pid, value: engine.live[pid.id])
+                    Gauge(pid: pid, value: engine.live[pid.id], history: engine.history[pid.id] ?? [])
                 }
             }
             Text("Only the readings your car reports are shown. Oil life and the odometer need Ford-only requests; they come later.")
@@ -144,21 +154,63 @@ struct DashboardPage: View {
 private struct Gauge: View {
     let pid: ELM.PID
     let value: Double?
+    let history: [Double]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(pid.name).font(.caption).foregroundStyle(.secondary)
+            Text(LocalizedStringKey(pid.name)).font(.caption).foregroundStyle(.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(value.map(pid.format) ?? "–").font(.system(size: 28, weight: .semibold, design: .rounded).monospacedDigit())
                     .numberTransition()
                 Text(pid.unit).font(.callout).foregroundStyle(.secondary)
             }
+            Sparkline(values: history).frame(height: 20).accessibilityHidden(true)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
         .accessibilityElement(children: .combine)
     }
+}
+
+/// A plain line of the recent values, scaled to its own lowest and highest.
+private struct Sparkline: View {
+    let values: [Double]
+
+    var body: some View {
+        GeometryReader { geo in
+            Path { path in
+                for (i, p) in Self.points(values, in: geo.size).enumerated() {
+                    if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
+                }
+            }
+            .stroke(Color.accentColor.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+        }
+    }
+
+    /// A flat series sits in the middle; fewer than two values draw nothing.
+    static func points(_ v: [Double], in size: CGSize) -> [CGPoint] {
+        guard v.count > 1, let lo = v.min(), let hi = v.max() else { return [] }
+        let span = hi - lo
+        return v.enumerated().map { i, x in
+            CGPoint(x: size.width * CGFloat(i) / CGFloat(v.count - 1),
+                    y: span == 0 ? size.height / 2 : size.height * (1 - CGFloat((x - lo) / span)))
+        }
+    }
+
+    static func selfTest() -> [String] {
+        var fails: [String] = []
+        let p = points([0, 5, 10], in: CGSize(width: 100, height: 20))
+        if p != [CGPoint(x: 0, y: 20), CGPoint(x: 50, y: 10), CGPoint(x: 100, y: 0)] { fails.append("sparkline points \(p)") }
+        if points([3, 3], in: CGSize(width: 10, height: 20)).map(\.y) != [10, 10] { fails.append("sparkline flat") }
+        if !points([1], in: CGSize(width: 10, height: 10)).isEmpty { fails.append("sparkline one value") }
+        if Engine.pushed(4, onto: [1, 2, 3], keep: 3) != [2, 3, 4] { fails.append("history keep") }
+        return fails
+    }
+}
+
+enum DashboardTests {
+    static func selfTest() -> [String] { Sparkline.selfTest() }
 }
 
 extension ELM.PID {

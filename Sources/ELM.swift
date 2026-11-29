@@ -7,7 +7,10 @@ struct ELM {
         var version: String
         var volts: String?
         /// Under 12.4 V, the usual line for "charge the battery before changing settings".
-        var lowBattery: Bool { volts.flatMap { Double($0.dropLast(2)) }.map { $0 < 12.4 } ?? false }
+        var lowBattery: Bool {
+            volts.flatMap { Double($0.replacingOccurrences(of: "V", with: "").trimmingCharacters(in: .whitespaces)) }
+                .map { $0 < 12.4 } ?? false
+        }
     }
 
     enum Codes: Sendable, Equatable {
@@ -22,11 +25,124 @@ struct ELM {
         var values: [UInt8: Double]
     }
 
+    /// The car's emission self-checks (mode 01 PID 01): which ones it has, and which have finished since the last clear.
+    struct Readiness: Sendable, Equatable {
+        var light: Bool
+        var done: [String]
+        var waiting: [String]
+
+        /// `b` is the four data bytes A B C D. A check counts when its "supported" bit is set; a set "incomplete" bit means waiting.
+        init?(_ b: [UInt8]) {
+            guard b.count >= 4 else { return nil }
+            light = b[0] & 0x80 != 0
+            let diesel = b[1] & 0x08 != 0
+            let late = diesel
+                ? ["NMHC catalyst", "NOx treatment", nil, "Boost pressure", nil, "Exhaust gas sensor", "Particulate filter", "EGR / VVT"]
+                : ["Catalyst", "Heated catalyst", "Evaporative system", "Secondary air", nil, "Oxygen sensor", "Oxygen sensor heater", "EGR / VVT"]
+            var checks: [(String, Bool)] = []
+            for (i, name) in ["Misfire", "Fuel system", "Components"].enumerated() where b[1] & (1 << UInt8(i)) != 0 {
+                checks.append((name, b[1] & (0x10 << UInt8(i)) == 0))
+            }
+            for (i, name) in late.enumerated() where b[2] & (1 << UInt8(i)) != 0 {
+                if let name { checks.append((name, b[3] & (1 << UInt8(i)) == 0)) }
+            }
+            done = checks.filter { $0.1 }.map { $0.0 }
+            waiting = checks.filter { !$0.1 }.map { $0.0 }
+        }
+    }
+
     let fd: Int32
 
-    /// Opens the port and resets the adapter. Cheap ELM327 clones run at 38400, some at 115200.
+    /// The speeds ELM327 adapters ship with: most clones 38400, some 115200 or 230400, the original chip 9600.
+    static let bauds = [38400, 115200, 9600, 230400]
+
+    /// The speed that worked last time on each port, tried first so a slow guess isn't repeated.
+    private final class Memo: @unchecked Sendable {
+        private let lock = NSLock()
+        private var bauds: [String: Int] = [:]
+        subscript(path: String) -> Int? {
+            get { lock.lock(); defer { lock.unlock() }; return bauds[path] }
+            set { lock.lock(); defer { lock.unlock() }; bauds[path] = newValue }
+        }
+    }
+    private static let memo = Memo()
+
+    /// The speeds to try, the remembered one first.
+    static func baudOrder(remembered: Int?) -> [Int] {
+        guard let r = remembered, bauds.contains(r) else { return bauds }
+        return [r] + bauds.filter { $0 != r }
+    }
+
+    // MARK: Wi-Fi adapters
+
+    /// "192.168.0.10:35000", with or without "tcp:" in front. No port means 35000, what Wi-Fi ELM327 adapters use.
+    static func tcpAddress(_ text: String) -> (host: String, port: UInt16)? {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        let parts = (t.hasPrefix("tcp:") ? String(t.dropFirst(4)) : t).split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 1 || parts.count == 2, let port = parts.count == 2 ? UInt16(parts[1]) : 35000, port > 0 else { return nil }
+        var a = in_addr()
+        guard inet_pton(AF_INET, String(parts[0]), &a) == 1 else { return nil }
+        return (String(parts[0]), port)
+    }
+
+    /// A connected socket to a Wi-Fi adapter, or -1. Gives up after `timeout` instead of hanging on a wrong address.
+    static func connectTCP(_ host: String, _ port: UInt16, timeout: TimeInterval) -> Int32 {
+        var addr = sockaddr_in()
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = port.bigEndian
+        guard inet_pton(AF_INET, host, &addr.sin_addr) == 1 else { return -1 }
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { return -1 }
+        _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
+        var on: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+        let r = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+        }
+        if r == 0 { return fd }
+        guard errno == EINPROGRESS else { Darwin.close(fd); return -1 }
+        var p = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
+        var err: Int32 = 0
+        var len = socklen_t(MemoryLayout<Int32>.size)
+        guard Darwin.poll(&p, 1, Int32(timeout * 1000)) > 0,
+              getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len) == 0, err == 0 else { Darwin.close(fd); return -1 }
+        return fd
+    }
+
+    /// Something is listening at the adapter's address. Used to tell "on the adapter's Wi-Fi" from "not".
+    static func reachable(_ address: String, timeout: TimeInterval = 0.5) -> Bool {
+        guard let a = tcpAddress(address) else { return false }
+        let fd = connectTCP(a.host, a.port, timeout: timeout)
+        if fd >= 0 { Darwin.close(fd) }
+        return fd >= 0
+    }
+
+    static func wifiSelfTest() -> [String] {
+        var fails: [String] = []
+        if tcpAddress("192.168.0.10:35000")?.port != 35000 || tcpAddress("tcp:10.0.0.5:23")?.host != "10.0.0.5" { fails.append("tcpAddress") }
+        if tcpAddress(" 192.168.0.10 ")?.port != 35000 { fails.append("tcpAddress default port") }
+        for bad in ["", "adapter.local:35000", "192.168.0.10:0", "192.168.0.10:x", "1.2.3.4:5:6"] where tcpAddress(bad) != nil { fails.append("tcpAddress accepted \(bad)") }
+        if reachable("127.0.0.1:1", timeout: 0.3) { fails.append("reachable on a closed port") }
+        return fails
+    }
+
+    /// Opens the port and resets the adapter. Finds the adapter's speed with a quick "ATI" at each one.
+    /// A "tcp:host:port" path is a Wi-Fi adapter: a socket, with no speed to find.
     static func open(_ path: String) -> ELM? {
-        for baud in [38400, 115200] {
+        if path.hasPrefix("tcp:") {
+            guard let a = tcpAddress(path) else { return nil }
+            let fd = connectTCP(a.host, a.port, timeout: 3)
+            guard fd >= 0 else { return nil }
+            let elm = ELM(fd: fd)
+            _ = elm.send("", timeout: 0.3)
+            if elm.send("ATZ", timeout: 3).contains("ELM") {
+                _ = elm.send("ATE0")
+                return elm
+            }
+            Darwin.close(fd)
+            return nil
+        }
+        for baud in baudOrder(remembered: memo[path]) {
             let fd = Darwin.open(path, O_RDWR | O_NOCTTY | O_NONBLOCK)
             guard fd >= 0 else { return nil }
             var t = termios()
@@ -36,12 +152,16 @@ struct ELM {
             t.c_cflag |= tcflag_t(CLOCAL | CREAD)
             tcsetattr(fd, TCSANOW, &t)
             let elm = ELM(fd: fd)
-            if elm.send("ATZ", timeout: 3).contains("ELM") {
+            // An empty line first: it clears whatever a try at the wrong speed left in the adapter.
+            _ = elm.send("", timeout: 0.3)
+            if elm.send("ATI", timeout: 1.2).contains("ELM"), elm.send("ATZ", timeout: 3).contains("ELM") {
                 _ = elm.send("ATE0")
+                memo[path] = baud
                 return elm
             }
             Darwin.close(fd)
         }
+        memo[path] = nil
         return nil
     }
 
@@ -49,17 +169,20 @@ struct ELM {
 
     /// Sends one command and returns the reply lines, without the echo, prompt or "SEARCHING...".
     func send(_ cmd: String, timeout: TimeInterval = 2) -> String {
-        tcflush(fd, TCIFLUSH)
+        var buf = [UInt8](repeating: 0, count: 256)
+        // Throw away anything left from before: tcflush for serial ports, a read loop for Wi-Fi sockets.
+        if tcflush(fd, TCIFLUSH) != 0 { while read(fd, &buf, buf.count) > 0 {} }
         let bytes = Array((cmd + "\r").utf8)
         _ = bytes.withUnsafeBufferPointer { write(fd, $0.baseAddress, $0.count) }
         var out = [UInt8]()
-        var buf = [UInt8](repeating: 0, count: 256)
         let end = Date().addingTimeInterval(timeout)
         while Date() < end, out.last != UInt8(ascii: ">") {
             var p = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
             guard Darwin.poll(&p, 1, 50) > 0 else { continue }
+            if (p.revents & Int16(POLLHUP | POLLERR | POLLNVAL)) != 0 { break }
             let n = read(fd, &buf, buf.count)
             if n > 0 { out += buf[0..<n] }
+            else if n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) { break }
         }
         return String(decoding: out, as: UTF8.self).elmLines
             .filter { $0 != cmd && $0 != "SEARCHING..." }
@@ -70,27 +193,46 @@ struct ELM {
         guard let e = open(path) else { return nil }
         defer { e.close() }
         let version = e.send("ATI").elmLines.first { $0.contains("ELM") } ?? "ELM327"
-        let volts = e.send("ATRV").elmLines.first { $0.hasSuffix("V") }.map { String($0.dropLast()) + " V" }
+        let volts = e.send("ATRV").elmLines.first { $0.hasSuffix("V") }
+            .map { $0.dropLast().trimmingCharacters(in: .whitespaces) + " V" }
         return Info(version: version, volts: volts)
     }
 
     /// Reads stored (mode 03) and pending (mode 07) OBD-II codes. Only emission-related modules answer these.
-    /// With a stored code, also reads its freeze frame.
-    static func readCodes(_ path: String) -> (codes: Codes, freeze: Freeze?) {
-        guard let e = open(path) else { return (.failed("The adapter did not answer. Unplug it and plug it back in."), nil) }
+    /// With a stored code, also reads its freeze frame. Always reads the self-checks.
+    static func readCodes(_ path: String) -> (codes: Codes, freeze: Freeze?, readiness: Readiness?) {
+        guard let e = open(path) else { return (.failed("The adapter did not answer. Unplug it and plug it back in."), nil, nil) }
         defer { e.close() }
         _ = e.send("ATSP0")
         // The first request makes the adapter search for the car's protocol; that can take 10 s.
         guard e.send("0100", timeout: 15).contains("41 00") else {
-            return (.failed("No answer from the car. Turn the ignition on and set the adapter switch to HS."), nil)
+            return (.failed("No answer from the car. Turn the ignition on and set the adapter switch to HS."), nil, nil)
         }
         let proto = e.send("ATDPN").elmLines.first ?? ""
-        let can = "6789".contains(proto.last ?? "0")
+        let can = "6789ABC".contains(proto.uppercased().last ?? "0")
         _ = e.send(can ? "ATH1" : "ATH0")
-        let stored = DTC.parse(e.send("03", timeout: 5), mode: 0x43, can: can)
-        let pending = DTC.parse(e.send("07", timeout: 5), mode: 0x47, can: can)
+        let storedRaw = e.send("03", timeout: 5)
+        let pendingRaw = e.send("07", timeout: 5)
         _ = e.send("ATH0")
-        return (.ok(stored: stored, pending: pending), stored.isEmpty ? nil : e.freezeFrame())
+        if let err = DTC.errorMessage(storedRaw) ?? DTC.errorMessage(pendingRaw) {
+            return (.failed(err), nil, nil)
+        }
+        let stored = DTC.parse(storedRaw, mode: 0x43, can: can)
+        let pending = DTC.parse(pendingRaw, mode: 0x47, can: can)
+        let readiness = mode01Data(e.send("0101", timeout: 3), pid: 0x01).flatMap(Readiness.init)
+        return (.ok(stored: stored, pending: pending), stored.isEmpty ? nil : e.freezeFrame(), readiness)
+    }
+
+    /// Clears the engine's stored codes and freeze frame (mode 04). Returns what went wrong, or nil.
+    static func clearCodes(_ path: String) -> String? {
+        guard let e = open(path) else { return "The adapter did not answer. Unplug it and plug it back in." }
+        defer { e.close() }
+        _ = e.send("ATSP0")
+        guard e.send("0100", timeout: 15).contains("41 00") else {
+            return "No answer from the car. Turn the ignition on and set the adapter switch to HS."
+        }
+        let cleared = e.send("04", timeout: 5).elmLines.contains { $0.split(separator: " ").contains("44") }
+        return cleared ? nil : "The car did not clear the codes. Stop the engine, leave the ignition on, and try again."
     }
 
     /// Asks for each Dashboard reading in freeze frame 0; unsupported ones answer NO DATA. Headers must be off.
@@ -107,6 +249,26 @@ struct ELM {
 }
 
 enum DTC {
+    /// Non-nil when the adapter returned a bus/transport error or empty timeout instead of valid OBD-II data.
+    static func errorMessage(_ text: String) -> String? {
+        let lines = text.elmLines
+        if lines.isEmpty { return "No answer from the car while reading codes. Check the connection and try again." }
+        let upper = lines.map { $0.uppercased() }
+        if upper.contains(where: { $0 == "NO DATA" }) { return nil }
+        let markers = ["CAN ERROR", "BUS ERROR", "BUS INIT", "FB ERROR", "DATA ERROR", "UNABLE TO CONNECT", "STOPPED", "ERROR", "?"]
+        if upper.contains(where: { line in markers.contains { line == $0 || line.contains($0) } }) {
+            return "The adapter reported a bus error while reading codes. Check the ignition and adapter switch, then try again."
+        }
+        // UDS negative response (7F <service> <nrc>) with no positive data.
+        if upper.allSatisfy({ line in
+            let t = line.split(separator: " ")
+            return t.contains("7F")
+        }) {
+            return "The car rejected the code request. Leave the ignition on and try again."
+        }
+        return nil
+    }
+
     /// Turns an ELM327 reply into codes like "P0133".
     /// CAN replies come with headers on, so frames from several modules and multi-frame replies can be put back together.
     static func parse(_ text: String, mode: UInt8, can: Bool) -> [String] {
@@ -123,8 +285,12 @@ enum DTC {
                 let b = tok.compactMap { UInt8($0, radix: 16) }
                 guard b.count == tok.count, let pci = b.first else { continue }
                 switch pci >> 4 {
-                case 0: frames[header] = (Int(pci & 0x0F), Array(b.dropFirst())); order.append(header)
-                case 1 where b.count > 1: frames[header] = ((Int(pci & 0x0F) << 8) | Int(b[1]), Array(b.dropFirst(2))); order.append(header)
+                case 0:
+                    frames[header] = (Int(pci & 0x0F), Array(b.dropFirst()))
+                    if !order.contains(header) { order.append(header) }
+                case 1 where b.count > 1:
+                    frames[header] = ((Int(pci & 0x0F) << 8) | Int(b[1]), Array(b.dropFirst(2)))
+                    if !order.contains(header) { order.append(header) }
                 case 2: frames[header]?.data += b.dropFirst()
                 default: break
                 }
@@ -168,10 +334,16 @@ enum DTC {
             ("43 01 33 00 00 00 00", false, ["P0133"]),
             ("43 01 33 81 22 00 00\n43 C1 23 00 00 00 00", false, ["P0133", "B0122", "U0123"]),
         ]
-        return cases.compactMap { text, can, want in
+        var fails = cases.compactMap { text, can, want -> String? in
             let got = parse(text, mode: 0x43, can: can)
             return got == want ? nil : "parse(\(text.debugDescription)) = \(got), want \(want)"
         }
+        if errorMessage("CAN ERROR") == nil { fails.append("errorMessage missed CAN ERROR") }
+        if errorMessage("") == nil { fails.append("errorMessage missed empty timeout") }
+        if errorMessage("NO DATA") != nil { fails.append("errorMessage flagged NO DATA") }
+        if !ELM.Info(version: "ELM327", volts: "11.8  V").lowBattery { fails.append("lowBattery missed spaced ATRV") }
+        if ELM.Info(version: "ELM327", volts: "12.6 V").lowBattery { fails.append("lowBattery flagged 12.6 V") }
+        return fails
     }
 }
 
@@ -272,6 +444,12 @@ extension ELM {
         if let b = data("42 0C 00 1A F8", after: [0x42, 0x0C, 0x00]), rpm.value(b.map(Double.init)) != 1726 { fails.append("freeze rpm") }
         if data("42 0C 00 1A F8", after: [0x42, 0x0C, 0x00]) == nil { fails.append("freeze rpm missing") }
         if data("42 0C 01 1A F8", after: [0x42, 0x0C, 0x00]) != nil { fails.append("freeze frame 1 read as frame 0") }
+        // Light on, 3 steady checks done; catalyst, evap, both oxygen checks supported, evap still waiting.
+        let r = Readiness([0x81, 0x07, 0x65, 0x04])
+        if r?.light != true || r?.waiting != ["Evaporative system"] || r?.done.count != 6 { fails.append("readiness petrol: \(String(describing: r))") }
+        let d = Readiness([0x00, 0x48, 0x42, 0x40])
+        if d?.light != false || d?.waiting != ["Particulate filter"] || d?.done != ["NOx treatment"] { fails.append("readiness diesel: \(String(describing: d))") }
+        if Readiness([0x00, 0x07]) != nil { fails.append("readiness accepted a short reply") }
         return fails
     }
 }

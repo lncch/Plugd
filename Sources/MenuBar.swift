@@ -19,10 +19,10 @@ struct MenuBarMenu: View {
             if engine.running {
                 Button("Quit FORScan") { Task { await engine.quitForscan() } }.disabled(engine.busy)
             } else {
-                Button(engine.busy ? "Starting FORScan…" : "Open FORScan") { Task { await engine.openForscan() } }
+                Button(L(engine.busy ? "Starting FORScan…" : "Open FORScan")) { Task { await engine.openForscan() } }
                     .disabled(engine.busy || engine.serialBusy)
             }
-            Button(engine.codes == .checking ? "Checking Engine Codes…" : "Check Engine Codes") { Task { await engine.checkCodes() } }
+            Button(L(engine.codes == .checking ? "Checking Engine Codes…" : "Check Engine Codes")) { Task { await engine.checkCodes() } }
                 .disabled(!engine.canUseAdapter)
             if let codes { Text(codes) }
             Divider()
@@ -35,16 +35,17 @@ struct MenuBarMenu: View {
     }
 
     private var status: String {
-        guard engine.port != nil else { return "No adapter plugged in" }
-        if engine.running { return "FORScan is open" }
-        if engine.bluetoothWaiting { return "Bluetooth adapter paired" }
-        return "\(engine.adapter?.version ?? "Adapter") connected"
+        if engine.driverMissing != nil { return L("Adapter needs a driver") }
+        guard engine.port != nil else { return L("No adapter plugged in") }
+        if engine.running { return L("FORScan is open") }
+        if engine.bluetoothWaiting { return L("Bluetooth adapter paired") }
+        return engine.adapter.map { String(format: L("%@ connected"), $0.version) } ?? L("Adapter connected")
     }
 
     private var codes: String? {
         switch engine.codes {
-        case .ok(let s, let p): s.isEmpty && p.isEmpty ? "No engine codes" : "Codes: " + (s + p.filter { !s.contains($0) }).joined(separator: ", ")
-        case .failed(let m): m
+        case .ok(let s, let p): s.isEmpty && p.isEmpty ? L("No engine codes") : L("Codes: ") + (s + p.filter { !s.contains($0) }).joined(separator: ", ")
+        case .failed(let m): L(m)
         default: nil
         }
     }
