@@ -33,6 +33,8 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$BUILD</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>ar</string></array>
   <key>NSHighResolutionCapable</key><true/>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleIconName</key><string>Plugd</string>
@@ -65,6 +67,9 @@ cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp THIRD_PARTY.md "$APP/Contents/Resources/THIRD_PARTY.md"
 cp vendor/sparkle/LICENSE "$APP/Contents/Resources/Sparkle-LICENSE.txt"
 cp CHANGELOG.md "$APP/Contents/Resources/CHANGELOG.md"   # What's New
+# Languages: English is the text in the code, Arabic comes from tools/strings.py.
+python3 tools/strings.py >/dev/null
+cp -R Localization/en.lproj Localization/ar.lproj "$APP/Contents/Resources/"
 "${SIGN[@]}" "$APP"
 # Notarize (Apple's malware check) when the "plugd" notarytool profile exists; NOTARIZE=0 skips it.
 NOTARY=""
