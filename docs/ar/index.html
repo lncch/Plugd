@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plugd: شغّل FORScan على الماك مجانًا (بدون ويندوز)</title>
+<meta name="description" content="شغّل FORScan على الماك (Apple Silicon أو Intel). مجاني، بدون ويندوز وبدون نظام وهمي. القراءة وكتابة As-Built مجرّبتان على سيارة فورد حقيقية.">
+<link rel="canonical" href="https://plugd.almoayyad.dev/ar/">
+<link rel="alternate" hreflang="en" href="https://plugd.almoayyad.dev/">
+<link rel="alternate" hreflang="ar" href="https://plugd.almoayyad.dev/ar/">
+<link rel="alternate" hreflang="x-default" href="https://plugd.almoayyad.dev/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:url" content="https://plugd.almoayyad.dev/ar/">
+<meta property="og:title" content="Plugd: شغّل FORScan على الماك مجانًا">
+<meta property="og:description" content="FORScan على الماك بضغطة واحدة. يجهّز Wine، ويجد قطعة OBD، ويفتح FORScan. مجاني ومفتوح المصدر.">
+<meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.2">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/icon.png?v=0.3.2">
+<style>
+:root {
+  --bg: #000; --fg: #ededed; --muted: #a1a1a1; --dim: #6b6b6b;
+  --line: #1f1f1f; --card: #0a0a0a; --accent: #3b82f6; --ok: #22c55e;
+  --bone: #EDE8DC; --espresso: #3A2618;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.8 "SF Arabic", -apple-system, system-ui, "Geeza Pro", Tahoma, sans-serif; }
+a { color: inherit; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+nav { display: flex; align-items: center; justify-content: space-between; height: 64px; border-bottom: 1px solid var(--line); }
+nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; }
+nav .brand img { height: 16px; width: auto; }
+nav .links a { color: var(--muted); text-decoration: none; margin-inline-start: 24px; font-size: 14px; }
+nav .links a:hover { color: var(--fg); }
+
+.hero { padding: 88px 0 56px; text-align: center; }
+.hero-icon { display: block; width: 120px; height: 120px; margin: -12px auto 16px; }
+.pill { display: inline-block; font: 500 12px/1 "Geist Mono", monospace; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; margin-bottom: 28px; }
+.pill b { color: var(--ok); font-weight: 500; }
+h1 { font-size: clamp(34px, 6.5vw, 58px); line-height: 1.25; font-weight: 700; }
+.hero p { color: var(--muted); font-size: 18px; max-width: 560px; margin: 20px auto 0; }
+.cta { display: flex; gap: 12px; justify-content: center; margin-top: 36px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 8px; font-weight: 500; font-size: 15px; text-decoration: none; border: 1px solid var(--line); }
+.btn.primary { background: var(--bone); color: var(--espresso); border-color: var(--bone); font-weight: 600; }
+.btn.primary:hover { background: #f5f1e8; }
+.btn:not(.primary):hover { border-color: #333; }
+.req { margin-top: 16px; font-size: 13px; color: var(--dim); }
+
+.shots { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 16px; margin: 24px 0 96px; }
+.shots figure { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.shots img { width: 100%; height: auto; display: block; border-radius: 8px; }
+.shots figcaption { color: var(--dim); font-size: 13px; margin-top: 10px; text-align: center; }
+
+section { padding: 72px 0; border-top: 1px solid var(--line); }
+h2 { font-size: 28px; font-weight: 600; }
+.lead { color: var(--muted); margin-top: 8px; max-width: 620px; }
+
+.steps { display: grid; margin-bottom: 16px; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 32px; }
+#how { counter-reset: s; }
+.step { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+.step::before { counter-increment: s; content: "0" counter(s); font: 500 12px "Geist Mono", monospace; color: var(--dim); }
+.step h3 { font-size: 16px; font-weight: 600; margin: 10px 0 6px; }
+.step p { color: var(--muted); font-size: 14px; }
+
+.diagram { margin-top: 32px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; overflow-x: auto; }
+.diagram pre { font: 13px/1.7 "Geist Mono", monospace; color: var(--muted); }
+.diagram b { color: var(--fg); font-weight: 500; }
+
+table { width: 100%; border-collapse: collapse; margin-top: 28px; font-size: 14px; }
+th, td { text-align: start; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--dim); font-weight: 500; font-size: 12px; }
+td .ok { color: var(--ok); }
+.table-wrap { overflow-x: auto; }
+
+details { border-bottom: 1px solid var(--line); padding: 18px 0; }
+details:first-of-type { margin-top: 20px; }
+summary { cursor: pointer; font-weight: 500; list-style: none; display: flex; justify-content: space-between; }
+summary::after { content: "+"; color: var(--dim); }
+details[open] summary::after { content: "–"; }
+details p, details ol { color: var(--muted); margin-top: 10px; font-size: 15px; }
+details ol { padding-inline-start: 20px; }
+code { font: 13px "Geist Mono", monospace; background: #111; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+
+footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--dim); font-size: 13px; }
+footer p + p { margin-top: 8px; }
+
+@media (max-width: 720px) {
+  .shots, .steps { grid-template-columns: 1fr; }
+  nav .links a:not(.lang) { display: none; }
+  .hero { padding-top: 56px; }
+}
+.pill { font: 500 13px/1.4 inherit; font-family: inherit; }
+.diagram pre, code, .ltr { direction: ltr; unicode-bidi: isolate; text-align: left; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="#"><img src="../img/mark.svg?v=0.3.0" alt="">Plugd</a>
+    <div class="links">
+      <a href="#how">طريقة العمل</a>
+      <a href="#tested">التوافق</a>
+      <a href="#faq">أسئلة شائعة</a>
+      <a href="https://github.com/lncch/Plugd">GitHub</a>
+      <a class="lang" href="../" lang="en" hreflang="en">English</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <img class="hero-icon" src="../img/icon.png?v=0.3.2" alt="أيقونة تطبيق Plugd">
+    <span class="pill"><b>●</b> القراءة وكتابة As-Built مجرّبتان على سيارة فورد حقيقية</span>
+    <h1>FORScan على الماك.<br>بدون ويندوز.</h1>
+    <p>يجهّز Plugd كل ما يحتاجه FORScan على الماك، ويجد قطعة OBD، ويفتح FORScan بضغطة واحدة. مجانًا.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a>
+      <a class="btn" href="https://github.com/lncch/Plugd">★ نجمة على GitHub</a>
+    </div>
+    <p class="req">تنزيل واحد لأجهزة Apple Silicon و Intel · نظام macOS 12 أو أحدث · قطعة OBD عبر USB أو Bluetooth أو Wi-Fi · الإصدار 0.3.8</p>
+    <p class="req"><b>الجديد في 0.3.8:</b> التجهيز يعمل من جديد (كان يتوقف في 0.3.7 عند «error 404»)، وأعطال المحرك تُعرض مع معناها ويمكن نسخها أو مسحها، و Plugd صار بالعربية. عندك 0.3.4 أو أقدم؟ نزّله مرة أخرى وبعدها يحدّث نفسه.</p>
+    <p class="req">أعجبك؟ نجمة على GitHub تساعد ملّاك فورد الآخرين في الوصول إليه.</p>
+  </header>
+
+  <div class="shots">
+    <figure><img src="../img/main.png?v=0.3.2b" alt="صفحة الرئيسية في Plugd وفيها حالة القطعة وزر افتح FORScan"><figcaption>الرئيسية: القطعة و FORScan والنسخ الاحتياطية في نظرة واحدة</figcaption></figure>
+    <figure><img src="../img/dashboard.png?v=0.3.2" alt="صفحة العدادات في Plugd وفيها دوران المحرك والسرعة وحرارة المحرك والبطارية"><figcaption>العدادات: قراءات مباشرة و FORScan مغلق</figcaption></figure>
+  </div>
+</div>
+
+<section id="how">
+  <div class="wrap">
+    <h2>طريقة العمل</h2>
+    <p class="lead">FORScan برنامج لنظام ويندوز. يشغّله Plugd عبر Wine، وهو برنامج مجاني يشغّل برامج ويندوز على macOS، ثم يوصله بالقطعة.</p>
+    <div class="steps">
+      <div class="step"><h3>تجهيز لمرة واحدة</h3><p>يثبّت Rosetta، وينزّل Wine، ويجلب مثبّت FORScan الرسمي من forscan.org. تقرأ ترخيص FORScan وتوافق عليه بنفسك.</p></div>
+      <div class="step"><h3>وصّل القطعة</h3><p>يتعرّف Plugd على قطعة USB، أو قطعة Bluetooth مقترنة، ويربطها بالمنفذ COM1 الذي ينتظره FORScan. غيّرت منفذ USB؟ يعيد الربط بنفسه.</p></div>
+      <div class="step"><h3>افتح FORScan</h3><p>نسخة ويندوز الكاملة من FORScan، مع ترخيص Extended والإعدادات وتعديل As-Built.</p></div>
+    </div>
+    <div class="steps" style="grid-template-columns:1fr 1fr">
+      <div class="step"><h3>الملفات على القرص O:</h3><p>اسحب مفاتيح الترخيص أو نسخ As-Built أو ملفات السيارات إلى Plugd، فيراها FORScan على القرص O:. وكل ما يحفظه FORScan على O: تجده في Documents/Plugd على الماك.</p></div>
+      <div class="step"><h3>فحص سريع للمحرك</h3><p>اقرأ أعطال المحرك وجهد البطارية في ثوانٍ، بدون فتح FORScan. ومع كل عطل مخزّن ترى معناه وحالة المحرك لحظة تسجيله.</p></div>
+      <div class="step"><h3>النسخ الاحتياطية أمامك</h3><p>يعرض نسخ As-Built حسب التاريخ والسيارة التي أُخذت منها، وينبّهك إن لم توجد نسخة قبل أن تغيّر أي إعداد.</p></div>
+      <div class="step"><h3>دائمًا محدَّث</h3><p>يعرض موعد انتهاء ترخيص Extended، ويحدّث FORScan من forscan.org بضغطة واحدة.</p></div>
+      <div class="step"><h3>عدادات مباشرة</h3><p>دوران المحرك والسرعة وحرارة المحرك والبطارية ومستوى الوقود وغيرها، مرة كل ثانية تقريبًا. تظهر فقط القراءات التي تدعمها سيارتك. وسجّل مشوارك في ملف CSV يفتحه Numbers أو Excel.</p></div>
+      <div class="step"><h3>في شريط القوائم</h3><p>حالة القطعة وزر افتح FORScan وأعطال المحرك من شريط القوائم. يمكن تشغيله عند تسجيل الدخول وإخفاؤه من Dock. يحتاج macOS 13 أو أحدث.</p></div>
+    </div>
+    <div class="diagram"><pre><b>FORScan.exe</b> ──▶ Wine (COM1) ──▶ <b>/dev/cu.usbserial</b> ──▶ OBD adapter ──▶ car (HS-CAN / MS-CAN)
+         ▲
+   Plugd: setup, port mapping, start and stop</pre></div>
+  </div>
+</section>
+
+<section id="tested">
+  <div class="wrap">
+    <h2>التوافق</h2>
+    <p class="lead">الجدول الأول فيه تجارب حقيقية فقط. جرّبته على سيارتك؟ افتح Issue في GitHub لنضيفها.</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>السيارة</th><th>القطعة</th><th>القراءة</th><th>الكتابة</th><th>العدادات والأعطال</th><th>التاريخ</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>فورد توروس 2023، الشرق الأوسط<br><span style="color:var(--dim)">Mondeo EVOS، محرك 2.0L EcoBoost</span></td>
+          <td>ELM327 v1.5 (CH340) بمفتاح HS/MS يدوي</td>
+          <td><span class="ok">✓</span> أكثر من 22 وحدة</td>
+          <td><span class="ok">✓</span> أُضيفت مزايا وتأكّد عملها في السيارة</td>
+          <td><span class="ok">✓</span> قراءات مباشرة وقراءة الأعطال والفحوصات الذاتية، ثم الانتقال إلى FORScan</td>
+          <td>ديسمبر 2026</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+    <h3 style="margin-top:32px">السيارات</h3>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>الوظيفة</th><th>السيارات</th></tr></thead>
+      <tbody>
+        <tr><td>FORScan (الإعدادات وكل الوحدات)</td><td>فورد، لينكولن، ميركوري، مازدا</td></tr>
+        <tr><td>أعطال المحرك والعدادات</td><td>أي سيارة فيها OBD-II (سيارات البنزين من عام 2001 تقريبًا). المحرك فقط، بدون ABS أو وحدات الهيكل.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <h3 style="margin-top:32px">القطع</h3>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>القطعة</th><th>الحالة</th></tr></thead>
+      <tbody>
+        <tr><td>ELM327 عبر USB بشريحة CH340</td><td><span class="ok">✓</span> مجرّبة</td></tr>
+        <tr><td>USB بشريحة FTDI أو CP210x أو PL2303 (مثل OBDLink EX و vLinker FS USB)</td><td>يُتوقع أن تعمل، ولم تُجرَّب بعد</td></tr>
+        <tr><td>ELM327 عبر Wi-Fi</td><td>جديد في 0.3.8: اختر «قطعة Wi-Fi» من الإعدادات. لم تُجرَّب على قطعة حقيقية بعد.</td></tr>
+        <tr><td>Bluetooth Classic، مثل OBDLink MX+</td><td>جديد منذ 0.3.5، ولم تُجرَّب بعد</td></tr>
+        <tr><td>Bluetooth LE فقط</td><td>لا تعمل، لأن macOS لا يعطيها منفذًا تسلسليًا</td></tr>
+        <tr><td>أجهزة J2534 (مثل VCM II و VXDIAG)</td><td>لا تعمل، لأنها تحتاج تعريفات ويندوز</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2>أسئلة شائعة</h2>
+    <details>
+      <summary>هل Plugd بالعربية؟</summary>
+      <p>نعم، منذ 0.3.8. يتبع Plugd لغة الماك، ويمكنك اختيار العربية أو الإنجليزية من الإعدادات ← اللغة. تتحول النافذة كلها من اليمين إلى اليسار، ومعاني الأعطال بالعربية أيضًا. FORScan نفسه يبقى بلغاته هو.</p>
+    </details>
+    <details>
+      <summary>يقول macOS إن التطبيق «لا يمكن فتحه»</summary>
+      <p>نزّل أحدث إصدار. منذ 0.3.4 صار Plugd موثّقًا من Apple ويفتح مثل أي تطبيق آخر.</p>
+      <p>الإصدارات قبل 0.3.4 لم تكن موثّقة. لفتح أحدها: افتح إعدادات النظام ← الخصوصية والأمان، ثم انزل للأسفل واضغط <b>فتح على أي حال</b> بجانب Plugd.</p>
+    </details>
+    <details>
+      <summary>كيف أحدّث Plugd؟</summary>
+      <p>منذ 0.3.5 يبحث Plugd عن إصدار جديد عند فتحه ومرة كل يوم. إذا صدر إصدار، اضغط <b>تحديث</b> فيثبّته Plugd ويفتح من جديد. كل تحديث موقَّع، و Plugd يرفض أي تحديث غير موقَّع.</p>
+      <p>في 0.3.4 أو أقدم، نزّل أحدث إصدار مرة واحدة واسحبه إلى مجلد التطبيقات. بعدها يصير التحديث بضغطة واحدة.</p>
+    </details>
+    <details>
+      <summary>التجهيز يتوقف عند «error 404» أثناء تنزيل Wine</summary>
+      <p>هذا خلل في 0.3.7: تغيّر اسم ملف Wine في مصدره. أُصلح في 0.3.8. حدّث Plugd ثم اضغط <b>تجهيز</b> مرة أخرى.</p>
+    </details>
+    <details id="adapters">
+      <summary>ما القطع التي تعمل؟</summary>
+      <p>قطع USB التي تظهر كمنفذ تسلسلي: ELM327 بشرائح CH340 أو FTDI أو CP210x أو PL2303، و OBDLink EX، و vLinker FS USB. إذا احتاجت القطعة تعريفًا غير موجود في macOS، يخبرك Plugd ويعطيك رابطه.</p>
+      <p>قطع Bluetooth Classic، مثل OBDLink MX+، جديدة منذ 0.3.5 ولم تُجرَّب بعد. اقرنها من إعدادات النظام ← Bluetooth، وركّبها في السيارة، ثم اضغط <b>اتصال</b> في الرئيسية. إن لم يجدها Plugd فاخترها من الإعدادات ← القطعة. قطع Bluetooth LE فقط لا تعمل، لأن macOS لا يعطيها منفذًا تسلسليًا.</p>
+      <p>قطع Wi-Fi جديدة في 0.3.8: اتصل بشبكة القطعة أولًا، ثم اختر «قطعة Wi-Fi» من الإعدادات ← القطعة. لم تُجرَّب على قطعة حقيقية بعد.</p>
+      <p>انظر <a href="#tested">التوافق</a>. قد ينبّهك FORScan أن قطعة ELM327 الرخيصة «غير موصى بها»، وقطعتنا قرأت وكتبت بلا مشاكل.</p>
+    </details>
+    <details>
+      <summary>يطلب FORScan تحويل مفتاح HS/MS</summary>
+      <p>هذا طبيعي في القطع ذات المفتاح اليدوي. حوّل المفتاح واضغط OK في FORScan. قطع مثل OBDLink EX تحوّل بنفسها.</p>
+    </details>
+    <details>
+      <summary>هل أحتاج ترخيص FORScan؟</summary>
+      <p>قراءة الأعطال تعمل بالترخيص المجاني Standard. تغيير الإعدادات يحتاج ترخيص Extended (تجربة مجانية لشهرين من forscan.org). المفتاح مرتبط برقم الجهاز (hardware ID)، فاطلب مفتاحًا للرقم الذي يعرضه FORScan على الماك. ضع المفتاح في صندوق الملفات في Plugd، ثم في FORScan افتح About ← Load key واختره من القرص <b>O:</b>.</p>
+    </details>
+    <details>
+      <summary>هل كتابة الإعدادات آمنة؟</summary>
+      <p>كتابة الإعدادات قد تعطّل وحدة إذا حدث خطأ. احفظ نسخة As-Built من كل وحدة أولًا، وأبقِ شاحن البطارية موصولًا، ولا تغيّر قيمة لا تفهمها. يمرّر Plugd أوامر FORScan كما هي ولا يغيّرها، لكن استخدامه على مسؤوليتك.</p>
+    </details>
+    <details>
+      <summary>هل يأتي FORScan مع Plugd؟</summary>
+      <p>لا. ينزّل Plugd المثبّت الرسمي من forscan.org على جهازك. مثبّت FORScan يتعطل داخل Wine حاليًا، فيفكّ Plugd المثبّت نفسه وينسخ ملفاته كما هي.</p>
+    </details>
+    <details>
+      <summary>هل يستمر في العمل مع إصدارات macOS القادمة؟</summary>
+      <p>يحتاج Wine إلى Rosetta لتشغيل FORScan. أعلنت Apple أن Rosetta تبقى متاحة بالكامل حتى macOS 27 ثم تصير محدودة. إذا عطّله إصدار قادم من macOS، فستجد ذلك مكتوبًا في صفحة GitHub.</p>
+    </details>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>FORScan من تطوير Alexey Savin (forscan.org). و Plugd مشروع مستقل، لا علاقة له بـ FORScan أو فورد أو مازدا.</p>
+    <p>من تطوير المؤيد أبو الجدايل · <a href="https://almoayyad.dev">almoayyad.dev</a> · <a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a> · <a href="https://github.com/lncch/Plugd">الكود على GitHub</a> · <a href="../privacy.html">الخصوصية (بالإنجليزية)</a> · <a href="../terms.html">الشروط (بالإنجليزية)</a></p>
+    <p>مشاريع أخرى قادمة. تابعني على <a href="https://github.com/lncch">GitHub</a> أو <a href="https://x.com/1lnch">X (@1lnch)</a>.</p>
+  </div>
+</footer>
+</body>
+</html>
