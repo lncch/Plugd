@@ -36,7 +36,7 @@ struct MenuBarMenu: View {
 
     private var status: String {
         if engine.driverMissing != nil { return L("Adapter needs a driver") }
-        guard engine.port != nil else { return L("No adapter plugged in") }
+        guard engine.port != nil else { return L(Settings.adapterPort == Settings.wifiChoice ? "Wi-Fi adapter not found" : "No adapter plugged in") }
         if engine.running { return L("FORScan is open") }
         if engine.bluetoothWaiting { return L("Bluetooth adapter paired") }
         return engine.adapter.map { String(format: L("%@ connected"), $0.version) } ?? L("Adapter connected")

@@ -4,6 +4,7 @@ Plugd shows the newest section in its update window and in "What's New" after an
 Keep each line plain text, one change per "- " line.
 
 ## 0.3.8
+- Set Up works again. The Wine download moved, so 0.3.7 stopped with "error 404". Plugd now also finds the file if it moves again.
 - Pick Plugd's language in Settings: English or Arabic, whatever the Mac uses. Code meanings are in Arabic too.
 - Plugd's code is now under the GPL-3.0 license. Versions up to 0.3.7 stay MIT.
 - Engine codes now shows the car's self-checks: how many have finished since the last clear, and which are still waiting.
@@ -11,13 +12,13 @@ Keep each line plain text, one change per "- " line.
 - If your adapter is plugged in but macOS has no driver for its chip, Plugd now says so and links to the driver, instead of "No adapter plugged in".
 - Plugd's own pages (Dashboard, Engine codes, battery reading) now also try adapters that talk at 9600 and 230400 baud.
 - The window no longer stutters every 2 seconds while Plugd checks for the adapter and for FORScan.
-- Arabic: Plugd now speaks Arabic when your Mac does. Code meanings and the log stay in English for now.
+- Arabic: Plugd now speaks Arabic when your Mac does. The log and the copied codes text stay in English.
 - Wi-Fi adapters: pick "Wi-Fi adapter" in Settings > Adapter. New and not tested with a real adapter yet, so tell me how it goes.
 - Engine codes now say what a code means, for the common standard codes.
 - Clear the engine's codes from Plugd, after a warning about what that does.
 - Each Dashboard reading has a small line showing how it changed over the last minutes.
 - Open FORScan is faster: Plugd gets Wine ready in the background while its window is open.
-- Homebrew: brew tap lncch/plugd https://github.com/lncch/Plugd, then brew install --cask plugd.
+- Homebrew: brew tap lncch/plugd https://github.com/lncch/Plugd, then brew trust lncch/plugd (newer Homebrew asks once), then brew install --cask plugd.
 
 ## 0.3.7
 - Your Mac no longer goes to sleep while FORScan is open, so a long write doesn't get cut off. Closing a MacBook's lid still sleeps it.

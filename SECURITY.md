@@ -12,4 +12,4 @@ I'll reply within a week and tell you when a fix is out.
 
 ## What Plugd does
 
-Plugd only reads from your car. It downloads Wine from GitHub and FORScan from forscan.org, and sends no data anywhere else. See the [privacy policy](https://plugd.almoayyad.dev/privacy.html) for details.
+Plugd only reads from your car, with one exception: Clear on the Engine codes page erases the engine's stored codes, after it asks you. It downloads Wine from GitHub and FORScan from forscan.org, and sends no data anywhere else. See the [privacy policy](https://plugd.almoayyad.dev/privacy.html) for details.

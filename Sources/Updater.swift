@@ -213,7 +213,7 @@ private struct WhatsNewPage: View {
         case .arabic:
             HStack(spacing: 12) {
                 ForEach(["Engine codes", "أعطال المحرك"], id: \.self) { name in
-                    Label { Text(verbatim: name) } icon: { Image(systemName: "engine.combustion") }
+                    Label { Text(verbatim: name) } icon: { Image(systemName: OS.engineSymbol) }
                         .font(.body.weight(.medium))
                         .padding(.horizontal, 14).padding(.vertical, 12)
                         .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))

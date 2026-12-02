@@ -26,6 +26,9 @@ enum Settings {
         }
     }
 
+    /// The language Plugd started in. Read once: the picker saves at once, but the window changes only after a reopen.
+    static let languageAtStart = language
+
     /// True when Plugd's texts are in a right-to-left language (Arabic).
     static var rightToLeft: Bool {
         Locale.characterDirection(forLanguage: Bundle.main.preferredLocalizations.first ?? "en") == .rightToLeft
@@ -35,7 +38,9 @@ enum Settings {
     static func reopen() {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        // Waits for this copy to be gone (stopping Wine can take seconds), at most 15 s.
+        p.arguments = ["-c", "n=0; while kill -0 $1 2>/dev/null && [ $n -lt 75 ]; do sleep 0.2; n=$((n+1)); done; /usr/bin/open \"$0\"",
+                       Bundle.main.bundlePath, String(ProcessInfo.processInfo.processIdentifier)]
         try? p.run()
         NSApp.terminate(nil)
     }
@@ -63,7 +68,7 @@ struct SettingsPage: View {
     @State private var openAtLogin = Settings.openAtLogin
     @State private var loginError: String?
     @State private var language = Settings.language
-    private let languageAtStart = Settings.language
+    private let languageAtStart = Settings.languageAtStart
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

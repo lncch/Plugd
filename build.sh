@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP=Plugd.app
-VERSION=0.3.7
-BUILD=12   # Sparkle compares this number, so it goes up by one every release
+VERSION=0.3.8
+BUILD=13   # Sparkle compares this number, so it goes up by one every release
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/bin" "$APP/Contents/Frameworks"
 
@@ -65,6 +65,7 @@ cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 # Light, dark and tinted icon, compiled from brand/Plugd.icon by .github/workflows/icon.yml.
 [ -f brand/Assets.car ] && cp brand/Assets.car "$APP/Contents/Resources/Assets.car"
 cp THIRD_PARTY.md "$APP/Contents/Resources/THIRD_PARTY.md"
+cp LICENSE NOTICE "$APP/Contents/Resources/"   # the GPL asks that the license travels with the app
 cp vendor/sparkle/LICENSE "$APP/Contents/Resources/Sparkle-LICENSE.txt"
 cp CHANGELOG.md "$APP/Contents/Resources/CHANGELOG.md"   # What's New
 # Languages: English is the text in the code, Arabic comes from tools/strings.py.

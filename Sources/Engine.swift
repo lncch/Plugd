@@ -9,9 +9,32 @@ enum StepState: Equatable {
 @MainActor
 final class Engine: ObservableObject {
     // Wine build verified with FORScan and a real car on 2026-10-18.
-    static let wineURL = URL(string: "https://github.com/Gcenx/macOS_Wine_builds/releases/download/11.18/wine-staging-11.18-osx64.tar.xz")!
+    // Gcenx renamed the file (osx64 -> macos-x64) on 2026-11-30 without changing it, which broke 0.3.7 setups.
+    static let wineURL = URL(string: "https://github.com/Gcenx/macOS_Wine_builds/releases/download/11.18/wine-staging-11.18-macos-x64.tar.xz")!
+    /// Asked only when wineURL fails, to find the same file under a new name.
+    static let wineRelease = URL(string: "https://api.github.com/repos/Gcenx/macOS_Wine_builds/releases/tags/11.18")!
     /// SHA-256 that GitHub publishes for that file; a download that doesn't match is never unpacked.
-    static let wineSHA256 = "b63704b91af269bc026a87f12bd297c4a50caaf570c322e600b6621ef918f127"
+    nonisolated static let wineSHA256 = "b63704b91af269bc026a87f12bd297c4a50caaf570c322e600b6621ef918f127"
+
+    /// The download link of the release file whose GitHub digest is our pinned SHA-256, whatever it's called now.
+    nonisolated static func wineAsset(inRelease json: Data) -> URL? {
+        struct Release: Decodable { struct Asset: Decodable { let digest: String?; let browser_download_url: URL }; let assets: [Asset] }
+        return (try? JSONDecoder().decode(Release.self, from: json))?.assets
+            .first { $0.digest == "sha256:" + wineSHA256 }?.browser_download_url
+    }
+
+    nonisolated static func wineAssetSelfTest() -> [String] {
+        let json = """
+        {"assets":[{"name":"wine-devel.tar.xz","digest":"sha256:aa00","browser_download_url":"https://x/devel"},
+        {"name":"wine-staging-new-name.tar.xz","digest":"sha256:\(wineSHA256)","browser_download_url":"https://x/staging"},
+        {"name":"old.tar.xz","digest":null,"browser_download_url":"https://x/old"}]}
+        """
+        var fails: [String] = []
+        if wineAsset(inRelease: Data(json.utf8))?.absoluteString != "https://x/staging" { fails.append("wineAsset by digest") }
+        if wineAsset(inRelease: Data(#"{"assets":[]}"#.utf8)) != nil { fails.append("wineAsset with no match") }
+        if wineAsset(inRelease: Data("not json".utf8)) != nil { fails.append("wineAsset bad json") }
+        return fails
+    }
     nonisolated static let forscanPage = URL(string: "https://forscan.org/download.html")!
     nonisolated static let usbPrefixes = ["cu.usbserial", "cu.wchusbserial", "cu.usbmodem", "cu.SLAB_USBtoUART"]
     /// A paired Bluetooth device gets a /dev/cu.<its name> port (AirPods too), so Bluetooth adapters are found by name.
@@ -46,8 +69,8 @@ final class Engine: ObservableObject {
     @Published var driverMissing: String?   // chip name: on USB, but macOS made no port
     var chipWithoutPort: String?
     private var polling = false
-    private var warmTask: Task<Void, Never>?
-    private(set) var warmed = false
+    var warmTask: Task<Void, Never>?
+    var warmed = false
     var warmTaskRunning: Bool { warmTask != nil }
     @Published var serialBusy = false
     @Published var portHeld = false
@@ -97,6 +120,7 @@ final class Engine: ObservableObject {
                 try? fm.moveItem(at: old, to: new)
             }
         }
+        Self.active = self
         refreshSteps()
         // COM1 stays in the registry between launches; re-mapping it costs a full Wine start.
         let system = try? String(contentsOf: prefix.appendingPathComponent("system.reg"), encoding: .utf8)
@@ -148,12 +172,14 @@ final class Engine: ObservableObject {
     nonisolated static func isWiFi(_ port: String) -> Bool { port.hasPrefix("tcp:") }
 
     /// The Wi-Fi port Plugd itself is using right now, if any.
-    private var wifiInUse: String? { serialBusy ? port.flatMap { Self.isWiFi($0) ? $0 : nil } : nil }
+    /// Also while FORScan is starting (busy): it needs the adapter's one connection.
+    private var wifiInUse: String? { serialBusy || busy ? port.flatMap { Self.isWiFi($0) ? $0 : nil } : nil }
 
     /// Publishes only what changed: setting a @Published value redraws every view, even with the same value.
     private func apply(_ s: Snapshot, serialWasBusy: Bool) {
         let oldPort = port, wasRunning = running
-        if port != s.port { port = s.port }
+        let wifiMidRead = serialBusy && port.map(Self.isWiFi) == true
+        if port != s.port, !wifiMidRead { port = s.port }
         if running != s.running { running = s.running }
         // While Plugd itself has the port open, lsof reports Plugd: skip that answer.
         if !serialWasBusy, !serialBusy, portHeld != s.portHeld { portHeld = s.portHeld }
@@ -304,7 +330,15 @@ final class Engine: ObservableObject {
         try fm.createDirectory(at: downloads, withIntermediateDirectories: true)
         let tarball = downloads.appendingPathComponent("wine.tar.xz")
         if !fm.fileExists(atPath: wineBin.appendingPathComponent("wine").path) {
-            try await download(Self.wineURL, to: tarball, label: "Downloading Wine") { self.wine = .running($0) }
+            do {
+                try await download(Self.wineURL, to: tarball, label: "Downloading Wine") { self.wine = .running($0) }
+            } catch {
+                // The file may have been renamed again; the SHA-256 check below still guards whatever comes back.
+                guard let (json, _) = try? await URLSession.shared.data(from: Self.wineRelease),
+                      let moved = Self.wineAsset(inRelease: json), moved != Self.wineURL else { throw error }
+                say("Wine moved to \(moved.lastPathComponent)")
+                try await download(moved, to: tarball, label: "Downloading Wine") { self.wine = .running($0) }
+            }
             wine = .running("Checking Wine…")
             let sum = await Self.run("/usr/bin/shasum", ["-a", "256", tarball.path])
             guard sum.out.hasPrefix(Self.wineSHA256 + " ") else {
@@ -437,6 +471,9 @@ final class Engine: ObservableObject {
             warmTask = nil
         }
     }
+
+    /// The newest engine, for AppDelegate: it has to stop Wine even when the window is closed.
+    static weak var active: Engine?
 
     /// Called when Plugd quits: Wine's services go too, unless FORScan is still open.
     func coolWine() {

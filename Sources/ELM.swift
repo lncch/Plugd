@@ -46,8 +46,18 @@ struct ELM {
             for (i, name) in late.enumerated() where b[2] & (1 << UInt8(i)) != 0 {
                 if let name { checks.append((name, b[3] & (1 << UInt8(i)) == 0)) }
             }
+            // A module with no self-checks (a gearbox) says nothing about an inspection.
+            guard !checks.isEmpty else { return nil }
             done = checks.filter { $0.1 }.map { $0.0 }
             waiting = checks.filter { !$0.1 }.map { $0.0 }
+        }
+
+        /// Several modules can answer "0101". The engine has the most self-checks, so the longest list wins.
+        static func best(_ text: String) -> Readiness? {
+            text.elmLines.compactMap { line -> Readiness? in
+                let b = line.split(separator: " ").compactMap { UInt8($0, radix: 16) }
+                return b.count >= 6 && b.starts(with: [0x41, 0x01]) ? Readiness(Array(b.dropFirst(2))) : nil
+            }.max { $0.done.count + $0.waiting.count < $1.done.count + $1.waiting.count }
         }
     }
 
@@ -134,7 +144,7 @@ struct ELM {
             let fd = connectTCP(a.host, a.port, timeout: 3)
             guard fd >= 0 else { return nil }
             let elm = ELM(fd: fd)
-            _ = elm.send("", timeout: 0.3)
+            _ = elm.send("AT", timeout: 0.3)
             if elm.send("ATZ", timeout: 3).contains("ELM") {
                 _ = elm.send("ATE0")
                 return elm
@@ -152,8 +162,9 @@ struct ELM {
             t.c_cflag |= tcflag_t(CLOCAL | CREAD)
             tcsetattr(fd, TCSANOW, &t)
             let elm = ELM(fd: fd)
-            // An empty line first: it clears whatever a try at the wrong speed left in the adapter.
-            _ = elm.send("", timeout: 0.3)
+            // A bare "AT" first: it ends whatever a try at the wrong speed left in the adapter, and answers "?".
+            // Not an empty line: that makes the adapter repeat its last command, which after a clear is "04".
+            _ = elm.send("AT", timeout: 0.3)
             if elm.send("ATI", timeout: 1.2).contains("ELM"), elm.send("ATZ", timeout: 3).contains("ELM") {
                 _ = elm.send("ATE0")
                 memo[path] = baud
@@ -179,7 +190,8 @@ struct ELM {
         while Date() < end, out.last != UInt8(ascii: ">") {
             var p = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
             guard Darwin.poll(&p, 1, 50) > 0 else { continue }
-            if (p.revents & Int16(POLLHUP | POLLERR | POLLNVAL)) != 0 { break }
+            // A Wi-Fi adapter can answer and hang up at once: read what came before giving up.
+            if (p.revents & Int16(POLLIN)) == 0, (p.revents & Int16(POLLHUP | POLLERR | POLLNVAL)) != 0 { break }
             let n = read(fd, &buf, buf.count)
             if n > 0 { out += buf[0..<n] }
             else if n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) { break }
@@ -214,12 +226,11 @@ struct ELM {
         let storedRaw = e.send("03", timeout: 5)
         let pendingRaw = e.send("07", timeout: 5)
         _ = e.send("ATH0")
-        if let err = DTC.errorMessage(storedRaw) ?? DTC.errorMessage(pendingRaw) {
-            return (.failed(err), nil, nil)
-        }
+        if let err = DTC.errorMessage(storedRaw) { return (.failed(err), nil, nil) }
         let stored = DTC.parse(storedRaw, mode: 0x43, can: can)
-        let pending = DTC.parse(pendingRaw, mode: 0x47, can: can)
-        let readiness = mode01Data(e.send("0101", timeout: 3), pid: 0x01).flatMap(Readiness.init)
+        // A car that rejects the pending request still has its stored codes: show those, with no pending ones.
+        let pending = DTC.errorMessage(pendingRaw) == nil ? DTC.parse(pendingRaw, mode: 0x47, can: can) : []
+        let readiness = Readiness.best(e.send("0101", timeout: 3))
         return (.ok(stored: stored, pending: pending), stored.isEmpty ? nil : e.freezeFrame(), readiness)
     }
 
@@ -260,13 +271,18 @@ enum DTC {
             return "The adapter reported a bus error while reading codes. Check the ignition and adapter switch, then try again."
         }
         // UDS negative response (7F <service> <nrc>) with no positive data.
-        if upper.allSatisfy({ line in
-            let t = line.split(separator: " ")
-            return t.contains("7F")
-        }) {
+        if upper.allSatisfy(rejected) {
             return "The car rejected the code request. Leave the ignition on and try again."
         }
         return nil
+    }
+
+    /// True for "7F 03 <reason>" or "7F 07 <reason>", with or without a header in front.
+    /// A code that ends in 7F (P207F is "43 01 20 7F") is not a rejection: there "43" or "47" comes first.
+    static func rejected(_ line: String) -> Bool {
+        let t = line.split(separator: " ")
+        guard let i = t.firstIndex(of: "7F"), i + 1 < t.count, ["03", "07"].contains(t[i + 1]) else { return false }
+        return !t[..<i].contains { $0 == "43" || $0 == "47" }
     }
 
     /// Turns an ELM327 reply into codes like "P0133".
@@ -341,6 +357,10 @@ enum DTC {
         if errorMessage("CAN ERROR") == nil { fails.append("errorMessage missed CAN ERROR") }
         if errorMessage("") == nil { fails.append("errorMessage missed empty timeout") }
         if errorMessage("NO DATA") != nil { fails.append("errorMessage flagged NO DATA") }
+        if errorMessage("7E8 03 7F 03 11") == nil || errorMessage("7F 07 11") == nil { fails.append("errorMessage missed a rejection") }
+        if errorMessage("7E8 04 43 01 20 7F") != nil { fails.append("errorMessage took P207F for a rejection") }
+        if errorMessage("43 7F 03 00 00 00 00") != nil { fails.append("errorMessage took code bytes 7F 03 for a rejection") }
+        if parse("7E8 04 43 01 20 7F", mode: 0x43, can: true) != ["P207F"] { fails.append("parse P207F") }
         if !ELM.Info(version: "ELM327", volts: "11.8  V").lowBattery { fails.append("lowBattery missed spaced ATRV") }
         if ELM.Info(version: "ELM327", volts: "12.6 V").lowBattery { fails.append("lowBattery flagged 12.6 V") }
         return fails
@@ -450,6 +470,10 @@ extension ELM {
         let d = Readiness([0x00, 0x48, 0x42, 0x40])
         if d?.light != false || d?.waiting != ["Particulate filter"] || d?.done != ["NOx treatment"] { fails.append("readiness diesel: \(String(describing: d))") }
         if Readiness([0x00, 0x07]) != nil { fails.append("readiness accepted a short reply") }
+        if Readiness([0x00, 0x00, 0x00, 0x00]) != nil { fails.append("readiness with no checks") }
+        // The gearbox answers first with one check; the engine's seven must win. Your own car's reply is the second line.
+        if Readiness.best("41 01 00 04 00 00\n41 01 00 07 E1 00")?.done.count != 7 { fails.append("readiness best module") }
+        if Readiness.best("NO DATA") != nil { fails.append("readiness best without data") }
         return fails
     }
 }

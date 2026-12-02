@@ -11,6 +11,12 @@ enum OS {
         guard #available(macOS 13, *) else { return false }
         return ProcessInfo.processInfo.environment["PLUGD_LEGACY"] == nil
     }()
+
+    /// `name` when this macOS has that symbol, else `old`: a newer symbol draws as a blank on macOS 12.
+    static func symbol(_ name: String, or old: String) -> String {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil ? name : old
+    }
+    static let engineSymbol = symbol("engine.combustion", or: "wrench.and.screwdriver")
 }
 
 /// Runs the test hooks, then starts PlugdApp, or PlugdLegacyApp on macOS 12.
@@ -20,10 +26,12 @@ enum Launcher {
         // Arabic texts alone leave the window left to right (sidebar on the left). These two macOS switches
         // turn the whole app around: window, menus, alerts and every page.
         // They only count as launch arguments, so they are added to that list here; nothing is saved.
-        if Settings.rightToLeft {
+        // With a language picked in Settings they are set both ways, so English on an Arabic Mac reads left to right.
+        _ = Settings.languageAtStart
+        if Settings.rightToLeft || !Settings.language.isEmpty {
             var args = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
-            args["AppleTextDirection"] = true
-            args["NSForceRightToLeftWritingDirection"] = true
+            args["AppleTextDirection"] = Settings.rightToLeft
+            args["NSForceRightToLeftWritingDirection"] = Settings.rightToLeft
             UserDefaults.standard.setVolatileDomain(args, forName: UserDefaults.argumentDomain)
         }
         // Test hook: run the whole setup with no window, print the log, exit.
@@ -47,7 +55,7 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest()
+            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest()
             if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400] { fails.append("baudOrder default") }
             if ELM.baudOrder(remembered: 9600) != [9600, 38400, 115200, 230400] { fails.append("baudOrder remembered") }
             if ELM.baudOrder(remembered: 1234) != ELM.bauds { fails.append("baudOrder unknown speed") }
@@ -307,6 +315,8 @@ struct SettingsButton: View {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// With the menu bar item on, closing the window leaves Plugd running there.
+    func applicationWillTerminate(_ notification: Notification) { Engine.active?.coolWine() }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool {
         !Settings.showMenuBar
     }
@@ -366,7 +376,6 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .showSettings)) { _ in page = .settings }
         // Wine warms up once the window is showing a set-up Plugd, and stops with Plugd.
         .task(id: engine.ready) { engine.warmWine() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in engine.coolWine() }
         .onChange(of: page) { new in if new != .dashboard { Task { await engine.stopLive() } } }
         .toolbar {
             ToolbarItem(placement: .primaryAction) { helpMenu }
@@ -517,8 +526,8 @@ enum Page: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .home: "house"
-        case .dashboard: "gauge.with.dots.needle.50percent"
-        case .codes: "engine.combustion"
+        case .dashboard: OS.symbol("gauge.with.dots.needle.50percent", or: "speedometer")
+        case .codes: OS.engineSymbol
         case .files: "folder"
         case .guide: "book"
         case .settings: "gearshape"
@@ -550,7 +559,7 @@ struct HomePage: View {
         }
         ForscanCard()
         HStack(spacing: 12) {
-            SummaryTile(title: "Engine codes", value: codesValue, icon: "engine.combustion", warn: codesWarn) { page = .codes }
+            SummaryTile(title: "Engine codes", value: codesValue, icon: OS.engineSymbol, warn: codesWarn) { page = .codes }
             SummaryTile(title: "Backups", value: engine.backups.isEmpty ? L("None yet") : String(format: L("%lld saved"), engine.backups.count),
                         icon: "externaldrive", warn: engine.backups.isEmpty) { page = .files }
         }
@@ -569,7 +578,7 @@ struct HomePage: View {
 
     private var codesValue: String {
         switch engine.codes {
-        case .ok(let s, let p): s.isEmpty && p.isEmpty ? L("No codes") : String(format: L("%lld found"), s.count + p.count)
+        case .ok(let s, let p): s.isEmpty && p.isEmpty ? L("No codes") : String(format: L("%lld found"), s.count + p.filter { !s.contains($0) }.count)
         case .checking: L("Checking…")
         case .failed: L("Check failed")
         case nil: L("Not checked")
@@ -948,11 +957,12 @@ struct ForscanCard: View {
 struct CodesCard: View {
     @EnvironmentObject var engine: Engine
     @State private var confirmClear = false
+    @State private var copied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Label("Engine codes", systemImage: "engine.combustion").font(.body.weight(.medium))
+                Label("Engine codes", systemImage: OS.engineSymbol).font(.body.weight(.medium))
                 if let summary {
                     Text(summary).font(.caption).foregroundStyle(.secondary)
                 }
@@ -961,9 +971,14 @@ struct CodesCard: View {
                 }
                 Spacer()
                 if let text = engine.codesText {
-                    Button("Copy") {
+                    Button {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(text, forType: .string)
+                        copied = true
+                        // Back to "Copy" after 2 seconds.
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false }
+                    } label: {
+                        if copied { Label("Copied", systemImage: "checkmark") } else { Text("Copy") }
                     }
                     .help("Copy the codes, their meanings and the saved readings as text.")
                 }
@@ -1028,7 +1043,7 @@ struct CodesCard: View {
     }
 
     private var summary: String? {
-        if case .ok(let s, let p) = engine.codes { return s.isEmpty && p.isEmpty ? L("No codes") : String(format: L("%lld found"), s.count + p.count) }
+        if case .ok(let s, let p) = engine.codes { return s.isEmpty && p.isEmpty ? L("No codes") : String(format: L("%lld found"), s.count + p.filter { !s.contains($0) }.count) }
         return nil
     }
 

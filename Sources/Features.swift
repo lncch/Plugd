@@ -113,6 +113,8 @@ extension Engine {
             codes = .failed(error)
         } else {
             await checkCodes()
+            // The re-read didn't start (another program took the port): don't leave "Talking to the car…" up.
+            if codes == .checking { codes = nil }
         }
     }
 
@@ -288,7 +290,9 @@ extension Engine {
     /// Moves Wine, FORScan and FORScan's settings to the Trash, where they can be put back. Files and backups stay.
     func removeSetup() async {
         await stopLive()
+        await warmTask?.value                      // a warm-up in flight would start Wine again from the folder
         _ = await wineRun("wineserver", ["-k"])   // nothing may run from the folder while it moves
+        warmed = false
         let fm = FileManager.default
         // In tests (PLUGD_HOME) the files folder is inside base: keep it and move the rest.
         let inside = filesDir.path.hasPrefix(base.path + "/")
