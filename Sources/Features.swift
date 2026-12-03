@@ -351,8 +351,8 @@ extension Engine {
     // MARK: - Problem report
 
     /// Writes a report with Plugd's and FORScan's logs, with the license key and hardware id removed.
-    @discardableResult
-    func saveReport(open: Bool = true) -> URL? {
+    /// Plugd's and FORScan's logs with the license key, hardware id, VINs and user name removed.
+    func reportText() -> String {
         let reg = (try? String(contentsOf: prefix.appendingPathComponent("user.reg"), encoding: .utf8)).map { Self.forscanRegistry($0) } ?? [:]
         let info = Bundle.main.infoDictionary
         var r = """
@@ -368,8 +368,14 @@ extension Engine {
             let lines = String(decoding: data, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
             r += "\n\n--- FORScan log, last 1500 lines ---\n" + lines.suffix(1500).joined(separator: "\n")
         }
-        r = Self.redact(r, secrets: [reg["Key"], reg["Id"]].compactMap { $0 })
+        return Self.redact(r, secrets: [reg["Key"], reg["Id"]].compactMap { $0 })
+    }
 
+    /// Saves the report on the Desktop. With `open`, the fallback when sending failed: shows the file and opens
+    /// a mail draft to attach it to. `text` is what the user wrote, put at the top of the file and the draft.
+    @discardableResult
+    func saveReport(open: Bool = true, text: String = "") -> URL? {
+        let r = (text.isEmpty ? "" : text + "\n\n") + reportText()
         let f = Self.isoFormatter("yyyy-MM-dd HHmm")
         let dir = ProcessInfo.processInfo.environment["PLUGD_HOME"] != nil
             ? base : FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop")
@@ -381,8 +387,10 @@ extension Engine {
         say("Report saved: \(out.path)")
         if open {
             reveal(out)
-            NSWorkspace.shared.open(URL(string: "https://github.com/lncch/Plugd/issues/new")!)
-            notice = L("Report saved on your Desktop. The license key and hardware id were removed.\n\nAttach it to the GitHub issue that just opened.")
+            var mail = URLComponents(string: "mailto:plugd@almoayyad.dev")!
+            mail.queryItems = [URLQueryItem(name: "subject", value: "Plugd problem"), URLQueryItem(name: "body", value: text)]
+            if let url = mail.url { NSWorkspace.shared.open(url) }
+            notice = L("Could not send the report. It is saved on your Desktop, with the license key and hardware id removed.\n\nAttach it to the email that just opened.")
         }
         return out
     }

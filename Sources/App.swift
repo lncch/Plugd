@@ -55,7 +55,7 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest()
+            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest()
             if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400] { fails.append("baudOrder default") }
             if ELM.baudOrder(remembered: 9600) != [9600, 38400, 115200, 230400] { fails.append("baudOrder remembered") }
             if ELM.baudOrder(remembered: 1234) != ELM.bauds { fails.append("baudOrder unknown speed") }
@@ -176,6 +176,18 @@ enum Launcher {
             let e = Engine()
             print("REPORT=" + (e.saveReport(open: false)?.path ?? "none"))
             exit(0)
+        }
+        // Test hook: send one test problem report and one test "worked" answer to Links.reports.
+        if CommandLine.arguments.contains("--headless-send-test") {
+            let e = Engine()
+            Task { @MainActor in
+                let problem = await e.send(e.payload(kind: "problem", text: "Test report from --headless-send-test", includeLog: true))
+                let worked = await e.send(e.payload(kind: "worked", car: CarInfo(model: "Ford Focus", year: "2018")))
+                print(e.log.suffix(2).joined(separator: "\n"))
+                print("SENT problem=\(problem ? "ok" : "failed") worked=\(worked ? "ok" : "failed")")
+                exit(problem && worked ? 0 : 1)
+            }
+            RunLoop.main.run()
         }
         // Test hook: link drive O:, add the given files, list the folder, exit.
         if let i = CommandLine.arguments.firstIndex(of: "--headless-files") {
@@ -773,6 +785,11 @@ struct GuideCard: View {
 enum Links {
     static let github = URL(string: "https://github.com/lncch/Plugd")!
     static let adapters = URL(string: "https://plugd.almoayyad.dev/#adapters")!
+    static let x = URL(string: "https://x.com/1lnch")!
+    /// nil until there is a donation page; the Support items hide while it is nil.
+    static let donate: URL? = nil
+    // PLUGD_REPORTS_URL points a test at another server.
+    static let reports = URL(string: ProcessInfo.processInfo.environment["PLUGD_REPORTS_URL"] ?? "https://reports.almoayyad.dev/report")!
 }
 
 // MARK: - Setup
