@@ -1162,6 +1162,8 @@ private struct FreezeView: View {
 struct FilesCard: View {
     @EnvironmentObject var engine: Engine
     @State private var showBackupHelp = false
+    @State private var comparing = false
+    @State private var compareFirst: URL?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -1195,6 +1197,11 @@ struct FilesCard: View {
                         }
                         .buttonStyle(.plain)
                         .help("Show in Finder")
+                        .contextMenu {
+                            if Engine.isBackup(url), engine.backups.count > 1 {
+                                Button("Compare with…") { compareFirst = url; comparing = true }
+                            }
+                        }
                     }
                 }
             }
@@ -1205,6 +1212,9 @@ struct FilesCard: View {
             HStack {
                 Button("Add Files…") { engine.pickFiles() }
                 Button("Open Folder") { engine.openFilesFolder() }
+                if engine.backups.count > 1 {
+                    Button("Compare Backups…") { compareFirst = nil; comparing = true }
+                }
                 Spacer()
                 Button("How to back up") { showBackupHelp = true }
                     .buttonStyle(.link)
@@ -1214,6 +1224,7 @@ struct FilesCard: View {
         }
         .padding(14)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+        .sheet(isPresented: $comparing) { CompareSheet(backups: engine.backups, cars: engine.backupCars, first: compareFirst) }
     }
 
     private func modified(_ url: URL) -> String {
