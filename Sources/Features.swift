@@ -160,6 +160,18 @@ extension Engine {
         if !codesReport(stored: ["P1450"], pending: [], freeze: nil, readiness: nil, volts: nil, car: "Mazda 3 · VIN …12345").contains("P1450 (stored): Engine and transmission") {
             fails.append("report shows a Ford meaning on a Mazda")
         }
+        // The seen text: compared with L(), so the test passes in Arabic too.
+        let since = day1.formatted(.dateTime.day().month())
+        if seenText(CodeSeen(first: day1, last: later, count: 1), now: later, calendar: cal) != L("New") { fails.append("seenText new") }
+        if seenText(CodeSeen(first: day1, last: day1, count: 1), now: day2, calendar: cal) != String(format: L("First seen %@"), since) { fails.append("seenText 1 day") }
+        if seenText(CodeSeen(first: day1, last: day2, count: 2), now: day2, calendar: cal) != String(format: L("Seen on 2 days since %@"), since) { fails.append("seenText 2 days") }
+        if seenText(CodeSeen(first: day1, last: day2, count: 5), now: day2, calendar: cal) != String(format: L("Seen on %lld days since %@"), 5, since) { fails.append("seenText 5 days") }
+        // A Mazda in FORScan's log: the label names it, and Ford meanings stay hidden.
+        let mazda = carLabel(log: "2026-10-22 12:40:00.000 [Mazda Vehicle] MAZDA 3 Skyactiv ( 2019 MY ), VIN: JM1*********12345\r\n")
+        if mazda != "MAZDA 3 · VIN …12345" { fails.append("carLabel Mazda \(mazda ?? "nil")") }
+        if DTC.fordMeaning("P1450", car: mazda) != nil { fails.append("Ford meaning for a Mazda in the log") }
+        let ford = carLabel(log: "[Ford Vehicle] Ford Focus 1.0L ( 2018 MY ), VIN: 1FA*********11111\r\n")
+        if DTC.fordMeaning("P1450", car: ford) == nil { fails.append("no Ford meaning for a Ford in the log") }
         return fails
     }
 
