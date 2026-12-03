@@ -7,6 +7,8 @@ const LINKS = ["usb", "bluetooth", "wifi"];
 const fail = (status, error) => ({ ok: false, status, error });
 // Lengths count Unicode code points, as the app does (Arabic with vowel marks is 2 UTF-16 units a letter).
 const str = (v, max) => typeof v === "string" && [...v].length <= max;
+// One @, no spaces, nothing markdown or HTML uses. Blank means no email.
+const EMAIL = /^[^\s@<>()\[\]`]+@[^\s@<>()\[\]`]+$/;
 
 /** Checks a request body. Returns { ok: true, report } with only the known fields, or { ok: false, status, error }. */
 export function check(raw, size) {
@@ -17,7 +19,7 @@ export function check(raw, size) {
   if (!["problem", "worked"].includes(r.kind)) return fail(400, "kind");
   if (r.kind === "problem" && !(str(r.text, 5000) && r.text.trim())) return fail(400, "text");
   if (r.text != null && !str(r.text, 5000)) return fail(400, "text");
-  if (r.email != null && !str(r.email, 200)) return fail(400, "email");
+  if (r.email != null && !(str(r.email, 200) && (!r.email.trim() || EMAIL.test(r.email.trim())))) return fail(400, "email");
   const a = r.app;
   if (!a || !["version", "build", "macos", "arch"].every((k) => str(a[k], 20))) return fail(400, "app");
   const report = { kind: r.kind, app: { version: a.version, build: a.build, macos: a.macos, arch: a.arch } };
@@ -42,8 +44,10 @@ export function check(raw, size) {
   return { ok: true, report };
 }
 
-// User text goes inside a ~~~~ fence and table cells lose | ` and line breaks, so it can't mention anyone or break the layout.
+// User text goes inside a ~~~~ fence. Table cells lose | ` and line breaks and show as code, so they can't mention anyone,
+// link, show a picture or break the layout.
 const cell = (s) => String(s).replace(/[|`\r\n]+/g, " ").trim();
+const code = (s) => (cell(s) ? "`" + cell(s) + "`" : "none");
 const fence = (s) => "~~~~text\n" + s.replace(/~{4,}/g, "~~~") + "\n~~~~";
 
 /** The issue for a checked report. `logPath` is the repo path of the saved log, or null. */
@@ -54,7 +58,7 @@ export function issueFor(r, logPath) {
     const car = r.car ? [r.car.model, r.car.year].filter(Boolean).join(" ") : "unknown car";
     return {
       title: `Worked: ${car} · ${r.adapter?.link ?? "unknown"}`,
-      body: `| | |\n|---|---|\n| App | ${cell(app)} |\n| Adapter | ${cell(ad)} |`,
+      body: `| | |\n|---|---|\n| App | ${code(app)} |\n| Adapter | ${code(ad)} |`,
       labels: ["worked"],
     };
   }
@@ -62,8 +66,8 @@ export function issueFor(r, logPath) {
   return {
     title: `Problem: ${first.length > 60 ? first.slice(0, 60) + "…" : first}`,
     body: fence(r.text) + "\n\n| | |\n|---|---|\n"
-      + `| App | ${cell(app)} |\n| Adapter | ${cell(ad)} |\n`
-      + `| Reply to | ${r.email?.trim() ? cell(r.email) : "no email given"} |\n`
+      + `| App | ${code(app)} |\n| Adapter | ${code(ad)} |\n`
+      + `| Reply to | ${r.email?.trim() ? code(r.email) : "no email given"} |\n`
       + `| Log | ${logPath ? `[${logPath}](../blob/main/${logPath})` : "not included"} |`,
     labels: ["problem"],
   };

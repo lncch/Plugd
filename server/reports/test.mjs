@@ -49,9 +49,8 @@ test("issueFor: worked title, problem title cut at 60, email only when given, no
   assert.equal(issueFor(long, null).title, "Problem: " + "a".repeat(60) + "…");
   const noMail = issueFor(ok({ kind: "problem", app, text: "It froze", email: " " }), null).body;
   assert.match(noMail, /no email given/);
-  const mail = issueFor(ok({ kind: "problem", app, text: "@octocat ~~~~ hi", email: "me@x.org|`" }), "reports/x.txt").body;
-  assert.match(mail, /me@x\.org/);
-  assert.ok(!mail.includes("|`"), "email cell not cleaned");
+  const mail = issueFor(ok({ kind: "problem", app, text: "@octocat ~~~~ hi", email: "me@x.org" }), "reports/x.txt").body;
+  assert.match(mail, /\| Reply to \| `me@x\.org` \|/);
   assert.ok(mail.startsWith("~~~~text\n@octocat ~~~ hi\n~~~~"), "text not fenced");
   assert.match(mail, /\[reports\/x\.txt\]/);
 });
@@ -116,4 +115,27 @@ test("handler: only JSON, so a web page can't make its visitors post", async () 
   for (const type of ["application/json; charset=utf-8", "Application/JSON"]) {
     assert.equal((await worker.fetch(post({ kind: "worked", app }, "/report", type), fake().env)).status, 200, type);
   }
+});
+
+test("table cells show as code, so markdown, HTML and mentions in them do nothing", () => {
+  const evil = ["@octocat", "[x](http://e)", "![i](http://e)", "<img src=x>"];
+  const r = ok({ kind: "problem", app: { ...app, version: "@octocat" }, text: "hi", email: "me|x@x.org",
+    adapter: { link: "usb", chip: "[x](http://e) ![i](http://e)", version: "<img src=x>" } });
+  const body = issueFor(r, null).body;
+  assert.match(body, /\| App \| `Plugd @octocat \(14\), macOS 15\.2\.0, arm64` \|/);
+  assert.match(body, /\| Adapter \| `usb \[x\]\(http:\/\/e\) !\[i\]\(http:\/\/e\) <img src=x>` \|/);
+  assert.match(body, /\| Reply to \| `me x@x\.org` \|/);   // a | can't end the cell early
+  const table = body.slice(body.lastIndexOf("~~~~") + 4);
+  for (const e of evil) for (const line of table.split("\n").filter((l) => l.includes(e))) assert.match(line, /^\| [\w ]+ \| `[^`]*` \|$/, line);
+  const worked = issueFor(ok({ kind: "worked", app, adapter: { link: "usb", chip: "@octocat <img>" } }), null).body;
+  assert.match(worked, /\| Adapter \| `usb @octocat <img>` \|/);
+  assert.match(issueFor(ok({ kind: "worked", app, adapter: {} }), null).body, /\| Adapter \| none \|/);
+});
+
+test("check rejects an email that is not one address", () => {
+  for (const email of ["@octocat", "me@", "a b@x.org", "a@b@x.org", "<img src=x>@x.org", "[x](http://e)@x.org", "me@x.org (work)", "`a`@x.org"]) {
+    bad({ kind: "problem", app, text: "x", email }, "email");
+  }
+  ok({ kind: "problem", app, text: "x", email: " me.name+plugd@mail.example.org " });
+  ok({ kind: "problem", app, text: "x", email: " " });
 });
