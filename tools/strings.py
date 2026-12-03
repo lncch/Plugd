@@ -125,6 +125,8 @@ AR = {
 "Which one do I need?": "أي قطعة أحتاج؟",
 "Adapter changed. Quit and reopen FORScan to use it.": "تغيّرت القطعة. أغلق FORScan وأعد فتحه ليستخدمها.",
 "Quit FORScan": "إغلاق FORScan",
+"Quit FORScan first.": "أغلق FORScan أولًا.",
+"The adapter cut the reply short. Try again.": "لم تصل إجابة القطعة كاملة. حاول مرة أخرى.",
 "Your Mac stays awake while FORScan is open. Keep the lid open.": "لن ينام الماك ما دام FORScan مفتوحًا. أبقِ غطاء الجهاز مفتوحًا.",
 "Starting FORScan…": "جاري فتح FORScan…",
 "Open FORScan": "افتح FORScan",

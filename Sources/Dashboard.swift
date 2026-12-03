@@ -69,21 +69,23 @@ extension Engine {
     }
 
     /// Saves the recording into the files folder and shows it in Finder.
-    func stopRecording() {
+    func stopRecording(reveal: Bool = true) {
         guard let since = recordingSince else { return }
         recordingSince = nil
         guard let ids = liveSupported, !recordRows.isEmpty else { return }
-        let url = filesDir.appendingPathComponent("Dashboard \(Self.isoFormatter("yyyy-MM-dd HH.mm").string(from: since)).csv")
+        let url = filesDir.appendingPathComponent("Dashboard \(Self.isoFormatter("yyyy-MM-dd HH.mm.ss").string(from: since)).csv")
         do {
             try FileManager.default.createDirectory(at: filesDir, withIntermediateDirectories: true)
             try Self.csv(ids, recordRows).write(to: url, atomically: true, encoding: .utf8)
             say("Saved \(recordRows.count) readings to \(url.lastPathComponent)")
             refreshFiles()
-            reveal(url)
+            if reveal { self.reveal(url) }
+            recordRows = []
         } catch {
+            // Stop Recording can try again while its button is on screen; otherwise the recording ends here.
+            if liveTask != nil { recordingSince = since } else { recordRows = [] }
             notice = String(format: L("Could not save the recording: %@"), error.localizedDescription)
         }
-        recordRows = []
     }
 
     /// A byte order mark first, so Excel reads °C right.
@@ -140,6 +142,7 @@ struct DashboardPage: View {
         Color.clear.frame(height: 0).task(id: engine.canUseAdapter) {
             if engine.canUseAdapter, !stopped, engine.liveError == nil { engine.startLive() }
         }
+        .onDisappear { Task { await engine.stopLive() } }
     }
 
     private var hint: String {

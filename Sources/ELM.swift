@@ -227,9 +227,11 @@ struct ELM {
         let pendingRaw = e.send("07", timeout: 5)
         _ = e.send("ATH0")
         if let err = DTC.errorMessage(storedRaw) { return (.failed(err), nil, nil) }
+        // Part of a long reply never arrived: showing the codes that did would hide the others.
+        if can, DTC.cutShort(storedRaw) { return (.failed("The adapter cut the reply short. Try again."), nil, nil) }
         let stored = DTC.parse(storedRaw, mode: 0x43, can: can)
         // A car that rejects the pending request still has its stored codes: show those, with no pending ones.
-        let pending = DTC.errorMessage(pendingRaw) == nil ? DTC.parse(pendingRaw, mode: 0x47, can: can) : []
+        let pending = DTC.errorMessage(pendingRaw) == nil && !(can && DTC.cutShort(pendingRaw)) ? DTC.parse(pendingRaw, mode: 0x47, can: can) : []
         let readiness = Readiness.best(e.send("0101", timeout: 3))
         return (.ok(stored: stored, pending: pending), stored.isEmpty ? nil : e.freezeFrame(), readiness)
     }
@@ -266,7 +268,8 @@ enum DTC {
         if lines.isEmpty { return "No answer from the car while reading codes. Check the connection and try again." }
         let upper = lines.map { $0.uppercased() }
         if upper.contains(where: { $0 == "NO DATA" }) { return nil }
-        let markers = ["CAN ERROR", "BUS ERROR", "BUS INIT", "FB ERROR", "DATA ERROR", "UNABLE TO CONNECT", "STOPPED", "ERROR", "?"]
+        let markers = ["CAN ERROR", "BUS ERROR", "BUS INIT", "FB ERROR", "DATA ERROR", "UNABLE TO CONNECT", "STOPPED",
+                       "BUFFER FULL", "LV RESET", "ACT ALERT", "LP ALERT", "ERROR", "?"]
         if upper.contains(where: { line in markers.contains { line == $0 || line.contains($0) } }) {
             return "The adapter reported a bus error while reading codes. Check the ignition and adapter switch, then try again."
         }
@@ -275,6 +278,20 @@ enum DTC {
             return "The car rejected the code request. Leave the ignition on and try again."
         }
         return nil
+    }
+
+    /// True when a CAN first frame ("7E8 10 0A …") promised more bytes than its "21", "22" … frames brought.
+    /// 11-bit headers only, which is what every car with OBD on CAN since 2008 uses for these replies.
+    static func cutShort(_ text: String) -> Bool {
+        var want: [String: Int] = [:], have: [String: Int] = [:]
+        for line in text.elmLines {
+            let t = line.split(separator: " ")
+            guard t.count > 2, t[0].count == 3, let pci = UInt8(t[1], radix: 16), let low = UInt8(t[2], radix: 16) else { continue }
+            let module = String(t[0])
+            if pci >> 4 == 1 { want[module] = Int(pci & 0x0F) << 8 | Int(low); have[module] = t.count - 3 }
+            else if pci >> 4 == 2 { have[module, default: 0] += t.count - 2 }
+        }
+        return want.contains { have[$0.key, default: 0] < $0.value }
     }
 
     /// True for "7F 03 <reason>" or "7F 07 <reason>", with or without a header in front.
@@ -359,6 +376,10 @@ enum DTC {
         if errorMessage("NO DATA") != nil { fails.append("errorMessage flagged NO DATA") }
         if errorMessage("7E8 03 7F 03 11") == nil || errorMessage("7F 07 11") == nil { fails.append("errorMessage missed a rejection") }
         if errorMessage("7E8 04 43 01 20 7F") != nil { fails.append("errorMessage took P207F for a rejection") }
+        if errorMessage("BUFFER FULL") == nil { fails.append("errorMessage missed BUFFER FULL") }
+        if !cutShort("7E8 10 0A 43 04 01 33 02 44") { fails.append("cutShort missed a lost second frame") }
+        if cutShort("7E8 10 0A 43 04 01 33 02 44\n7E8 21 C1 23 D4 56 00 00 00") { fails.append("cutShort flagged a full reply") }
+        if cutShort("7E8 06 43 02 01 33 02 44") { fails.append("cutShort flagged a single frame") }
         if errorMessage("43 7F 03 00 00 00 00") != nil { fails.append("errorMessage took code bytes 7F 03 for a rejection") }
         if parse("7E8 04 43 01 20 7F", mode: 0x43, can: true) != ["P207F"] { fails.append("parse P207F") }
         if !ELM.Info(version: "ELM327", volts: "11.8  V").lowBattery { fails.append("lowBattery missed spaced ATRV") }
@@ -420,6 +441,13 @@ extension ELM {
         return nil
     }
 
+    /// Every module's 0100/0120… mask, joined: the gearbox can answer before the engine and supports far fewer readings.
+    static func joinedMask(_ text: String, pid: UInt8) -> [UInt8]? {
+        let masks = text.elmLines.compactMap { data($0, after: [0x41, pid]) }.filter { $0.count >= 4 }
+        guard !masks.isEmpty else { return nil }
+        return (0..<4).map { i in masks.reduce(UInt8(0)) { $0 | $1[i] } }
+    }
+
     /// PIDs listed in a 0100/0120/0140… bit mask: the top bit is base+1.
     static func supportedPIDs(_ mask: [UInt8], base: UInt8) -> [UInt8] {
         var ids: [UInt8] = []
@@ -439,7 +467,7 @@ extension ELM {
         var base: UInt8 = 0
         while true {
             let reply = send(String(format: "01%02X", base), timeout: base == 0 ? 15 : 3)
-            guard let mask = Self.mode01Data(reply, pid: base) else { return base == 0 ? nil : all }
+            guard let mask = Self.joinedMask(reply, pid: base) else { return base == 0 ? nil : all }
             let found = Self.supportedPIDs(mask, base: base)
             all += found.filter { $0 % 0x20 != 0 }
             // The last PID of each block says whether the next block exists.
@@ -458,6 +486,8 @@ extension ELM {
         let s = supportedPIDs([0xBE, 0x1F, 0xA8, 0x13], base: 0)
         if !(s.contains(0x0C) && s.contains(0x20) && !s.contains(0x02) && s.contains(0x1F)) { fails.append("supportedPIDs \(s)") }
         if supportedPIDs([0x80, 0, 0, 0], base: 0x20) != [0x21] { fails.append("supportedPIDs base 0x20") }
+        if joinedMask("41 00 00 18 00 00\n41 00 BE 3F A8 13", pid: 0) ?? [] != [0xBE, 0x3F, 0xA8, 0x13] { fails.append("joinedMask two modules") }
+        if joinedMask("NO DATA", pid: 0) != nil { fails.append("joinedMask NO DATA") }
         let rpm = pids.first { $0.id == 0x0C }!
         if let b = mode01Data("SEARCHING...\n41 0C 1A F8\n41 0C 00 00", pid: 0x0C), rpm.value(b.map(Double.init)) != 1726 { fails.append("rpm") }
         if mode01Data("NO DATA", pid: 0x0C) != nil { fails.append("NO DATA parsed") }

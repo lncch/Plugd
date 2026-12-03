@@ -122,7 +122,7 @@ struct SettingsPage: View {
             Divider()
             row("Remove Wine and FORScan", "Frees about 1 GB. Do this before you delete Plugd. Your files and backups in Documents/Plugd stay.") {
                 Button("Remove…") { confirmRemove = true }
-                    .disabled(engine.busy || engine.serialBusy || (engine.wine == .waiting && engine.forscan == .waiting))
+                    .disabled(engine.busy || engine.serialBusy || engine.running || !FileManager.default.fileExists(atPath: engine.base.path))
             }
         }
         .padding(.horizontal, 16)

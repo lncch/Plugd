@@ -62,9 +62,9 @@ enum Launcher {
             if Engine.setupVersion("FORScanSetup2.3.71.release.exe") != "2.3.71" { fails.append("setupVersion") }
             if !Engine.older("2.3.9", "2.3.71") || Engine.older("2.3.71", "2.3.71") { fails.append("older") }
             let log = "2026-10-22 12:40:00.000 [Ford Vehicle] Ford Focus 1.0L 2018 ( 2018 MY ), VIN: 1FA*********11111\r\n"
-                + "2026-10-22 12:42:20.677 [Ford Vehicle] Ford Mondeo EVOS EcoBoost 2.0L 2023 ( 2021 MY ), VIN: LVS*********74878\r\n"
+                + "2026-10-22 12:42:20.677 [Ford Vehicle] Ford Mondeo EVOS EcoBoost 2.0L 2023 ( 2021 MY ), VIN: 1FA*********23456\r\n"
                 + "2026-10-22 12:42:21.000 [GUI Main Window] Connected\r\n"
-            if Engine.carLabel(log: log) != "Ford Mondeo · VIN …74878" { fails.append("carLabel \(Engine.carLabel(log: log) ?? "nil")") }
+            if Engine.carLabel(log: log) != "Ford Mondeo · VIN …23456" { fails.append("carLabel \(Engine.carLabel(log: log) ?? "nil")") }
             if Engine.carLabel(log: "no car here\n") != nil { fails.append("carLabel without a car") }
             if Engine.csv([0x0C, 0x05], [Engine.csvRow(1.5, [1726, nil])]) != "\u{FEFF}Seconds,Engine speed (rpm),Coolant (°C)\n1.5,1726.0,\n" { fails.append("csv") }
             let low = { (v: String?) in ELM.Info(version: "", volts: v).lowBattery }
@@ -315,7 +315,10 @@ struct SettingsButton: View {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// With the menu bar item on, closing the window leaves Plugd running there.
-    func applicationWillTerminate(_ notification: Notification) { Engine.active?.coolWine() }
+    func applicationWillTerminate(_ notification: Notification) {
+        Engine.active?.stopRecording(reveal: false)   // a recording lives in memory until it is saved
+        Engine.active?.coolWine()
+    }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ app: NSApplication) -> Bool {
         !Settings.showMenuBar
@@ -918,7 +921,8 @@ struct ForscanCard: View {
                 if engine.updateAvailable, let latest = engine.latestVersion {
                     Button("Update to \(latest)") { Task { await engine.updateForscan() } }
                         .controlSize(.small)
-                        .disabled(engine.busy)
+                        .disabled(engine.busy || engine.running)
+                        .help(engine.running ? L("Quit FORScan first.") : "")
                 }
             }
             .font(.caption)

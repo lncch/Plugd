@@ -74,7 +74,11 @@ cp -R Localization/en.lproj Localization/ar.lproj "$APP/Contents/Resources/"
 "${SIGN[@]}" "$APP"
 # Notarize (Apple's malware check) when the "plugd" notarytool profile exists; NOTARIZE=0 skips it.
 NOTARY=""
-if [ -n "$ID" ] && [ "${NOTARIZE:-1}" = 1 ] && xcrun notarytool history --keychain-profile plugd >/dev/null 2>&1; then
+if [ -n "$ID" ] && [ "${NOTARIZE:-1}" = 1 ]; then
+  # Stop here when the login fails (network, expired password, a new Apple agreement): a quiet skip would
+  # leave a signed Plugd.dmg that Gatekeeper blocks, and only the last word of the last line would say so.
+  xcrun notarytool history --keychain-profile plugd >/dev/null || {
+    echo "notarytool cannot log in with the 'plugd' profile. Fix it, or run NOTARIZE=0 ./build.sh for a local build." >&2; exit 1; }
   NOTARY=yes
   ditto -c -k --keepParent "$APP" Plugd.zip
   xcrun notarytool submit Plugd.zip --keychain-profile plugd --wait | tee /dev/stderr | grep 'status: Accepted' >/dev/null

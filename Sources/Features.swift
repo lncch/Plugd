@@ -255,9 +255,11 @@ extension Engine {
     }
 
     func updateForscan() async {
-        if running { await quitForscan() }
+        // Never with FORScan open: stopping it in the middle of a write can leave a module unusable.
+        guard !busy, !running else { say("Update skipped: FORScan is open or Plugd is busy"); return }
         busy = true
         defer { busy = false; refreshSteps(); readInstalledVersion() }
+        await warmTask?.value   // a warm-up in flight would start Wine beside the installer
         do {
             try await installForscan()
             say("FORScan updated to \(latestVersion ?? "the latest version")")
@@ -272,8 +274,8 @@ extension Engine {
 
     nonisolated static func isBackup(_ url: URL) -> Bool { ["abt", "ab"].contains(url.pathExtension.lowercased()) }
 
-    /// "Ford Mondeo · VIN …74878" from the last car in FORScan's log. FORScan logs it on connect as
-    /// "[Ford Vehicle] Ford Mondeo EVOS … ( 2021 MY ), VIN: LVS*********74878", with the VIN already masked.
+    /// "Ford Mondeo · VIN …23456" from the last car in FORScan's log. FORScan logs it on connect as
+    /// "[Ford Vehicle] Ford Mondeo EVOS … ( 2021 MY ), VIN: 1FA*********23456", with the VIN already masked.
     nonisolated static func carLabel(log: String) -> String? {
         for line in log.split(whereSeparator: \.isNewline).reversed() {
             guard let v = line.range(of: " Vehicle] "), let vin = line.range(of: ", VIN: ", options: .backwards),
@@ -289,6 +291,9 @@ extension Engine {
 
     /// Moves Wine, FORScan and FORScan's settings to the Trash, where they can be put back. Files and backups stay.
     func removeSetup() async {
+        guard !busy, !running else { return }
+        busy = true
+        defer { busy = false }
         await stopLive()
         await warmTask?.value                      // a warm-up in flight would start Wine again from the folder
         _ = await wineRun("wineserver", ["-k"])   // nothing may run from the folder while it moves
@@ -307,6 +312,7 @@ extension Engine {
         mappedPort = nil
         license = nil
         installedVersion = nil
+        wine = .waiting; forscan = .waiting   // an old red "failed" text means nothing once the folder is gone
         refreshSteps()
         poll()
     }

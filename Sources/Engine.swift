@@ -81,7 +81,7 @@ final class Engine: ObservableObject {
     /// Dashboard recording: CSV rows since the start time.
     @Published var recordingSince: Date?
     var recordRows: [String] = []
-    /// Backup file name → the car FORScan was connected to when it was saved, e.g. "Ford Mondeo · VIN …74878".
+    /// Backup file name → the car FORScan was connected to when it was saved, e.g. "Ford Mondeo · VIN …23456".
     @Published var backupCars = UserDefaults.standard.dictionary(forKey: "backupCars") as? [String: String] ?? [:] {
         didSet { UserDefaults.standard.set(backupCars, forKey: "backupCars") }
     }
@@ -138,10 +138,15 @@ final class Engine: ObservableObject {
 
     func refreshSteps() {
         let fm = FileManager.default
-        rosetta = Self.rosettaInstalled() ? .done : .waiting
-        wine = fm.fileExists(atPath: wineBin.appendingPathComponent("wine").path)
-            && fm.fileExists(atPath: driveC.path) ? .done : .waiting
-        forscan = fm.fileExists(atPath: forscanExe.path) ? .done : .waiting
+        // A failed step keeps its red text until it is done; setUp() calls this right after a failure.
+        func state(_ old: StepState, _ ok: Bool) -> StepState {
+            if ok { return .done }
+            if case .failed = old { return old }
+            return .waiting
+        }
+        rosetta = state(rosetta, Self.rosettaInstalled())
+        wine = state(wine, fm.fileExists(atPath: wineBin.appendingPathComponent("wine").path) && fm.fileExists(atPath: driveC.path))
+        forscan = state(forscan, fm.fileExists(atPath: forscanExe.path))
     }
 
     /// What one poll finds out. Gathering it runs two lsof commands, so the timer does it off the main thread.
@@ -188,8 +193,11 @@ final class Engine: ObservableObject {
         pollChanged(oldPort: oldPort, wasRunning: wasRunning)
     }
 
+    private var pollCount = 0
+
     /// Polls now and waits for the answer. For code that needs the new state on the next line.
     func poll() {
+        pollCount += 1
         apply(Self.snapshot(chosen: Settings.adapterPort, wifi: Settings.wifiAddress, keep: wifiInUse, forscanDir: forscanDir), serialWasBusy: serialBusy)
     }
 
@@ -198,9 +206,11 @@ final class Engine: ObservableObject {
         guard !polling else { return }
         polling = true
         let chosen = Settings.adapterPort, wifi = Settings.wifiAddress, keep = wifiInUse, dir = forscanDir, busy = serialBusy
+        let count = pollCount
         Task {
             let s = await Task.detached { Self.snapshot(chosen: chosen, wifi: wifi, keep: keep, forscanDir: dir) }.value
             polling = false
+            guard count == pollCount else { return }   // poll() ran meanwhile and saw newer state
             apply(s, serialWasBusy: busy)
         }
     }
@@ -258,7 +268,7 @@ final class Engine: ObservableObject {
     /// A paired Bluetooth adapter keeps its port while it's off or out of range, so it only counts as connected once it answers.
     var bluetoothWaiting: Bool { port.map { !Self.isUSB($0) && !Self.isWiFi($0) } == true && adapter == nil }
 
-    func refreshFiles() {
+    func refreshFiles(copiedIn: Set<String> = []) {
         let keys: [URLResourceKey] = [.contentModificationDateKey, .isRegularFileKey]
         let all = (try? FileManager.default.contentsOfDirectory(at: filesDir, includingPropertiesForKeys: keys,
                                                                  options: [.skipsHiddenFiles])) ?? []
@@ -268,7 +278,7 @@ final class Engine: ObservableObject {
         let new = sorted.filter { Self.isBackup($0) && !files.contains($0) }
         if filesLoaded, running, !new.isEmpty, let log = forscanLog().flatMap({ try? Data(contentsOf: $0) }),
            let car = Self.carLabel(log: String(decoding: log, as: UTF8.self)) {
-            for url in new { backupCars[url.lastPathComponent] = car }
+            for url in new where !copiedIn.contains(url.lastPathComponent) { backupCars[url.lastPathComponent] = car }
         }
         filesLoaded = true
         if sorted != files { files = sorted }
@@ -291,7 +301,7 @@ final class Engine: ObservableObject {
         guard let real = realpath(dir.path, nil) else { return false }
         defer { free(real) }
         let want = "n" + String(cString: real)
-        let out = shell("/usr/sbin/lsof", ["-a", "-d", "cwd", "-c", "FORScan", "-Fn"]).out
+        let out = shell("/usr/sbin/lsof", ["-a", "-d", "cwd", "-c", "FORScan", "-Fn"], env: ["LANG": "en_US.UTF-8"]).out
         return out.split(separator: "\n").contains { $0 == want }
     }
 
@@ -347,10 +357,17 @@ final class Engine: ObservableObject {
                 throw Fail("Wine SHA-256 mismatch: \(sum.out.prefix(64))")
             }
             wine = .running("Unpacking Wine…")
-            let wineDir = base.appendingPathComponent("wine")
-            try fm.createDirectory(at: wineDir, withIntermediateDirectories: true)
-            let r = await Self.run("/usr/bin/tar", ["-xf", tarball.path, "-C", wineDir.path])
-            guard r.code == 0 else { wine = .failed("Unpack failed"); throw Fail("tar: \(r.out.suffix(300))") }
+            // Unpack beside the final folder and move it in one step: a full disk must not leave half a Wine that looks installed.
+            let wineDir = base.appendingPathComponent("wine"), unpacking = base.appendingPathComponent("wine.unpacking")
+            try? fm.removeItem(at: unpacking)
+            try fm.createDirectory(at: unpacking, withIntermediateDirectories: true)
+            let r = await Self.run("/usr/bin/tar", ["-xf", tarball.path, "-C", unpacking.path])
+            guard r.code == 0 else {
+                try? fm.removeItem(at: unpacking)
+                wine = .failed("Unpack failed"); throw Fail("tar: \(r.out.suffix(300))")
+            }
+            try? fm.removeItem(at: wineDir)
+            try fm.moveItem(at: unpacking, to: wineDir)
             _ = await Self.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", wineApp.path])
             try? fm.removeItem(at: tarball)
         }
@@ -383,7 +400,10 @@ final class Engine: ObservableObject {
         let unpacked = base.appendingPathComponent("unpacked")
         try? fm.removeItem(at: unpacked)
         let ie = await Self.run(Self.innoextract, ["-s", "--language", "eng", "-d", unpacked.path, installer.path])
-        guard ie.code == 0 else { forscan = .failed("Could not open the installer"); throw Fail("innoextract: \(ie.out.suffix(300))") }
+        guard ie.code == 0 else {
+            try? fm.removeItem(at: installer)   // the next try downloads it again
+            forscan = .failed("Could not open the installer"); throw Fail("innoextract: \(ie.out.suffix(300))")
+        }
         let eula = (try? String(contentsOf: unpacked.appendingPathComponent("app/FORScan.EndUser.License.txt"), encoding: .utf8))
             ?? "FORScan license file not found in the installer."
 
@@ -397,10 +417,11 @@ final class Engine: ObservableObject {
         // On an update FORScan.exe already exists, so "worked" means the installer wrote a new one.
         let mtime = { (try? fm.attributesOfItem(atPath: self.forscanExe.path)[.modificationDate]) as? Date }
         let before = mtime()
-        _ = await wineRun("wine", [installer.path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"], timeout: 120)
+        let official = await wineRun("wine", [installer.path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"], timeout: 120)
         // When it crashes, its helper process hangs on; stop everything in this Wine folder.
         _ = await wineRun("wineserver", ["-k"])
-        if let after = mtime(), after != before {
+        // A new FORScan.exe is not enough: a crash half way leaves a mixed set of files, and the copy below repairs that.
+        if official.code == 0, let after = mtime(), after != before {
             say("Official installer worked")
         } else {
             // 2. Fallback: place the installer's own files, unchanged. Copy over, never delete, so an update keeps anything else in the folder.
@@ -484,8 +505,9 @@ final class Engine: ObservableObject {
     /// Points COM1 at the adapter. Wine reads the port list when it starts, so a change restarts it.
     private func mapPort() async {
         guard let port, !Self.isWiFi(port), port != mappedPort else { return }
-        _ = await wineRun("wine", ["reg", "add", "HKLM\\Software\\Wine\\Ports", "/v", "COM1", "/t", "REG_SZ", "/d", port, "/f"])
+        let r = await wineRun("wine", ["reg", "add", "HKLM\\Software\\Wine\\Ports", "/v", "COM1", "/t", "REG_SZ", "/d", port, "/f"])
         _ = await wineRun("wineserver", ["-k"])
+        guard r.code == 0 else { say("Could not point COM1 at \(port): \(r.out.suffix(200))"); return }
         mappedPort = port
         say("COM1 → \(port)")
     }
@@ -571,7 +593,7 @@ final class Engine: ObservableObject {
                 say("Could not add \(src.lastPathComponent): \(error.localizedDescription)")
             }
         }
-        refreshFiles()
+        refreshFiles(copiedIn: Set(added))
         if let key = added.first(where: { $0.lowercased().hasSuffix(".key") }) {
             notice = String(format: L("License key added as O:\\%@\n\nIn FORScan: click the last icon on the left (About), then Load key, and pick it from drive O:."), key)
         }
@@ -614,6 +636,7 @@ final class Engine: ObservableObject {
         req.httpMethod = "HEAD"
         let total = (try? await URLSession.shared.data(for: req).1.expectedContentLength) ?? -1
         let tmp = file.appendingPathExtension("part")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? FileManager.default.removeItem(at: tmp)
         let watcher = Task { @MainActor in
             while !Task.isCancelled {
@@ -626,7 +649,7 @@ final class Engine: ObservableObject {
                 try? await Task.sleep(nanoseconds: 500_000_000)
             }
         }
-        let r = await Self.run("/usr/bin/curl", ["-fsSL", "-o", tmp.path, url.absoluteString], timeout: 3600)
+        let r = await Self.run("/usr/bin/curl", ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "-o", tmp.path, url.absoluteString], timeout: 3600)
         watcher.cancel()
         guard r.code == 0 else { throw Fail("\(label) failed: \(r.out.suffix(200))") }
         try? FileManager.default.removeItem(at: file)
