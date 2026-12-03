@@ -1,0 +1,88 @@
+// node --test server/reports/test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import worker, { check, issueFor } from "./worker.js";
+
+const app = { version: "0.3.9", build: "14", macos: "15.2.0", arch: "arm64" };
+const body = (o) => JSON.stringify(o);
+const ok = (o) => { const c = check(body(o), body(o).length); assert.ok(c.ok, c.error); return c.report; };
+const bad = (o, error) => { const c = check(body(o), body(o).length); assert.equal(c.ok, false); assert.equal(c.error, error); };
+
+test("check accepts a worked answer and keeps only known fields", () => {
+  const r = ok({ kind: "worked", app, car: { model: "Ford Focus", year: "2018" }, adapter: { link: "usb", chip: "FTDI" }, extra: "x" });
+  assert.deepEqual(Object.keys(r).sort(), ["adapter", "app", "car", "kind"]);
+});
+
+test("check rejects bad input", () => {
+  assert.equal(check("{}", 3 * 1024 * 1024).status, 413);
+  bad({ kind: "problem", app, text: "   " }, "text");
+  bad({ kind: "problem", app, text: "x".repeat(5001) }, "text");
+  bad({ kind: "spam", app }, "kind");
+  bad({ kind: "worked" }, "app");
+  bad({ kind: "worked", app, car: { model: "<script>", year: "2018" } }, "car model");
+  bad({ kind: "worked", app, car: { model: "Ford Focus", year: "1990" } }, "car year");
+  bad({ kind: "worked", app, adapter: { link: "serial" } }, "adapter link");
+  bad({ kind: "problem", app, text: "x", email: "a".repeat(201) }, "email");
+  assert.equal(check("not json", 8).error, "not JSON");
+});
+
+test("issueFor: worked title, problem title cut at 60, email only when given, no mentions", () => {
+  assert.equal(issueFor(ok({ kind: "worked", app, car: { model: "Ford Focus", year: "2018" }, adapter: { link: "usb" } }), null).title,
+    "Worked: Ford Focus 2018 · usb");
+  const long = ok({ kind: "problem", app, text: "a".repeat(80) + "\nsecond line" });
+  assert.equal(issueFor(long, null).title, "Problem: " + "a".repeat(60) + "…");
+  const noMail = issueFor(ok({ kind: "problem", app, text: "It froze", email: " " }), null).body;
+  assert.match(noMail, /no email given/);
+  const mail = issueFor(ok({ kind: "problem", app, text: "@octocat ~~~~ hi", email: "me@x.org|`" }), "reports/x.txt").body;
+  assert.match(mail, /me@x\.org/);
+  assert.ok(!mail.includes("|`"), "email cell not cleaned");
+  assert.ok(mail.startsWith("~~~~text\n@octocat ~~~ hi\n~~~~"), "text not fenced");
+  assert.match(mail, /\[reports\/x\.txt\]/);
+});
+
+// The handler, with GitHub and email faked.
+function fake({ limited = false } = {}) {
+  const calls = [], mails = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push(`${init.method} ${url.replace("https://api.github.com/repos/lncch/plugd-reports", "")}`);
+    return new Response(JSON.stringify({ number: 7, html_url: "https://github.com/lncch/plugd-reports/issues/7" }), { status: 201 });
+  };
+  const env = {
+    GITHUB_TOKEN: "t", NOTIFY_TO: "owner@example.com",
+    RATE: { limit: async () => ({ success: !limited }) },
+    EMAIL: { send: async (m) => { mails.push(m); return { messageId: "1" }; } },
+  };
+  return { calls, mails, env };
+}
+const post = (o, path = "/report") => new Request("https://reports.almoayyad.dev" + path, { method: "POST", body: body(o) });
+
+test("handler: worked opens and closes an issue, no email", async () => {
+  const f = fake();
+  const res = await worker.fetch(post({ kind: "worked", app, car: { model: "Ford Focus", year: "2018" } }), f.env);
+  assert.equal(res.status, 200);
+  assert.deepEqual(f.calls, ["POST /issues", "PATCH /issues/7"]);
+  assert.equal(f.mails.length, 0);
+});
+
+test("handler: problem with a log saves the file, opens an issue, emails", async () => {
+  const f = fake();
+  const res = await worker.fetch(post({ kind: "problem", app, text: "It froze", log: "ünïcode log" }), f.env);
+  assert.deepEqual(await res.json(), { ok: true });
+  assert.equal(f.calls.length, 2);
+  assert.match(f.calls[0], /^PUT \/contents\/reports\/\d{4}-\d{2}\/\d{14}-\w{6}\.txt$/);
+  assert.equal(f.calls[1], "POST /issues");
+  assert.equal(f.mails[0].to, "owner@example.com");
+  assert.equal(f.mails[0].subject, "Problem: It froze");
+});
+
+test("handler: rate limit, wrong path, bad body", async () => {
+  assert.equal((await worker.fetch(post({ kind: "worked", app }), fake({ limited: true }).env)).status, 429);
+  assert.equal((await worker.fetch(post({ kind: "worked", app }, "/other"), fake().env)).status, 404);
+  assert.equal((await worker.fetch(post({ kind: "problem", app, text: "" }), fake().env)).status, 400);
+});
+
+test("handler: GitHub failure answers 502", async () => {
+  const f = fake();
+  globalThis.fetch = async () => new Response("no", { status: 401 });
+  assert.equal((await worker.fetch(post({ kind: "worked", app }), f.env)).status, 502);
+});

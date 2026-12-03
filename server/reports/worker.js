@@ -1,0 +1,134 @@
+// Plugd's report server (Cloudflare Worker). The app posts here (Sources/Report.swift);
+// reports land as issues in the private repo lncch/plugd-reports, and problem reports email the owner.
+const REPO = "lncch/plugd-reports";
+const MAX_BODY = 2 * 1024 * 1024;
+const LINKS = ["usb", "bluetooth", "wifi"];
+
+const fail = (status, error) => ({ ok: false, status, error });
+const str = (v, max) => typeof v === "string" && v.length <= max;
+
+/** Checks a request body. Returns { ok: true, report } with only the known fields, or { ok: false, status, error }. */
+export function check(raw, size) {
+  if (size > MAX_BODY) return fail(413, "too big");
+  let r;
+  try { r = JSON.parse(raw); } catch { return fail(400, "not JSON"); }
+  if (!r || typeof r !== "object") return fail(400, "not an object");
+  if (!["problem", "worked"].includes(r.kind)) return fail(400, "kind");
+  if (r.kind === "problem" && !(str(r.text, 5000) && r.text.trim())) return fail(400, "text");
+  if (r.text != null && !str(r.text, 5000)) return fail(400, "text");
+  if (r.email != null && !str(r.email, 200)) return fail(400, "email");
+  const a = r.app;
+  if (!a || !["version", "build", "macos", "arch"].every((k) => str(a[k], 20))) return fail(400, "app");
+  const report = { kind: r.kind, app: { version: a.version, build: a.build, macos: a.macos, arch: a.arch } };
+  if (r.text != null) report.text = r.text;
+  if (r.email != null) report.email = r.email;
+  if (r.car != null) {
+    const { model, year } = r.car;
+    if (!(typeof model === "string" && /^[A-Za-z0-9 .-]{2,40}$/.test(model))) return fail(400, "car model");
+    if (year != null && !(typeof year === "string" && /^\d{4}$/.test(year) && +year >= 1996 && +year <= 2030)) return fail(400, "car year");
+    report.car = { model, year: year ?? null };
+  }
+  if (r.adapter != null) {
+    const { chip, version, link } = r.adapter;
+    if (link != null && !LINKS.includes(link)) return fail(400, "adapter link");
+    if ((chip != null && !str(chip, 60)) || (version != null && !str(version, 60))) return fail(400, "adapter");
+    report.adapter = { chip: chip ?? null, version: version ?? null, link: link ?? null };
+  }
+  if (r.log != null) {
+    if (!str(r.log, MAX_BODY)) return fail(400, "log");
+    report.log = r.log;
+  }
+  return { ok: true, report };
+}
+
+// User text goes inside a ~~~~ fence and table cells lose | ` and line breaks, so it can't mention anyone or break the layout.
+const cell = (s) => String(s).replace(/[|`\r\n]+/g, " ").trim();
+const fence = (s) => "~~~~text\n" + s.replace(/~{4,}/g, "~~~") + "\n~~~~";
+
+/** The issue for a checked report. `logPath` is the repo path of the saved log, or null. */
+export function issueFor(r, logPath) {
+  const app = `Plugd ${r.app.version} (${r.app.build}), macOS ${r.app.macos}, ${r.app.arch}`;
+  const ad = r.adapter ? [r.adapter.link, r.adapter.chip, r.adapter.version].filter(Boolean).join(" ") : "none";
+  if (r.kind === "worked") {
+    const car = r.car ? [r.car.model, r.car.year].filter(Boolean).join(" ") : "unknown car";
+    return {
+      title: `Worked: ${car} · ${r.adapter?.link ?? "unknown"}`,
+      body: `| | |\n|---|---|\n| App | ${cell(app)} |\n| Adapter | ${cell(ad)} |`,
+      labels: ["worked"],
+    };
+  }
+  const first = cell(r.text.trim().split(/\r?\n/)[0]);
+  return {
+    title: `Problem: ${first.length > 60 ? first.slice(0, 60) + "…" : first}`,
+    body: fence(r.text) + "\n\n| | |\n|---|---|\n"
+      + `| App | ${cell(app)} |\n| Adapter | ${cell(ad)} |\n`
+      + `| Reply to | ${r.email?.trim() ? cell(r.email) : "no email given"} |\n`
+      + `| Log | ${logPath ? `[${logPath}](../blob/main/${logPath})` : "not included"} |`,
+    labels: ["problem"],
+  };
+}
+
+function base64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+async function gh(env, method, path, body) {
+  const res = await fetch("https://api.github.com" + path, {
+    method,
+    headers: {
+      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "plugd-reports",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`GitHub ${method} ${path}: ${res.status}`);
+  return res.json();
+}
+
+const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (req.method !== "POST" || url.pathname !== "/report") return json({ ok: false, error: "not found" }, 404);
+    if (env.RATE) {
+      const { success } = await env.RATE.limit({ key: req.headers.get("CF-Connecting-IP") ?? "unknown" });
+      if (!success) return json({ ok: false, error: "too many reports, try again in a minute" }, 429);
+    }
+    if (Number(req.headers.get("Content-Length") ?? 0) > MAX_BODY) return json({ ok: false, error: "too big" }, 413);
+    const raw = await req.text();
+    const c = check(raw, new TextEncoder().encode(raw).length);
+    if (!c.ok) return json({ ok: false, error: c.error }, c.status);
+    const r = c.report;
+    try {
+      const id = new Date().toISOString().replace(/\D/g, "").slice(0, 14) + "-" + crypto.randomUUID().slice(0, 6);
+      let logPath = null;
+      if (r.kind === "problem" && r.log) {
+        logPath = `reports/${id.slice(0, 4)}-${id.slice(4, 6)}/${id}.txt`;
+        await gh(env, "PUT", `/repos/${REPO}/contents/${logPath}`, { message: `Report ${id}`, content: base64(r.log) });
+      }
+      const issue = issueFor(r, logPath);
+      const made = await gh(env, "POST", `/repos/${REPO}/issues`, issue);
+      if (r.kind === "worked") {
+        await gh(env, "PATCH", `/repos/${REPO}/issues/${made.number}`, { state: "closed" });
+      } else if (env.EMAIL && env.NOTIFY_TO) {
+        // Issues made with the owner's own token don't notify the owner, so email.
+        try {
+          await env.EMAIL.send({ to: env.NOTIFY_TO, from: "reports@almoayyad.dev", subject: issue.title, text: `${made.html_url}\n\n${r.text}` });
+        } catch (e) {
+          console.log("email failed:", e.message);
+        }
+      }
+      return json({ ok: true });
+    } catch (e) {
+      console.log(e.message);
+      return json({ ok: false, error: "could not save the report" }, 502);
+    }
+  },
+};

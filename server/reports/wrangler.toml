@@ -1,0 +1,18 @@
+# Deploy: see README.md. Secrets (never in this file): GITHUB_TOKEN, NOTIFY_TO.
+name = "plugd-reports"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [{ pattern = "reports.almoayyad.dev", custom_domain = true }]
+
+# 3 reports a minute per IP address.
+[[ratelimits]]
+name = "RATE"
+namespace_id = "4201"
+  [ratelimits.simple]
+  limit = 3
+  period = 60
+
+# Emails the owner about problem reports, to the verified address in the NOTIFY_TO secret.
+[[send_email]]
+name = "EMAIL"
