@@ -521,7 +521,7 @@ final class Engine: ObservableObject {
     }
 
     func openForscan() async {
-        guard !running else { return }
+        guard !running, !busy else { return }   // busy: FORScan is starting or Set Up runs; a second click must not start another Wine
         await stopLive()   // FORScan needs the adapter to itself
         busy = true
         defer { busy = false }
