@@ -56,6 +56,14 @@ People also ask "is this the same code as last month?" and Plugd forgets every c
 - "Forget Code History" button under the list, shown when there is history, with a short confirm.
 - Pure function `Engine.mergeHistory(_:codes:now:)`, self-tested.
 
+## Known limits
+
+- AA1Car and TroubleCodes.net are US sites that list US models up to about 2009. Ford's 2007 list has
+  columns for North America, Europe and Australia, but nothing checks newer Fords. Some cars may use a P1
+  code in another way. The "Ford:" mark and the Look up link stay for that reason.
+- History and Ford meanings follow the last car in FORScan's log, which may not be the car plugged in now.
+  The Codes page says which car they are for.
+
 ## Verification
 
 - `Plugd --self-test` -> `SELF-TEST OK` with new cases: a Ford lookup, no Ford meaning on a Mazda,
