@@ -70,7 +70,8 @@ function fake({ limited = false } = {}) {
   };
   return { calls, mails, env };
 }
-const post = (o, path = "/report") => new Request("https://reports.almoayyad.dev" + path, { method: "POST", body: body(o) });
+const post = (o, path = "/report", type = "application/json") =>
+  new Request("https://reports.almoayyad.dev" + path, { method: "POST", body: body(o), headers: { "Content-Type": type } });
 
 test("handler: worked opens and closes an issue, no email", async () => {
   const f = fake();
@@ -104,4 +105,15 @@ test("handler: GitHub failure answers 502", async () => {
   const f = fake();
   globalThis.fetch = async () => new Response("no", { status: 401 });
   assert.equal((await worker.fetch(post({ kind: "worked", app }), f.env)).status, 502);
+});
+
+test("handler: only JSON, so a web page can't make its visitors post", async () => {
+  for (const type of ["text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x", ""]) {
+    const f = fake();
+    assert.equal((await worker.fetch(post({ kind: "worked", app }, "/report", type), f.env)).status, 415, type);
+    assert.equal(f.calls.length, 0);
+  }
+  for (const type of ["application/json; charset=utf-8", "Application/JSON"]) {
+    assert.equal((await worker.fetch(post({ kind: "worked", app }, "/report", type), fake().env)).status, 200, type);
+  }
 });

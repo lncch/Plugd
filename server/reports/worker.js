@@ -107,6 +107,10 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method !== "POST" || url.pathname !== "/report") return json({ ok: false, error: "not found" }, 404);
+    // JSON only: a web page can't post JSON across sites without a preflight (OPTIONS gets 404), so it can't
+    // make its visitors send reports. Checked before the rate limits so junk doesn't use them up.
+    const type = (req.headers.get("Content-Type") ?? "").split(";")[0].trim().toLowerCase();
+    if (type !== "application/json") return json({ ok: false, error: "send JSON" }, 415);
     // Per sender, and a cap for everyone together, so a flood can't fill the repo or use up the GitHub token.
     for (const [limiter, key] of [[env.RATE, senderKey(req.headers.get("CF-Connecting-IP"))], [env.RATE_ALL, "all"]]) {
       if (limiter && !(await limiter.limit({ key })).success) return json({ ok: false, error: "too many reports, try again in a minute" }, 429);
