@@ -41,9 +41,9 @@ extension Engine {
     /// The first `n` Unicode code points: the server counts text the same way.
     nonisolated static func cut(_ s: String, _ n: Int) -> String { String(String.UnicodeScalarView(s.unicodeScalars.prefix(n))) }
 
-    /// A payload with this Mac's adapter. `includeLog` adds the redacted report text.
-    func payload(kind: String, text: String? = nil, email: String? = nil, includeLog: Bool = false, car: CarInfo? = nil) -> ReportPayload {
-        Self.payload(kind: kind, text: text, email: email, log: includeLog ? reportText() : nil, car: car,
+    /// A payload with this Mac's adapter. `log` is the redacted report text from `reportText()`.
+    func payload(kind: String, text: String? = nil, email: String? = nil, log: String? = nil, car: CarInfo? = nil) -> ReportPayload {
+        Self.payload(kind: kind, text: text, email: email, log: log, car: car,
                      chip: chip, adapterVersion: adapter?.version, port: port)
     }
 
@@ -237,13 +237,14 @@ struct ReportSheet: View {
 
     private func send() async {
         sending = true
-        let ok = await engine.send(engine.payload(kind: "problem", text: text, email: email, includeLog: includeLog))
+        let log = includeLog ? await engine.reportText() : nil
+        let ok = await engine.send(engine.payload(kind: "problem", text: text, email: email, log: log))
         sending = false
         if ok { sent = true; return }
         engine.prompt = nil
-        let text = text, includeLog = includeLog
+        let text = text
         // The fallback shows an alert: wait for the sheet to finish closing first.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { engine.saveReport(text: text, includeLog: includeLog) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { engine.saveReport(text: text, log: log) }
     }
 }
 

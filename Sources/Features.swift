@@ -353,10 +353,10 @@ extension Engine {
 
     /// Writes a report with Plugd's and FORScan's logs, with the license key and hardware id removed.
     /// Plugd's and FORScan's logs with the license key, hardware id, VINs and user name removed.
-    func reportText() -> String {
-        let reg = (try? String(contentsOf: prefix.appendingPathComponent("user.reg"), encoding: .utf8)).map { Self.forscanRegistry($0) } ?? [:]
+    /// The files are read and redacted off the main thread: a big FORScan log takes seconds, and the window would hang.
+    func reportText() async -> String {
         let info = Bundle.main.infoDictionary
-        var r = """
+        let head = """
         Plugd \(info?["CFBundleShortVersionString"] ?? "?") (\(info?["CFBundleVersion"] ?? "?")) · macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
         Rosetta \(rosetta == .done ? "yes" : "no") · Wine \(wine == .done ? "yes" : "no") · FORScan \(installedVersion ?? "not installed")
         Adapter: \(port ?? "none") \(chip ?? "") \(adapter?.version ?? "") \(adapter?.volts ?? "")
@@ -365,17 +365,26 @@ extension Engine {
         --- Plugd log ---
         \(log.joined(separator: "\n"))
         """
-        if let flog = forscanLog(), let data = try? Data(contentsOf: flog) {
-            r += "\n\n--- FORScan log, last 1500 lines ---\n" + Self.lastLines(String(decoding: data, as: UTF8.self), 1500)
+        let regFile = prefix.appendingPathComponent("user.reg"), flog = forscanLog()
+        return await Task.detached { Self.reportText(head, regFile: regFile, flog: flog) }.value
+    }
+
+    /// `head` plus the end of FORScan's log, redacted. Slow on a big log: never call it on the main thread.
+    nonisolated static func reportText(_ head: String, regFile: URL, flog: URL?) -> String {
+        let reg = (try? String(contentsOf: regFile, encoding: .utf8)).map { forscanRegistry($0) } ?? [:]
+        var r = head
+        if let flog, let data = try? Data(contentsOf: flog) {
+            r += "\n\n--- FORScan log, last 1500 lines ---\n" + lastLines(String(decoding: data, as: UTF8.self), 1500)
         }
-        return Self.redact(r, secrets: [reg["Key"], reg["Id"]].compactMap { $0 })
+        return redact(r, secrets: [reg["Key"], reg["Id"]].compactMap { $0 })
     }
 
     /// Saves the report on the Desktop. With `open`, the fallback when sending failed: shows the file and opens
-    /// a mail draft to attach it to. `text` is what the user wrote, put at the top of the file and the draft.
+    /// a mail draft to attach it to. `text` is what the user wrote, put at the top of the file and the draft;
+    /// `log` is `reportText()`, or nil without logs.
     @discardableResult
-    func saveReport(open: Bool = true, text: String = "", includeLog: Bool = true) -> URL? {
-        let r = [text, includeLog ? reportText() : ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    func saveReport(open: Bool = true, text: String = "", log: String? = nil) -> URL? {
+        let r = [text, log ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
         let f = Self.isoFormatter("yyyy-MM-dd HHmm")
         let dir = ProcessInfo.processInfo.environment["PLUGD_HOME"] != nil
             ? base : FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop")
@@ -453,6 +462,18 @@ extension Engine {
         if crlf.contains("Ab3+") { fails.append("key left in a CRLF log") }
         if crlf != "12:00 [GUI] Started\r\n12:01 [GUI] Registry Key: [removed]\r\n12:02 [GUI] Connected ok\r\nlast" { fails.append("CRLF log \(crlf.debugDescription)") }
         if lastLines("a\r\nb\r\nc\r\nd", 2) != "c\r\nd" || lastLines("a\nb", 5) != "a\nb" { fails.append("lastLines \(lastLines("a\r\nb\r\nc\r\nd", 2).debugDescription)") }
+        // The whole report from files, as Send builds it: a CRLF log, the hardware id from user.reg, the last 1500 lines.
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("plugd-report-\(getpid())")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let regFile = dir.appendingPathComponent("user.reg"), flog = dir.appendingPathComponent("FORScan.log")
+        try? "[Software\\\\Astech\\\\FORScan] 1\n\"Id\"=\"\(id)\"\n".write(to: regFile, atomically: true, encoding: .utf8)
+        try? ((1...1600).map { "line \($0)" } + ["Hardware id \(id)", "Registry Key: \(key)", "end"]).joined(separator: "\r\n")
+            .write(to: flog, atomically: true, encoding: .utf8)
+        let report = reportText("head", regFile: regFile, flog: flog)
+        if report.contains(id) || report.contains("Ab3+") { fails.append("secret left in the report from files") }
+        if !report.hasPrefix("head") || !report.hasSuffix("Registry Key: [removed]\r\nend") || report.contains("line 103\r\n")
+            || !report.contains("line 104\r\n") { fails.append("report from files keeps the wrong lines") }
         let reg = "[Software\\\\Astech\\\\FORScan] 1\n\"ExpirationDate\"=\"2026-12-18\"\n[Next]\n\"ExpirationDate\"=\"1999-01-01\"\n"
         let date = forscanRegistry(reg)["ExpirationDate"].flatMap(isoFormatter("yyyy-MM-dd").date)
         if date.map({ Calendar(identifier: .gregorian).component(.year, from: $0) }) != 2026 { fails.append("license date \(String(describing: date))") }

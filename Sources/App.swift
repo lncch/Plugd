@@ -174,14 +174,17 @@ enum Launcher {
         // Test hook: write a problem report into PLUGD_HOME, print its path.
         if CommandLine.arguments.contains("--headless-report") {
             let e = Engine()
-            print("REPORT=" + (e.saveReport(open: false)?.path ?? "none"))
-            exit(0)
+            Task { @MainActor in
+                print("REPORT=" + (e.saveReport(open: false, log: await e.reportText())?.path ?? "none"))
+                exit(0)
+            }
+            RunLoop.main.run()
         }
         // Test hook: send one test problem report and one test "worked" answer to Links.reports.
         if CommandLine.arguments.contains("--headless-send-test") {
             let e = Engine()
             Task { @MainActor in
-                let problem = await e.send(e.payload(kind: "problem", text: "Test report from --headless-send-test", includeLog: true))
+                let problem = await e.send(e.payload(kind: "problem", text: "Test report from --headless-send-test", log: await e.reportText()))
                 let worked = await e.send(e.payload(kind: "worked", car: CarInfo(model: "Ford Focus", year: "2018")))
                 print(e.log.suffix(2).joined(separator: "\n"))
                 print("SENT problem=\(problem ? "ok" : "failed") worked=\(worked ? "ok" : "failed")")
