@@ -19,7 +19,7 @@ extension Engine {
     // MARK: - Sending reports
 
     nonisolated static func payload(kind: String, text: String? = nil, email: String? = nil, log: String? = nil, car: CarInfo? = nil,
-                                    chip: String? = nil, adapterVersion: String? = nil, port: String? = nil) -> ReportPayload {
+                                    chip: String? = nil, adapterVersion: String? = nil, port: String? = nil, secrets: [String] = []) -> ReportPayload {
         let info = Bundle.main.infoDictionary
         let os = ProcessInfo.processInfo.operatingSystemVersion
         #if arch(arm64)
@@ -30,7 +30,7 @@ extension Engine {
         let link = port.map { isWiFi($0) ? "wifi" : isUSB($0) ? "usb" : "bluetooth" }
         let trimmed = { (s: String?) in s?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty }
         return ReportPayload(
-            kind: kind, text: trimmed(text).map { cut(redact($0, secrets: []), 5000) }, email: trimmed(email),
+            kind: kind, text: trimmed(text).map { cut(redact($0, secrets: secrets), 5000) }, email: trimmed(email),
             app: .init(version: info?["CFBundleShortVersionString"] as? String ?? "?", build: info?["CFBundleVersion"] as? String ?? "?",
                        macos: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)", arch: arch),
             car: car,
@@ -42,9 +42,10 @@ extension Engine {
     nonisolated static func cut(_ s: String, _ n: Int) -> String { String(String.UnicodeScalarView(s.unicodeScalars.prefix(n))) }
 
     /// A payload with this Mac's adapter. `log` is the redacted report text from `reportText()`.
+    /// The user's text loses the license key and hardware id too: people paste FORScan's screens.
     func payload(kind: String, text: String? = nil, email: String? = nil, log: String? = nil, car: CarInfo? = nil) -> ReportPayload {
-        Self.payload(kind: kind, text: text, email: email, log: log, car: car,
-                     chip: chip, adapterVersion: adapter?.version, port: port)
+        Self.payload(kind: kind, text: text, email: email, log: log, car: car, chip: chip, adapterVersion: adapter?.version, port: port,
+                     secrets: text == nil ? [] : Self.secrets(prefix.appendingPathComponent("user.reg")))
     }
 
     /// Posts to the report server. True only when it answers 2xx with "ok": true.
@@ -81,6 +82,9 @@ extension Engine {
         }
         if json(payload(kind: "problem", text: "x")).contains(#""adapter""#) { fails.append("adapter sent with no port") }
         if json(payload(kind: "problem", text: "FORScan says VIN: 1FA*********23456")).contains("23456") { fails.append("VIN left in the user's text") }
+        if json(payload(kind: "problem", text: "My hardware id is KLZwFAKEid123456", secrets: ["KLZwFAKEid123456"])).contains("FAKEid") {
+            fails.append("hardware id left in the user's text")
+        }
         if cut(String(repeating: "\u{0645}\u{064E}", count: 3000), 5000).unicodeScalars.count != 5000 { fails.append("cut by code points") }
         return fails
     }

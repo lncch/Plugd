@@ -371,12 +371,17 @@ extension Engine {
 
     /// `head` plus the end of FORScan's log, redacted. Slow on a big log: never call it on the main thread.
     nonisolated static func reportText(_ head: String, regFile: URL, flog: URL?) -> String {
-        let reg = (try? String(contentsOf: regFile, encoding: .utf8)).map { forscanRegistry($0) } ?? [:]
         var r = head
         if let flog, let data = try? Data(contentsOf: flog) {
             r += "\n\n--- FORScan log, last 1500 lines ---\n" + lastLines(String(decoding: data, as: UTF8.self), 1500)
         }
-        return redact(r, secrets: [reg["Key"], reg["Id"]].compactMap { $0 })
+        return redact(r, secrets: secrets(regFile))
+    }
+
+    /// FORScan's license key and hardware id from user.reg, for `redact`.
+    nonisolated static func secrets(_ regFile: URL) -> [String] {
+        let reg = (try? String(contentsOf: regFile, encoding: .utf8)).map { forscanRegistry($0) } ?? [:]
+        return [reg["Key"], reg["Id"]].compactMap { $0 }
     }
 
     /// Saves the report on the Desktop. With `open`, the fallback when sending failed: shows the file and opens
