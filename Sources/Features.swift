@@ -366,8 +366,7 @@ extension Engine {
         \(log.joined(separator: "\n"))
         """
         if let flog = forscanLog(), let data = try? Data(contentsOf: flog) {
-            let lines = String(decoding: data, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false)
-            r += "\n\n--- FORScan log, last 1500 lines ---\n" + lines.suffix(1500).joined(separator: "\n")
+            r += "\n\n--- FORScan log, last 1500 lines ---\n" + Self.lastLines(String(decoding: data, as: UTF8.self), 1500)
         }
         return Self.redact(r, secrets: [reg["Key"], reg["Id"]].compactMap { $0 })
     }
@@ -396,6 +395,12 @@ extension Engine {
         return out
     }
 
+    /// The last `n` lines. FORScan writes CRLF, and Swift sees "\r\n" as one Character that never equals "\n",
+    /// so this splits with Foundation, which matches the "\n" alone; each "\r" stays on its line.
+    nonisolated static func lastLines(_ text: String, _ n: Int) -> String {
+        text.components(separatedBy: "\n").suffix(n).joined(separator: "\n")
+    }
+
     func forscanLog() -> URL? {
         let users = driveC.appendingPathComponent("users")
         let names = (try? FileManager.default.contentsOfDirectory(atPath: users.path)) ?? []
@@ -419,9 +424,10 @@ extension Engine {
                                    options: [.regularExpression, .caseInsensitive])
         for s in secrets where s.count >= 8 { t = t.replacingOccurrences(of: s, with: "[removed]") }
         // FORScan logs the key as "Registry Key: …" and "Extended License key: …".
-        t = t.split(separator: "\n", omittingEmptySubsequences: false).map { line in
-            guard let r = line.range(of: "key:", options: .caseInsensitive) else { return String(line) }
-            return line[..<r.upperBound] + " [removed]"
+        // Split with Foundation: a CRLF log would be one giant "line" for Swift's split (see lastLines).
+        t = t.components(separatedBy: "\n").map { line in
+            guard let r = line.range(of: "key:", options: .caseInsensitive) else { return line }
+            return line[..<r.upperBound] + " [removed]" + (line.hasSuffix("\r") ? "\r" : "")
         }.joined(separator: "\n")
         return t.replacingOccurrences(of: #"[A-Za-z0-9+/=]{40,}"#, with: "[removed]", options: .regularExpression)
     }
@@ -442,6 +448,11 @@ extension Engine {
         if out.contains("23456") || !out.contains("Ford Focus") { fails.append("masked VIN left in report") }
         if out.contains("654321") || out.contains("777777") || !out.contains("_PCM.abt") { fails.append("VIN in a file name or in lower case left in report") }
         if !out.contains("module 7E0") || !out.contains("/Users/[user]/Documents") { fails.append("normal text removed") }
+        // FORScan's log uses CRLF: lines after a key line must stay, and only the last lines are kept.
+        let crlf = redact("12:00 [GUI] Started\r\n12:01 [GUI] Registry Key: \(key)\r\n12:02 [GUI] Connected ok\r\nlast", secrets: [], user: "jdoe")
+        if crlf.contains("Ab3+") { fails.append("key left in a CRLF log") }
+        if crlf != "12:00 [GUI] Started\r\n12:01 [GUI] Registry Key: [removed]\r\n12:02 [GUI] Connected ok\r\nlast" { fails.append("CRLF log \(crlf.debugDescription)") }
+        if lastLines("a\r\nb\r\nc\r\nd", 2) != "c\r\nd" || lastLines("a\nb", 5) != "a\nb" { fails.append("lastLines \(lastLines("a\r\nb\r\nc\r\nd", 2).debugDescription)") }
         let reg = "[Software\\\\Astech\\\\FORScan] 1\n\"ExpirationDate\"=\"2026-12-18\"\n[Next]\n\"ExpirationDate\"=\"1999-01-01\"\n"
         let date = forscanRegistry(reg)["ExpirationDate"].flatMap(isoFormatter("yyyy-MM-dd").date)
         if date.map({ Calendar(identifier: .gregorian).component(.year, from: $0) }) != 2026 { fails.append("license date \(String(describing: date))") }
