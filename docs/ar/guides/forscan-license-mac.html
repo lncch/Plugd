@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ترخيص FORScan Extended على الماك: رقم الجهاز والمفتاح</title>
+<meta name="description" content="كيف تحصل على مفتاح ترخيص FORScan Extended وتحمّله على الماك: التجربة المجانية، ورقم الجهاز الذي يعرضه FORScan داخل Wine، وتحميل المفتاح من القرص O:.">
+<link rel="canonical" href="https://plugd.almoayyad.dev/ar/guides/forscan-license-mac.html">
+<link rel="alternate" hreflang="en" href="https://plugd.almoayyad.dev/guides/forscan-license-mac.html">
+<link rel="alternate" hreflang="ar" href="https://plugd.almoayyad.dev/ar/guides/forscan-license-mac.html">
+<link rel="alternate" hreflang="x-default" href="https://plugd.almoayyad.dev/guides/forscan-license-mac.html">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:url" content="https://plugd.almoayyad.dev/ar/guides/forscan-license-mac.html">
+<meta property="og:title" content="ترخيص FORScan Extended على الماك: رقم الجهاز والمفتاح">
+<meta property="og:description" content="كيف تحصل على مفتاح ترخيص FORScan Extended وتحمّله على الماك: التجربة المجانية، ورقم الجهاز الذي يعرضه FORScan داخل Wine، وتحميل المفتاح من القرص O:.">
+<meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "هل FORScan مجاني على الماك؟", "acceptedAnswer": {"@type": "Answer", "text": "ترخيص Standard من FORScan مجاني ويقرأ الأعطال. أما ترخيص Extended لتغيير الإعدادات فمدفوع، مع تجربة مجانية لشهرين من forscan.org. و Plugd نفسه مجاني."}}, {"@type": "Question", "name": "هل أستطيع استخدام مفتاح جهاز ويندوز الخاص بي؟", "acceptedAnswer": {"@type": "Answer", "text": "المفتاح يعمل فقط لرقم الجهاز الذي صُنع له. افحص رقم الجهاز في صفحة About في FORScan على الماك. إذا كان مختلفًا، فاطلب مفتاحًا لرقم الماك."}}, {"@type": "Question", "name": "أين القرص O: على الماك؟", "acceptedAnswer": {"@type": "Answer", "text": "القرص O: هو مجلد Plugd في Documents. كل ما تسحبه إلى صندوق الملفات في Plugd يذهب إليه، وكل ما يحفظه FORScan على O: تجده فيه."}}, {"@type": "Question", "name": "هل أفقد الترخيص عند تحديث Plugd؟", "acceptedAnswer": {"@type": "Answer", "text": "لا. تحديث Plugd لا يلمس FORScan ولا مفتاحه. وإذا استخدمت الإعدادات ← إزالة Wine و FORScan، يبقى ملف المفتاح في Documents/Plugd. حمّله من جديد بعد التجهيز، وافحص رقم الجهاز أولًا."}}, {"@type": "Question", "name": "توقف المفتاح عن العمل", "acceptedAnswer": {"@type": "Answer", "text": "افحص رقم الجهاز في صفحة About في FORScan. إذا تغيّر، مثلًا على ماك جديد، فالمفتاح القديم لم يعد مناسبًا. يشرح موقع FORScan قواعده للمفاتيح الجديدة."}}]}
+</script>
+<link rel="icon" href="../../img/icon.png?v=0.3.2">
+<style>
+:root {
+  --bg: #000; --fg: #ededed; --muted: #a1a1a1; --dim: #6b6b6b;
+  --line: #1f1f1f; --card: #0a0a0a; --accent: #3b82f6; --ok: #22c55e;
+  --bone: #EDE8DC; --espresso: #3A2618;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.8 "SF Arabic", -apple-system, system-ui, "Geeza Pro", Tahoma, sans-serif; }
+a { color: inherit; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+nav { display: flex; align-items: center; justify-content: space-between; height: 64px; border-bottom: 1px solid var(--line); }
+nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; }
+nav .brand img { height: 16px; width: auto; }
+nav .links a { color: var(--muted); text-decoration: none; margin-inline-start: 24px; font-size: 14px; }
+nav .links a:hover { color: var(--fg); }
+
+.hero { padding: 88px 0 56px; text-align: center; }
+.hero-icon { display: block; width: 120px; height: 120px; margin: -12px auto 16px; }
+.pill { display: inline-block; font: 500 12px/1 "Geist Mono", monospace; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; margin-bottom: 28px; }
+.pill b { color: var(--ok); font-weight: 500; }
+h1 { font-size: clamp(34px, 6.5vw, 58px); line-height: 1.25; font-weight: 700; }
+.hero p { color: var(--muted); font-size: 18px; max-width: 560px; margin: 20px auto 0; }
+.cta { display: flex; gap: 12px; justify-content: center; margin-top: 36px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 8px; font-weight: 500; font-size: 15px; text-decoration: none; border: 1px solid var(--line); }
+.btn.primary { background: var(--bone); color: var(--espresso); border-color: var(--bone); font-weight: 600; }
+.btn.primary:hover { background: #f5f1e8; }
+.btn:not(.primary):hover { border-color: #333; }
+.req { margin-top: 16px; font-size: 13px; color: var(--dim); }
+
+.shots { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 16px; margin: 24px 0 96px; }
+.shots figure { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.shots img { width: 100%; height: auto; display: block; border-radius: 8px; }
+.shots figcaption { color: var(--dim); font-size: 13px; margin-top: 10px; text-align: center; }
+
+section { padding: 72px 0; border-top: 1px solid var(--line); }
+h2 { font-size: 28px; font-weight: 600; }
+.lead { color: var(--muted); margin-top: 8px; max-width: 620px; }
+
+.steps { display: grid; margin-bottom: 16px; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 32px; }
+#how { counter-reset: s; }
+.step { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+.step::before { counter-increment: s; content: "0" counter(s); font: 500 12px "Geist Mono", monospace; color: var(--dim); }
+.step h3 { font-size: 16px; font-weight: 600; margin: 10px 0 6px; }
+.step p { color: var(--muted); font-size: 14px; }
+
+.diagram { margin-top: 32px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; overflow-x: auto; }
+.diagram pre { font: 13px/1.7 "Geist Mono", monospace; color: var(--muted); }
+.diagram b { color: var(--fg); font-weight: 500; }
+
+table { width: 100%; border-collapse: collapse; margin-top: 28px; font-size: 14px; }
+th, td { text-align: start; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--dim); font-weight: 500; font-size: 12px; }
+td .ok { color: var(--ok); }
+.table-wrap { overflow-x: auto; }
+
+details { border-bottom: 1px solid var(--line); padding: 18px 0; }
+details:first-of-type { margin-top: 20px; }
+summary { cursor: pointer; font-weight: 500; list-style: none; display: flex; justify-content: space-between; }
+summary::after { content: "+"; color: var(--dim); }
+details[open] summary::after { content: "–"; }
+details p, details ol { color: var(--muted); margin-top: 10px; font-size: 15px; }
+details ol { padding-inline-start: 20px; }
+code { font: 13px "Geist Mono", monospace; background: #111; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+
+footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--dim); font-size: 13px; }
+footer p + p { margin-top: 8px; }
+
+@media (max-width: 720px) {
+  .shots, .steps { grid-template-columns: 1fr; }
+  nav .links a:not(.lang) { display: none; }
+  .hero { padding-top: 56px; }
+}
+.pill { font-weight: 500; font-size: 13px; line-height: 1.4; font-family: inherit; }
+.diagram pre, code, .ltr { direction: ltr; unicode-bidi: isolate; text-align: left; }
+main section { padding: 56px 0; }
+.hero.guide { padding: 64px 0 40px; }
+.hero.guide h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.3; }
+.hero.guide p.answer { max-width: 680px; font-size: 17px; }
+.prose p, .prose ul, .prose ol { color: var(--muted); margin-top: 12px; max-width: 680px; }
+.prose ul, .prose ol { padding-inline-start: 20px; }
+.prose li + li { margin-top: 6px; }
+.prose b { color: var(--fg); font-weight: 500; }
+.prose h3 { font-size: 18px; font-weight: 600; margin-top: 32px; }
+.steps { counter-reset: s; }
+a.step { display: block; text-decoration: none; }
+a.step:hover { border-color: #333; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="../"><img src="../../img/mark.svg?v=0.3.0" alt="">Plugd</a>
+    <div class="links">
+      <a href="./">الأدلة</a>
+      <a href="../#faq">أسئلة شائعة</a>
+      <a href="https://github.com/lncch/Plugd">GitHub</a>
+      <a class="lang" href="../../guides/forscan-license-mac.html" lang="en" hreflang="en">English</a>
+    </div>
+  </nav>
+
+  <header class="hero guide">
+    <span class="pill"><b>●</b> دليل · آخر تحديث ديسمبر 2026</span>
+    <h1>ترخيص FORScan Extended على الماك</h1>
+    <p class="answer">يعمل ترخيص Extended من FORScan على الماك كما يعمل على ويندوز. المفتاح مرتبط برقم الجهاز (hardware ID) الذي يعرضه FORScan في صفحة About، فتحتاج مفتاحًا للرقم الظاهر على الماك، لا على جهاز ويندوز. تحصل على المفتاح من forscan.org، وفيه تجربة مجانية لشهرين. و Plugd ليس جزءًا من FORScan، ولا يبيع المفاتيح ولا يصنعها ولا يتجاوزها.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a>
+      <a class="btn" href="./">كل الأدلة</a>
+    </div>
+    <p class="req">تنزيل واحد لأجهزة Apple Silicon و Intel · نظام macOS 12 أو أحدث · مجاني ومفتوح المصدر</p>
+    <p class="req">عبر Homebrew: <code dir="ltr">brew trust --cask lncch/tap/plugd &amp;&amp; brew install --cask lncch/tap/plugd</code></p>
+  </header>
+</div>
+
+<main>
+<section>
+  <div class="wrap prose">
+    <h2>Standard أم Extended</h2>
+    <p>قراءة الأعطال تعمل بالترخيص المجاني Standard. أما تغيير الإعدادات، مثل قيم As-Built وضبط الوحدات، فيحتاج ترخيص Extended.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>اطلب المفتاح وحمّله</h2>
+    <div class="steps"><div class="step"><h3>اعرف رقم الجهاز</h3><p>افتح FORScan من Plugd. اضغط آخر أيقونة على اليسار (About). سجّل رقم الجهاز الظاهر هناك.</p></div><div class="step"><h3>اطلب مفتاحًا</h3><p>من <a href="https://forscan.org">forscan.org</a> اطلب التجربة المجانية أو ترخيص Extended مدفوعًا لرقم الجهاز هذا. ستحصل على ملف المفتاح.</p></div><div class="step"><h3>ضعه في Plugd</h3><p>اسحب ملف المفتاح إلى صندوق الملفات في Plugd. يراه FORScan على القرص O:.</p></div><div class="step"><h3>حمّله في FORScan</h3><p>في FORScan افتح About ← Load key واختر المفتاح من القرص O:. أغلق FORScan وافتحه من جديد إذا طلب ذلك.</p></div><div class="step"><h3>راقب التاريخ</h3><p>يعرض Plugd موعد انتهاء ترخيص Extended، حتى لا تنتهي التجربة في منتصف عملك.</p></div></div>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>حافظ على خصوصية مفتاحك</h2>
+    <p>مفتاحك يعمل لرقم جهازك فقط، لكن لا تنشره ولا تنشر سجل FORScan على الإنترنت. وعندما ترسل بلاغًا عن مشكلة من Plugd، يحذف مفتاح الترخيص ورقم الجهاز ورقم الهيكل (VIN) أولًا.</p>
+  </div>
+</section>
+<section id="faq">
+  <div class="wrap">
+    <h2>أسئلة</h2>
+    <details>
+      <summary>هل FORScan مجاني على الماك؟</summary>
+      <p>ترخيص Standard من FORScan مجاني ويقرأ الأعطال. أما ترخيص Extended لتغيير الإعدادات فمدفوع، مع تجربة مجانية لشهرين من forscan.org. و Plugd نفسه مجاني.</p>
+    </details>
+    <details>
+      <summary>هل أستطيع استخدام مفتاح جهاز ويندوز الخاص بي؟</summary>
+      <p>المفتاح يعمل فقط لرقم الجهاز الذي صُنع له. افحص رقم الجهاز في صفحة About في FORScan على الماك. إذا كان مختلفًا، فاطلب مفتاحًا لرقم الماك.</p>
+    </details>
+    <details>
+      <summary>أين القرص O: على الماك؟</summary>
+      <p>القرص O: هو مجلد Plugd في Documents. كل ما تسحبه إلى صندوق الملفات في Plugd يذهب إليه، وكل ما يحفظه FORScan على O: تجده فيه.</p>
+    </details>
+    <details>
+      <summary>هل أفقد الترخيص عند تحديث Plugd؟</summary>
+      <p>لا. تحديث Plugd لا يلمس FORScan ولا مفتاحه. وإذا استخدمت الإعدادات ← إزالة Wine و FORScan، يبقى ملف المفتاح في Documents/Plugd. حمّله من جديد بعد التجهيز، وافحص رقم الجهاز أولًا.</p>
+    </details>
+    <details>
+      <summary>توقف المفتاح عن العمل</summary>
+      <p>افحص رقم الجهاز في صفحة About في FORScan. إذا تغيّر، مثلًا على ماك جديد، فالمفتاح القديم لم يعد مناسبًا. يشرح موقع FORScan قواعده للمفاتيح الجديدة.</p>
+    </details>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>أدلة أخرى</h2>
+    <ul><li><a href="forscan-on-mac.html">كيف تشغّل FORScan على الماك</a></li><li><a href="forscan-mac-adapter.html">أفضل قطعة OBD لبرنامج FORScan على الماك</a></li><li><a href="forscan-mac-parallels-crossover-wine.html">مقارنة Plugd و Parallels و CrossOver و Wine لبرنامج FORScan</a></li><li><a href="forscan-enable-features-mac.html">غيّر إعدادات سيارتك فورد عبر FORScan على الماك</a></li></ul>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>FORScan من تطوير Alexey Savin (forscan.org). و Plugd مشروع مستقل، لا علاقة له بـ FORScan أو فورد أو مازدا.</p>
+    <p>من تطوير المؤيد أبو الجدايل · <a href="https://almoayyad.dev">almoayyad.dev</a> · <a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a> · <a href="https://github.com/lncch/Plugd">الكود على GitHub</a> · <a href="https://github.com/sponsors/lncch">ادعم Plugd</a> · <a href="../guides/">الأدلة</a> · <a href="../privacy.html">الخصوصية</a> · <a href="../terms.html">الشروط</a></p>
+    <p>مشاريع أخرى قادمة. تابعني على <a href="https://github.com/lncch">GitHub</a> أو <a href="https://x.com/1lnch">X (@1lnch)</a>.</p>
+  </div>
+</footer>
+</body>
+</html>
