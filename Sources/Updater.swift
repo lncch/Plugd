@@ -135,8 +135,8 @@ struct WhatsNewSheet: View {
 
 /// The What's New pages. Change `version` and the pages together with each update that has something to show.
 enum WhatsNew {
-    static let version = "0.3.8"
-    enum Page: CaseIterable { case codes, adapters, arabic, speed }
+    static let version = "0.3.9"
+    enum Page: CaseIterable { case report, worked, fixes }
 }
 
 /// One page: a picture drawn by Plugd's own views, a title and one line.
@@ -161,19 +161,17 @@ private struct WhatsNewPage: View {
 
     private var title: String {
         switch page {
-        case .codes: "Engine codes do more"
-        case .adapters: "More adapters work"
-        case .arabic: "Plugd in Arabic"
-        case .speed: "Faster, with history"
+        case .report: "Report a problem in one click"
+        case .worked: "Did it work?"
+        case .fixes: "Fewer dead ends"
         }
     }
 
     private var detail: String {
         switch page {
-        case .codes: "Each code now says what it means. You can clear codes, copy them as text, and see which of the car's self-checks have finished."
-        case .adapters: "Wi-Fi adapters connect from Settings. If a USB adapter needs a driver, Plugd says which one and links to it."
-        case .arabic: "Pick English or Arabic in Settings, whatever language your Mac uses."
-        case .speed: "FORScan opens sooner, and each Dashboard reading draws a small line of its recent values."
+        case .report: "Write what went wrong and click Send. No email or account needed. Plugd removes your VIN, license key and hardware id first."
+        case .worked: "After FORScan first connects to your car, Plugd asks once. Your answer shows other owners which cars work. You can turn it off in Settings."
+        case .fixes: "A failed Set Up step stays red, with a button to report it. Update and Remove now wait until FORScan is closed."
         }
     }
 
@@ -184,51 +182,32 @@ private struct WhatsNewPage: View {
 
     @ViewBuilder private var picture: some View {
         switch page {
-        case .codes:
+        case .report:
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    Text(verbatim: "P0133").font(.system(.body, design: .monospaced).weight(.semibold))
-                    Text("Stored").font(.caption2).padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(Color.orange.opacity(0.18), in: Capsule())
+                Text("What went wrong?").font(.caption).foregroundStyle(.secondary)
+                Text("FORScan says it can't find the adapter.").font(.callout)
+                    .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.background, in: RoundedRectangle(cornerRadius: 6))
+                HStack {
+                    Label("VIN and license key removed", systemImage: "lock.fill").font(.caption).foregroundStyle(.secondary)
                     Spacer()
-                    chip("Copy")
-                    chip("Clear…")
-                }
-                Text(LocalizedStringKey(DTC.meaning("P0133") ?? "")).font(.callout).foregroundStyle(.secondary)
-                Divider()
-                Label(String(format: L("Self-checks: %lld of %lld finished"), 6, 7), systemImage: "clock").font(.callout)
-            }
-        case .adapters:
-            VStack(spacing: 14) {
-                HStack(spacing: 14) {
-                    Image(systemName: "laptopcomputer")
-                    Image(systemName: "wifi").foregroundStyle(Color.accentColor)
-                    Image(systemName: "car")
-                }
-                .font(.system(size: 34))
-                Text(verbatim: Settings.wifiDefault).font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
-                Label(String(format: L("Get the %@ driver"), "CH340"), systemImage: "arrow.down.circle")
-                    .font(.callout).foregroundStyle(Color.accentColor)
-            }
-        case .arabic:
-            HStack(spacing: 12) {
-                ForEach(["Engine codes", "أعطال المحرك"], id: \.self) { name in
-                    Label { Text(verbatim: name) } icon: { Image(systemName: OS.engineSymbol) }
-                        .font(.body.weight(.medium))
-                        .padding(.horizontal, 14).padding(.vertical, 12)
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                    chip("Send")
                 }
             }
-        case .speed:
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Engine speed").font(.caption).foregroundStyle(.secondary)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(verbatim: "1726").font(.system(size: 30, weight: .semibold)).monospacedDigit()
-                    Text(verbatim: "rpm").foregroundStyle(.secondary)
-                }
-                Sparkline(values: [800, 820, 900, 1400, 1900, 2100, 1750, 1500, 1726, 1800, 1650, 1726]).frame(height: 36)
+            .frame(maxWidth: 300)
+        case .worked:
+            VStack(spacing: 12) {
+                Image(systemName: "car.fill").font(.system(size: 30)).foregroundStyle(Color.accentColor)
+                Text("Did FORScan connect to your \("Ford Focus (2018)")?").font(.callout.weight(.medium))
+                HStack { chip("No"); chip("Yes, It Worked") }
             }
-            .frame(maxWidth: 260, alignment: .leading)
+        case .fixes:
+            VStack(alignment: .leading, spacing: 10) {
+                StepRow(title: "Rosetta", detail: "Apple's tool to run Intel apps", state: .done)
+                StepRow(title: "Wine", detail: "", state: .failed("Wine did not start"))
+                HStack { Spacer(); chip("Report This Problem") }
+            }
+            .frame(maxWidth: 300)
         }
     }
 }

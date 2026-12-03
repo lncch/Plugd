@@ -3,6 +3,18 @@
 Plugd shows the newest section in its update window and in "What's New" after an update.
 Keep each line plain text, one change per "- " line.
 
+## 0.3.9
+- Report a problem from Plugd in one click: Help > Report a Problem. No email or account needed. Plugd removes your VIN, license key and hardware id before sending.
+- When Set Up fails or Plugd shows an error, a "Report This Problem" button fills in the report for you.
+- After FORScan first connects to your car, Plugd asks once if it worked. Your answer shows other owners which cars work. You can turn it off in Settings.
+- Support Plugd and Follow @1lnch on X, in the Help menu.
+- A failed Set Up step now stays red instead of going back to grey.
+- Update FORScan and Remove now wait until FORScan is closed.
+- A cut-short Wine unpack no longer leaves a broken setup.
+- Adapter alerts like BUFFER FULL are now caught, and Plugd says when the adapter cut a reply short.
+- Dashboard recordings saved in the same minute no longer overwrite each other. Quitting Plugd while recording saves the recording.
+- Reports no longer open a public GitHub page. If sending fails, Plugd saves the report and opens an email draft.
+
 ## 0.3.8
 - Set Up works again. The Wine download moved, so 0.3.7 stopped with "error 404". Plugd now also finds the file if it moves again.
 - Pick Plugd's language in Settings: English or Arabic, whatever the Mac uses. Code meanings are in Arabic too.

@@ -4,8 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP=Plugd.app
-VERSION=0.3.8
-BUILD=13   # Sparkle compares this number, so it goes up by one every release
+VERSION=0.3.9
+BUILD=14   # Sparkle compares this number, so it goes up by one every release
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/bin" "$APP/Contents/Frameworks"
 

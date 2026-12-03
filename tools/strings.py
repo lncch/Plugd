@@ -308,14 +308,13 @@ AR = {
 "Reopen Plugd": "أعد فتح Plugd",
 # what's new pages
 "Next": "التالي",
-"Engine codes do more": "افهم أعطال محركك",
-"Each code now says what it means. You can clear codes, copy them as text, and see which of the car's self-checks have finished.": "يظهر الآن معنى كل عطل بجانب رمزه. ويمكنك مسح الأعطال ونسخها كنص، ومعرفة ما اكتمل من فحوصات السيارة الذاتية.",
-"More adapters work": "يدعم قطعًا أكثر",
-"Wi-Fi adapters connect from Settings. If a USB adapter needs a driver, Plugd says which one and links to it.": "يمكن توصيل قطع Wi-Fi من الإعدادات. وإذا احتاجت قطعة USB إلى تعريف، يحدّده لك Plugd مع رابط تنزيله.",
-"Plugd in Arabic": "Plugd بالعربية",
-"Pick English or Arabic in Settings, whatever language your Mac uses.": "اختر العربية أو الإنجليزية من الإعدادات، مهما كانت لغة الماك.",
-"Faster, with history": "أسرع، مع سجل القراءات",
-"FORScan opens sooner, and each Dashboard reading draws a small line of its recent values.": "يفتح FORScan أسرع، وتعرض كل قراءة في العدادات خطًا صغيرًا لقيمها الأخيرة.",
+"Report a problem in one click": "أبلغ عن أي مشكلة بضغطة واحدة",
+"Write what went wrong and click Send. No email or account needed. Plugd removes your VIN, license key and hardware id first.": "اكتب المشكلة واضغط «إرسال»، دون بريد إلكتروني أو حساب. ويحذف Plugd رقم الهيكل (VIN) ومفتاح الترخيص ومعرّف الجهاز قبل الإرسال.",
+"After FORScan first connects to your car, Plugd asks once. Your answer shows other owners which cars work. You can turn it off in Settings.": "بعد أول اتصال لـ FORScan بسيارتك، يسألك Plugd مرة واحدة. وتساعد إجابتك المالكين الآخرين على معرفة السيارات التي يعمل معها. ويمكنك إيقاف السؤال من الإعدادات.",
+"Fewer dead ends": "عقبات أقل",
+"A failed Set Up step stays red, with a button to report it. Update and Remove now wait until FORScan is closed.": "إذا فشلت خطوة في التجهيز تبقى باللون الأحمر، مع زر للإبلاغ عنها. ولا يبدأ التحديث أو الحذف إلا بعد إغلاق FORScan.",
+"FORScan says it can't find the adapter.": "يقول FORScan إنه لا يجد القطعة.",
+"VIN and license key removed": "حُذف رقم الهيكل ومفتاح الترخيص",
 }
 
 # Code meanings (Sources/Codes.swift). Most are "<part> <state>", so a part table and a state table cover them;
