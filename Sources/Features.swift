@@ -2,6 +2,12 @@ import AppKit
 import Foundation
 
 /// FORScan's Extended license, read from the Wine registry. `expires == nil` means the free standard license.
+/// The car FORScan connected to, as sent with a "Did it work?" answer.
+struct CarInfo: Equatable, Codable {
+    let model: String
+    let year: String?
+}
+
 struct License: Equatable {
     let expires: Date?
 
@@ -287,6 +293,31 @@ extension Engine {
         return nil
     }
 
+    /// Model (first 2 words, as in `carLabel`) and model year of the last car in FORScan's log. Never the VIN.
+    nonisolated static func carInfo(log: String) -> CarInfo? {
+        for line in log.split(whereSeparator: \.isNewline).reversed() {
+            guard let v = line.range(of: " Vehicle] "), let vin = line.range(of: ", VIN: ", options: .backwards),
+                  v.upperBound <= vin.lowerBound else { continue }
+            let car = line[v.upperBound..<vin.lowerBound]
+            let model = car.split(separator: " ").prefix(2).joined(separator: " ")
+            guard !model.isEmpty else { continue }
+            let year = car.range(of: #"\(\s*(19|20)\d\d MY\s*\)"#, options: .regularExpression)
+                .map { String(car[$0].filter(\.isNumber)) }
+            return CarInfo(model: model, year: year)
+        }
+        return nil
+    }
+
+    static func carInfoSelfTest() -> [String] {
+        let log = "2026-10-22 12:40:00.000 [Ford Vehicle] Ford Focus 1.0L 2018 ( 2018 MY ), VIN: 1FA*********11111\r\n"
+            + "2026-10-22 12:42:20.677 [Ford Vehicle] Ford Mondeo EVOS EcoBoost 2.0L 2023 ( 2021 MY ), VIN: 1FA*********23456\r\n"
+        var fails: [String] = []
+        if carInfo(log: log) != CarInfo(model: "Ford Mondeo", year: "2021") { fails.append("carInfo \(String(describing: carInfo(log: log)))") }
+        if carInfo(log: "no car here\n") != nil { fails.append("carInfo without a car") }
+        if carInfo(log: "[Mazda Vehicle] Mazda 3 Skyactiv, VIN: JM1*********12345\n") != CarInfo(model: "Mazda 3", year: nil) { fails.append("carInfo without a year") }
+        return fails
+    }
+
     // MARK: - Remove
 
     /// Moves Wine, FORScan and FORScan's settings to the Trash, where they can be put back. Files and backups stay.
@@ -373,6 +404,8 @@ extension Engine {
         // VINs: 17 letters and digits (no I, O or Q), with at least one of each.
         t = t.replacingOccurrences(of: #"\b(?=[A-HJ-NPR-Z0-9]*[A-HJ-NPR-Z])(?=[A-HJ-NPR-Z0-9]*[0-9])[A-HJ-NPR-Z0-9]{17}\b"#,
                                    with: "[VIN]", options: .regularExpression)
+        // FORScan's own masked form, "1FA*********23456": the last digits still point at one car.
+        t = t.replacingOccurrences(of: #"\b[A-HJ-NPR-Z0-9]{3}\*{6,}[A-HJ-NPR-Z0-9]{3,8}\b"#, with: "[VIN]", options: .regularExpression)
         for s in secrets where s.count >= 8 { t = t.replacingOccurrences(of: s, with: "[removed]") }
         // FORScan logs the key as "Registry Key: …" and "Extended License key: …".
         t = t.split(separator: "\n", omittingEmptySubsequences: false).map { line in
@@ -386,6 +419,7 @@ extension Engine {
         let key = String(repeating: "Ab3+", count: 20), id = "KLZwFAKEid123456"
         let log = "12:00 [GUI] Registry Key: \(key)\n12:01 [GUI] Extended License key: \(key)\nId=\(id) adapter ok\nother \(key)"
             + "\nUser name: jdoe\nC:\\users\\jdoe\\AppData /Users/jdoe/Documents\nVIN: 1FAHP2E89DG123456 module 7E0"
+            + "\n[Ford Vehicle] Ford Focus ( 2018 MY ), VIN: 1FA*********23456"
         let out = redact(log, secrets: [key, id], user: "jdoe")
         var fails: [String] = []
         if out.contains(key) || out.contains("Ab3+Ab3+") { fails.append("key left in report") }
@@ -393,6 +427,7 @@ extension Engine {
         if !out.contains("adapter ok") { fails.append("normal text removed") }
         if out.contains("jdoe") { fails.append("user name left in report") }
         if out.contains("1FAHP2E89DG123456") { fails.append("VIN left in report") }
+        if out.contains("23456") || !out.contains("Ford Focus") { fails.append("masked VIN left in report") }
         if !out.contains("module 7E0") || !out.contains("/Users/[user]/Documents") { fails.append("normal text removed") }
         let reg = "[Software\\\\Astech\\\\FORScan] 1\n\"ExpirationDate\"=\"2026-12-18\"\n[Next]\n\"ExpirationDate\"=\"1999-01-01\"\n"
         let date = forscanRegistry(reg)["ExpirationDate"].flatMap(isoFormatter("yyyy-MM-dd").date)
