@@ -209,7 +209,7 @@ extension DTC {
     /// that agree (tools/ford-codes-sources.md). Lincoln and Mercury share these. Mazda's P1 codes often differ,
     /// so nothing is shown when the last car FORScan saw is a Mazda. Shown with a "Ford:" mark, never as a standard meaning.
     static func fordMeaning(_ code: String, car: String?) -> String? {
-        car?.hasPrefix("Mazda") == true ? nil : fordMeanings[code]
+        car?.lowercased().hasPrefix("mazda") == true ? nil : fordMeanings[code]
     }
 
     static let fordMeanings: [String: String] = [
@@ -323,6 +323,7 @@ extension DTC {
         if fordMeaning("P1450", car: nil) != "Fuel vapour (EVAP) system cannot release the fuel tank vacuum" { fails.append("Ford meaning P1450") }
         if fordMeaning("P1450", car: "Ford Focus · VIN …12345") == nil { fails.append("Ford meaning on a Ford") }
         if fordMeaning("P1450", car: "Mazda 3 · VIN …12345") != nil { fails.append("Ford meaning on a Mazda") }
+        if fordMeaning("P1450", car: "MAZDA 3 · VIN …12345") != nil { fails.append("Ford meaning on a MAZDA") }
         if fordMeaning("P0133", car: nil) != nil { fails.append("Ford meaning for a standard code") }
         for code in fordMeanings.keys where !code.hasPrefix("P1") || code.count != 5 || !code.dropFirst().allSatisfy(\.isHexDigit) || meanings[code] != nil {
             fails.append("bad Ford code key \(code)")
