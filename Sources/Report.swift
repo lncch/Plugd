@@ -180,6 +180,23 @@ extension Engine {
         return fails
     }
 
+    /// `prompt`, except a "Did it work?" question more than 24 hours old, or one asked before the user
+    /// turned "Ask if FORScan worked" off: those are dropped.
+    nonisolated static func shown(_ prompt: Prompt?, askWorked: Bool, now: Date = Date()) -> Prompt? {
+        if case .worked(_, let at)? = prompt, !askWorked || now.timeIntervalSince(at) > 86_400 { return nil }
+        return prompt
+    }
+
+    static func shownSelfTest() -> [String] {
+        let car = CarInfo(model: "Ford Focus", year: "2018"), now = Date()
+        var fails: [String] = []
+        if shown(.worked(car, now), askWorked: true, now: now)?.id != "worked" { fails.append("shown hides a new question") }
+        if shown(.worked(car, now), askWorked: false, now: now) != nil { fails.append("shown keeps a question after Ask if FORScan worked was turned off") }
+        if shown(.worked(car, now - 90_000), askWorked: true, now: now) != nil { fails.append("shown keeps a question older than 24 hours") }
+        if shown(.report("x"), askWorked: false, now: now)?.id != "report" { fails.append("shown hides a report") }
+        return fails
+    }
+
     func fileSize(_ url: URL?) -> UInt64 {
         url.flatMap { (try? FileManager.default.attributesOfItem(atPath: $0.path)[.size] as? NSNumber)?.uint64Value } ?? 0
     }
@@ -342,11 +359,7 @@ struct PromptHost: ViewModifier {
             }
     }
 
-    /// `engine.prompt`, except a "Did it work?" question more than 24 hours old, which is dropped.
     private var shown: Binding<Prompt?> {
-        Binding(get: {
-            if case .worked(_, let at)? = engine.prompt, Date().timeIntervalSince(at) > 86_400 { return nil }
-            return engine.prompt
-        }, set: { engine.prompt = $0 })
+        Binding(get: { Engine.shown(engine.prompt, askWorked: Settings.on("askWorked")) }, set: { engine.prompt = $0 })
     }
 }
