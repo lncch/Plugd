@@ -108,12 +108,35 @@ extension Engine {
         forscanLogStart = nil
         if case .report? = prompt { return }   // never replace a report being written
         guard Settings.on("askWorked"), !UserDefaults.standard.bool(forKey: "askedWorked"),
-              let url = forscanLog(), let h = try? FileHandle(forReadingFrom: url) else { return }
+              let url = forscanLog(), let car = Self.sessionCar(url, from: start) else { return }
+        prompt = .worked(car, Date())
+    }
+
+    /// The car in the part of FORScan's log written after byte `start`.
+    nonisolated static func sessionCar(_ url: URL, from start: UInt64) -> CarInfo? {
+        guard let h = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? h.close() }
         // A log that shrank was started over: this session's start is unknown, so don't guess.
         guard let end = try? h.seekToEnd(), end > start, (try? h.seek(toOffset: start)) != nil,
-              let data = try? h.readToEnd(), let car = Self.carInfo(log: String(decoding: data, as: UTF8.self)) else { return }
-        prompt = .worked(car, Date())
+              let data = try? h.readToEnd() else { return nil }
+        return carInfo(log: String(decoding: data, as: UTF8.self))
+    }
+
+    static func sessionCarSelfTest() -> [String] {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("plugd-selftest-\(getpid()).log")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let old = "[Ford Vehicle] Ford Focus 1.0L ( 2018 MY ), VIN: 1FA*********11111\r\n"
+        let new = "[Ford Vehicle] Ford Mondeo EVOS ( 2021 MY ), VIN: 1FA*********23456\r\n"
+        var fails: [String] = []
+        try? (old + "[GUI] Disconnected\r\n").write(to: url, atomically: true, encoding: .utf8)
+        let start = UInt64((try? Data(contentsOf: url))?.count ?? 0)
+        if sessionCar(url, from: start) != nil { fails.append("sessionCar with nothing new") }
+        try? (old + "[GUI] Disconnected\r\n" + new).write(to: url, atomically: true, encoding: .utf8)
+        if sessionCar(url, from: start)?.model != "Ford Mondeo" { fails.append("sessionCar missed the new car") }
+        try? "[GUI] started over\r\n".write(to: url, atomically: true, encoding: .utf8)
+        if sessionCar(url, from: start) != nil { fails.append("sessionCar on a log that shrank") }
+        if sessionCar(url.appendingPathExtension("none"), from: 0) != nil { fails.append("sessionCar with no log") }
+        return fails
     }
 
     func fileSize(_ url: URL?) -> UInt64 {
