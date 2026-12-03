@@ -266,9 +266,11 @@ struct PlugdCommands: Commands {
             SettingsButton()
         }
         CommandGroup(replacing: .help) {
-            Link("Plugd on GitHub", destination: URL(string: "https://github.com/lncch/Plugd")!)
-            Link("Like Plugd? Star It on GitHub", destination: URL(string: "https://github.com/lncch/Plugd")!)
-            Button("Report a Problem…") { engine.saveReport() }
+            Link("Plugd on GitHub", destination: Links.github)
+            Link("Like Plugd? Star It on GitHub", destination: Links.github)
+            if let donate = Links.donate { Link("Support Plugd…", destination: donate) }
+            Link("Follow @1lnch on X", destination: Links.x)
+            Button("Report a Problem…") { engine.prompt = .report("") }
             Divider()
             Link("FORScan Website", destination: URL(string: "https://forscan.org")!)
         }
@@ -416,6 +418,7 @@ struct ContentView: View {
         .alert(Text(engine.notice ?? ""), isPresented: Binding(get: { engine.notice != nil }, set: { if !$0 { engine.notice = nil } })) {
             Button("OK") { engine.notice = nil }
         }
+        .modifier(PromptHost(engine: engine))
     }
 
     /// The dropped files, all at once, on the main thread.
@@ -501,9 +504,11 @@ struct ContentView: View {
             Button("Show Welcome") { seenWelcome = false }
             Link("Which adapter do I need?", destination: Links.adapters)
             Divider()
-            Button("Report a Problem…") { engine.saveReport() }
+            Button("Report a Problem…") { engine.prompt = .report("") }
             Link("Plugd on GitHub", destination: Links.github)
             Link("Like Plugd? Star It on GitHub", destination: Links.github)
+            if let donate = Links.donate { Link("Support Plugd…", destination: donate) }
+            Link("Follow @1lnch on X", destination: Links.x)
             Button("About Plugd") { PlugdCommands.showAbout() }
         } label: {
             Label("Help", systemImage: "questionmark.circle")

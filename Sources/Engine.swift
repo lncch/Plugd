@@ -96,6 +96,10 @@ final class Engine: ObservableObject {
     @Published var license: License?
     @Published var installedVersion: String?
     @Published var latestVersion: String?
+    /// The sheet the window shows next (report, "Did it work?", thank-you). Waits while no window is open.
+    @Published var prompt: Prompt?
+    /// FORScan's log size when FORScan opened, so "Did it work?" reads only this session's part.
+    var forscanLogStart: UInt64?
 
     private var eulaAnswer: CheckedContinuation<Bool, Never>?
     private var timer: Timer?
@@ -527,6 +531,7 @@ final class Engine: ObservableObject {
             await mapPort()
         }
         linkFilesDrive()
+        forscanLogStart = fileSize(forscanLog())
         let p = Process()
         p.executableURL = wineBin.appendingPathComponent("wine")
         p.arguments = ["FORScan.exe"]

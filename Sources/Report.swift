@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Foundation
 
 /// What a problem report or a "Did it work?" answer sends. The server checks the same fields: server/reports/worker.js.
@@ -29,7 +30,7 @@ extension Engine {
         let link = port.map { isWiFi($0) ? "wifi" : isUSB($0) ? "usb" : "bluetooth" }
         let trimmed = { (s: String?) in s?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty }
         return ReportPayload(
-            kind: kind, text: trimmed(text), email: trimmed(email),
+            kind: kind, text: trimmed(text).map { String($0.prefix(5000)) }, email: trimmed(email),
             app: .init(version: info?["CFBundleShortVersionString"] as? String ?? "?", build: info?["CFBundleVersion"] as? String ?? "?",
                        macos: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)", arch: arch),
             car: car,
@@ -82,4 +83,203 @@ extension Engine {
 
 extension String {
     var nonEmpty: String? { isEmpty ? nil : self }
+}
+
+// MARK: - Sheets
+
+/// The sheet the window shows next. It waits while no Plugd window is open.
+enum Prompt: Identifiable {
+    case report(String)        // the text to start with
+    case worked(CarInfo, Date) // asked at that time; dropped after 24 hours
+    case thanks
+    var id: String {
+        switch self {
+        case .report: "report"
+        case .worked: "worked"
+        case .thanks: "thanks"
+        }
+    }
+}
+
+extension Engine {
+    /// After FORScan closes: if this session's part of FORScan's log shows a car, ask once whether it worked.
+    func askIfItWorked() {
+        guard let start = forscanLogStart else { return }
+        forscanLogStart = nil
+        if case .report? = prompt { return }   // never replace a report being written
+        guard Settings.on("askWorked"), !UserDefaults.standard.bool(forKey: "askedWorked"),
+              let url = forscanLog(), let h = try? FileHandle(forReadingFrom: url) else { return }
+        defer { try? h.close() }
+        // A log that shrank was started over: this session's start is unknown, so don't guess.
+        guard let end = try? h.seekToEnd(), end > start, (try? h.seek(toOffset: start)) != nil,
+              let data = try? h.readToEnd(), let car = Self.carInfo(log: String(decoding: data, as: UTF8.self)) else { return }
+        prompt = .worked(car, Date())
+    }
+
+    func fileSize(_ url: URL?) -> UInt64 {
+        url.flatMap { (try? FileManager.default.attributesOfItem(atPath: $0.path)[.size] as? NSNumber)?.uint64Value } ?? 0
+    }
+}
+
+struct PromptSheet: View {
+    @EnvironmentObject var engine: Engine
+    let prompt: Prompt
+
+    var body: some View {
+        switch prompt {
+        case .report(let text): ReportSheet(text: text)
+        case .worked(let car, _): WorkedSheet(car: car)
+        case .thanks: ThanksSheet()
+        }
+    }
+}
+
+struct ReportSheet: View {
+    @EnvironmentObject var engine: Engine
+    @State var text: String
+    @State private var email = ""
+    @State private var includeLog = true
+    @State private var sending = false
+    @State private var sent = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Report a Problem").font(.title2.weight(.bold))
+            if sent {
+                Label("Sent. Thank you.", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.headline)
+                Text("I read every report. If you gave your email, I will write back.").foregroundStyle(.secondary)
+                HStack {
+                    Spacer()
+                    Button("Done") { engine.prompt = nil }.keyboardShortcut(.defaultAction)
+                }
+            } else {
+                Text("What went wrong?").font(.headline)
+                TextEditor(text: $text)
+                    .frame(height: 110)
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3)))
+                    .accessibilityLabel(Text("What went wrong?"))
+                Text("Your email, if you want a reply").font(.headline).padding(.top, 4)
+                TextField("Optional", text: $email).textFieldStyle(.roundedBorder)
+                Toggle("Include logs", isOn: $includeLog).padding(.top, 4)
+                Text("Plugd's and FORScan's logs help me find the cause. The license key, hardware id, VIN and your Mac user name are removed first.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Spacer()
+                    if sending { ProgressView().controlSize(.small) }
+                    Button("Cancel") { engine.prompt = nil }.keyboardShortcut(.cancelAction)
+                    Button("Send") { Task { await send() } }
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                .padding(.top, 6)
+            }
+        }
+        .padding(24)
+        .frame(width: 460)
+    }
+
+    private func send() async {
+        sending = true
+        let ok = await engine.send(engine.payload(kind: "problem", text: text, email: email, includeLog: includeLog))
+        sending = false
+        if ok { sent = true; return }
+        engine.prompt = nil
+        let text = text
+        // The fallback shows an alert: wait for the sheet to finish closing first.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { engine.saveReport(text: text) }
+    }
+}
+
+struct WorkedSheet: View {
+    @EnvironmentObject var engine: Engine
+    let car: CarInfo
+    private var name: String { car.year.map { "\(car.model) (\($0))" } ?? car.model }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Did it work?").font(.title2.weight(.bold))
+            Text("Did FORScan connect to your \(name)?")
+            Text("Yes sends only the car's model and year, your adapter type and Plugd's version. It shows other owners which cars work.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("Don't Ask Again") { answer(nil) }
+                Spacer()
+                Button("No") { answer(false) }
+                Button("Yes, It Worked") { answer(true) }.keyboardShortcut(.defaultAction)
+            }
+            .padding(.top, 6)
+        }
+        .padding(24)
+        .frame(width: 440)
+    }
+
+    private func answer(_ yes: Bool?) {
+        UserDefaults.standard.set(true, forKey: "askedWorked")
+        switch yes {
+        case true?:
+            let p = engine.payload(kind: "worked", car: car)
+            engine.prompt = .thanks
+            Task { _ = await engine.send(p) }   // a failure here is not worth bothering the user about
+        case false?:
+            engine.prompt = .report(String(format: L("FORScan did not connect to my %@."), name))
+        case nil:
+            engine.prompt = nil
+        }
+    }
+}
+
+struct ThanksSheet: View {
+    @EnvironmentObject var engine: Engine
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "heart.fill").font(.system(size: 32)).foregroundStyle(.pink).accessibilityHidden(true)
+            Text("Thank you!").font(.title2.weight(.bold))
+            Text(Links.donate == nil
+                 ? "Plugd is free and made by one person. If it helped you, a star on GitHub helps other owners find it."
+                 : "Plugd is free and made by one person. If it helped you, a star on GitHub or a small donation keeps it going.")
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("Close") { engine.prompt = nil }.keyboardShortcut(.cancelAction)
+                if let donate = Links.donate { Button("Support Plugd") { open(donate) } }
+                Button("Star on GitHub") { open(Links.github) }.keyboardShortcut(.defaultAction)
+            }
+            .padding(.top, 6)
+        }
+        .padding(24)
+        .frame(width: 400)
+    }
+
+    private func open(_ url: URL) {
+        NSWorkspace.shared.open(url)
+        engine.prompt = nil
+    }
+}
+
+/// Shows `engine.prompt` as a sheet.
+struct PromptHost: ViewModifier {
+    @ObservedObject var engine: Engine
+
+    func body(content: Content) -> some View {
+        content
+            // On its own view: two .sheet modifiers on one view can clash on macOS 12.
+            .background(Color.clear.sheet(item: shown) { PromptSheet(prompt: $0).environmentObject(engine) })
+            .onAppear {
+                // PLUGD_PROMPT=report|worked|thanks opens that sheet, for screenshots.
+                switch ProcessInfo.processInfo.environment["PLUGD_PROMPT"] {
+                case "report": engine.prompt = .report("")
+                case "worked": engine.prompt = .worked(CarInfo(model: "Ford Focus", year: "2018"), Date())
+                case "thanks": engine.prompt = .thanks
+                default: break
+                }
+            }
+    }
+
+    /// `engine.prompt`, except a "Did it work?" question more than 24 hours old, which is dropped.
+    private var shown: Binding<Prompt?> {
+        Binding(get: {
+            if case .worked(_, let at)? = engine.prompt, Date().timeIntervalSince(at) > 86_400 { return nil }
+            return engine.prompt
+        }, set: { engine.prompt = $0 })
+    }
 }

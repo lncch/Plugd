@@ -33,6 +33,7 @@ extension Engine {
         }
         if wasRunning && !running {
             readLicense()
+            askIfItWorked()
             Task { await probeAdapter() }
         }
     }
