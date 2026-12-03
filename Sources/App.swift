@@ -55,7 +55,7 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest()
+            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + AsBuilt.selfTest()
             if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400] { fails.append("baudOrder default") }
             if ELM.baudOrder(remembered: 9600) != [9600, 38400, 115200, 230400] { fails.append("baudOrder remembered") }
             if ELM.baudOrder(remembered: 1234) != ELM.bauds { fails.append("baudOrder unknown speed") }
