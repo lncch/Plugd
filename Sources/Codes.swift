@@ -2,7 +2,7 @@ import Foundation
 
 extension DTC {
     /// What a standard (SAE J2012) engine code means, in plain words. Only the common ones; the rest keep "Look up".
-    /// Maker codes (P1xxx, P3xxx and most B, C, U codes) differ per brand, so they are not listed.
+    /// Maker codes (P1xxx, P3xxx and most B, C, U codes) differ per brand: common Ford ones are in `fordMeanings`.
     static func meaning(_ code: String) -> String? { meanings[code] }
 
     static let meanings: [String: String] = [
@@ -205,12 +205,127 @@ extension DTC {
         "U0155": "Lost communication with the instrument cluster",
     ]
 
+    /// Ford's own meaning of a maker code (P1xxx), from Ford's OBD-II code list and at least one more public list
+    /// that agree (tools/ford-codes-sources.md). Lincoln and Mercury share these. Mazda's P1 codes often differ,
+    /// so nothing is shown when the last car FORScan saw is a Mazda. Shown with a "Ford:" mark, never as a standard meaning.
+    static func fordMeaning(_ code: String, car: String?) -> String? {
+        car?.hasPrefix("Mazda") == true ? nil : fordMeanings[code]
+    }
+
+    static let fordMeanings: [String: String] = [
+        "P1000": "Emission self-checks not finished yet",
+        "P1001": "Engine running self test could not finish",
+        "P1100": "Air flow sensor signal comes and goes",
+        "P1101": "Air flow sensor out of self test range",
+        "P1102": "Air flow sensor reading lower than expected",
+        "P1112": "Intake air temperature sensor signal comes and goes",
+        "P1116": "Coolant temperature sensor out of self test range",
+        "P1117": "Coolant temperature sensor signal comes and goes",
+        "P1120": "Throttle position sensor A reading too low",
+        "P1121": "Throttle position sensor A does not match the air flow sensor",
+        "P1124": "Throttle position sensor A out of self test range",
+        "P1125": "Throttle position sensor A signal comes and goes",
+        "P1129": "Rear oxygen sensors swapped between banks",
+        "P1130": "Oxygen sensor not switching, fuel trim at its limit (bank 1, sensor 1)",
+        "P1131": "Oxygen sensor not switching, shows lean (bank 1, sensor 1)",
+        "P1132": "Oxygen sensor not switching, shows rich (bank 1, sensor 1)",
+        "P1137": "Oxygen sensor not switching, shows lean (bank 1, sensor 2)",
+        "P1138": "Oxygen sensor not switching, shows rich (bank 1, sensor 2)",
+        "P1150": "Oxygen sensor not switching, fuel trim at its limit (bank 2, sensor 1)",
+        "P1151": "Oxygen sensor not switching, shows lean (bank 2, sensor 1)",
+        "P1152": "Oxygen sensor not switching, shows rich (bank 2, sensor 1)",
+        "P1157": "Oxygen sensor not switching, shows lean (bank 2, sensor 2)",
+        "P1158": "Oxygen sensor not switching, shows rich (bank 2, sensor 2)",
+        "P1224": "Throttle position sensor B out of self test range",
+        "P1233": "Fuel pump driver module off line",
+        "P1235": "Fuel pump control out of range",
+        "P1260": "Anti-theft system detected a theft and blocked the engine",
+        "P1270": "Engine speed or vehicle speed limit reached",
+        "P1285": "Cylinder head too hot",
+        "P1288": "Cylinder head temperature sensor out of self test range",
+        "P1289": "Cylinder head temperature sensor signal high",
+        "P1290": "Cylinder head temperature sensor signal low",
+        "P1299": "Cylinder head too hot, engine protection mode on",
+        "P1336": "Crankshaft or camshaft sensor reading out of range",
+        "P1351": "Ignition diagnostic monitor input circuit",
+        "P1380": "Variable cam timing solenoid A circuit (bank 1)",
+        "P1381": "Variable cam timing too far advanced (bank 1)",
+        "P1383": "Variable cam timing too far retarded (bank 1)",
+        "P1397": "System voltage out of self test range",
+        "P1400": "EGR pressure sensor (DPFE) signal low",
+        "P1401": "EGR pressure sensor (DPFE) signal high",
+        "P1405": "EGR pressure sensor (DPFE) upstream hose off or blocked",
+        "P1406": "EGR pressure sensor (DPFE) downstream hose off or blocked",
+        "P1408": "Exhaust gas recirculation (EGR) flow out of self test range",
+        "P1409": "EGR vacuum regulator solenoid circuit",
+        "P1413": "Secondary air injection monitor circuit low",
+        "P1414": "Secondary air injection monitor circuit high",
+        "P1450": "Fuel vapour (EVAP) system cannot release the fuel tank vacuum",
+        "P1456": "Fuel tank temperature sensor circuit",
+        "P1460": "Wide open throttle A/C cut off circuit",
+        "P1463": "A/C pressure sensor sees too little pressure change",
+        "P1464": "A/C demand out of self test range",
+        "P1469": "A/C compressor turns on and off too often",
+        "P1474": "Low speed fan control circuit",
+        "P1479": "High speed fan control circuit",
+        "P1500": "Vehicle speed sensor signal comes and goes",
+        "P1501": "Vehicle speed sensor out of self test range",
+        "P1504": "Idle air control circuit",
+        "P1505": "Idle air control at its adjustment limit",
+        "P1506": "Idle air control: idle speed too high",
+        "P1507": "Idle air control: idle speed too low",
+        "P1512": "Intake runner control stuck closed (bank 1)",
+        "P1513": "Intake runner control stuck closed (bank 2)",
+        "P1516": "Intake runner control input error (bank 1)",
+        "P1518": "Intake runner control stuck open (bank 1)",
+        "P1520": "Intake runner control circuit",
+        "P1530": "A/C clutch circuit",
+        "P1531": "Self test not valid: the accelerator pedal moved",
+        "P1550": "Power steering pressure sensor out of self test range",
+        "P1605": "Engine computer keep alive memory test failed",
+        "P1633": "Keep alive power voltage too low",
+        "P1635": "Tyre or axle ratio setting out of range",
+        "P1639": "Vehicle ID block damaged or not programmed",
+        "P1640": "Engine codes stored in another module",
+        "P1650": "Power steering pressure switch out of self test range",
+        "P1651": "Power steering pressure switch input",
+        "P1701": "Reverse engagement error",
+        "P1703": "Brake switch out of self test range",
+        "P1705": "Transmission range sensor not in Park or Neutral during self test",
+        "P1709": "Park or neutral switch out of self test range",
+        "P1711": "Transmission fluid temperature sensor out of self test range",
+        "P1720": "Vehicle speed (meter) circuit",
+        "P1729": "4x4 Low switch error",
+        "P1741": "Torque converter clutch control error",
+        "P1742": "Torque converter clutch solenoid stuck on",
+        "P1743": "Torque converter clutch solenoid stuck on",
+        "P1744": "Torque converter clutch solenoid performance",
+        "P1746": "Pressure control solenoid A open circuit",
+        "P1751": "Shift solenoid A performance",
+        "P1754": "Coast clutch solenoid circuit",
+        "P1756": "Shift solenoid B performance",
+        "P1761": "Shift solenoid C performance",
+        "P1762": "Overdrive band failed off",
+        "P1779": "Transmission control light circuit",
+        "P1780": "Overdrive cancel switch out of self test range",
+        "P1781": "4x4 Low switch out of self test range",
+        "P1783": "Transmission too hot",
+        "P1900": "Output shaft speed sensor signal comes and goes",
+    ]
+
     static func meaningSelfTest() -> [String] {
         var fails: [String] = []
         if meaning("P0133") != "Oxygen sensor responds slowly (bank 1, sensor 1)" { fails.append("meaning P0133") }
         if meaning("P1000") != nil { fails.append("meaning for a maker code") }
         for code in meanings.keys where code.count != 5 || !"PCBU".contains(code.first!) || !code.dropFirst().allSatisfy(\.isHexDigit) {
             fails.append("bad code key \(code)")
+        }
+        if fordMeaning("P1450", car: nil) != "Fuel vapour (EVAP) system cannot release the fuel tank vacuum" { fails.append("Ford meaning P1450") }
+        if fordMeaning("P1450", car: "Ford Focus · VIN …12345") == nil { fails.append("Ford meaning on a Ford") }
+        if fordMeaning("P1450", car: "Mazda 3 · VIN …12345") != nil { fails.append("Ford meaning on a Mazda") }
+        if fordMeaning("P0133", car: nil) != nil { fails.append("Ford meaning for a standard code") }
+        for code in fordMeanings.keys where !code.hasPrefix("P1") || code.count != 5 || !code.dropFirst().allSatisfy(\.isHexDigit) || meanings[code] != nil {
+            fails.append("bad Ford code key \(code)")
         }
         return fails
     }
