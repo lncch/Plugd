@@ -15,6 +15,7 @@ struct MenuBarMenu: View {
         if engine.ready {
             Text(status)
             if let volts = engine.adapter?.volts { Text("Car battery \(volts)") }
+            if engine.adapter?.lowBattery == true { Text("Car battery is low. Put a charger on before you change any settings.") }
             Divider()
             if engine.running {
                 Button("Quit FORScan") { Task { await engine.quitForscan() } }.disabled(engine.busy)

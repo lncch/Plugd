@@ -939,7 +939,8 @@ struct ForscanCard: View {
             }
             .accessibilityElement(children: .combine)
             if engine.adapter?.lowBattery == true {
-                Text("Car battery is low. Put a charger on before you change any settings.").font(.caption).foregroundStyle(.orange)
+                Label("Car battery is low. Put a charger on before you change any settings.", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
             if let chip = engine.driverMissing {
                 Text("macOS sees the adapter but has no driver for its \(chip) chip. Install the driver, then unplug the adapter and plug it in again.")
