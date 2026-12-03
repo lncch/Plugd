@@ -1081,6 +1081,11 @@ struct CodesCard: View {
                     ForEach(pending.filter { !stored.contains($0) }, id: \.self) { row($0, "Pending") }
                 }
                 if let freeze = engine.freeze { FreezeView(freeze: freeze) }
+                // History and Ford meanings follow FORScan's last car, which may not be the car plugged in now.
+                if let car = engine.codesCar {
+                    Text(String(format: L("History and Ford meanings are for %@, the last car FORScan connected to."), car))
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
                 Text("Other modules (ABS, body, steering) need FORScan.").font(.caption2).foregroundStyle(.secondary)
             default:
                 EmptyView()

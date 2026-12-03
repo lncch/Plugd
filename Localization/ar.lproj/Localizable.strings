@@ -164,6 +164,7 @@
 "New" = "جديد";
 "Seen on %lld days since %@" = "عدد أيام ظهوره: %lld، منذ %@";
 "Forget Code History…" = "نسيان سجل الأعطال…";
+"History and Ford meanings are for %@, the last car FORScan connected to." = "السجل ومعاني فورد للسيارة %@، وهي آخر سيارة اتصل بها FORScan.";
 "Forget the code history?" = "هل تريد نسيان سجل الأعطال؟";
 "Forget" = "انسَ";
 "Plugd forgets which codes it read before, for every car. This does not change anything in the car." = "ينسى Plugd الأعطال التي قرأها من قبل، لكل السيارات. لا يغيّر هذا أي شيء في السيارة.";

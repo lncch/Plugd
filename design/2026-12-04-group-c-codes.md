@@ -51,6 +51,8 @@ People also ask "is this the same code as last month?" and Plugd forgets every c
 - Updated after every check that worked (stored and pending codes). Clearing the car's codes keeps the
   history: "it came back" is the point.
 - Codes page row: "New" when first seen today, else "Seen on 3 days since 12 Nov".
+- Under the list: "History and Ford meanings are for Ford Focus · VIN …12345, the last car FORScan
+  connected to.", because that car may not be the one plugged in now.
 - "Forget Code History" button under the list, shown when there is history, with a short confirm.
 - Pure function `Engine.mergeHistory(_:codes:now:)`, self-tested.
 
