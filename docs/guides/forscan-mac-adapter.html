@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Best OBD Adapter for FORScan on a Mac: USB, Bluetooth, Wi-Fi</title>
+<meta name="description" content="Which OBD2 adapters work with FORScan on a Mac: USB ELM327 and OBDLink EX, Bluetooth Classic vs Bluetooth LE, Wi-Fi, and why J2534 tools don't.">
+<link rel="canonical" href="https://plugd.almoayyad.dev/guides/forscan-mac-adapter.html">
+<link rel="alternate" hreflang="en" href="https://plugd.almoayyad.dev/guides/forscan-mac-adapter.html">
+<link rel="alternate" hreflang="ar" href="https://plugd.almoayyad.dev/ar/guides/forscan-mac-adapter.html">
+<link rel="alternate" hreflang="x-default" href="https://plugd.almoayyad.dev/guides/forscan-mac-adapter.html">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://plugd.almoayyad.dev/guides/forscan-mac-adapter.html">
+<meta property="og:title" content="Best OBD Adapter for FORScan on a Mac: USB, Bluetooth, Wi-Fi">
+<meta property="og:description" content="Which OBD2 adapters work with FORScan on a Mac: USB ELM327 and OBDLink EX, Bluetooth Classic vs Bluetooth LE, Wi-Fi, and why J2534 tools don't.">
+<meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does the OBDLink MX+ work on a Mac?", "acceptedAnswer": {"@type": "Answer", "text": "The MX+ is a Bluetooth Classic adapter, so macOS gives it a serial port after you pair it. Plugd supports it since 0.3.5, but it has not been tested with a real MX+ yet."}}, {"@type": "Question", "name": "Why don't Bluetooth LE adapters work?", "acceptedAnswer": {"@type": "Answer", "text": "Many adapters sold for iPhone use only Bluetooth LE. macOS gives those no serial port, so Wine and FORScan have nothing to connect to."}}, {"@type": "Question", "name": "FORScan says my adapter is \"not recommended\"", "acceptedAnswer": {"@type": "Answer", "text": "FORScan warns about many cheap ELM327 clones. You can go on. Our CH340 adapter still read and wrote fine, but for writing settings a known adapter is the safer pick."}}, {"@type": "Question", "name": "FORScan asks me to flip the HS/MS switch", "acceptedAnswer": {"@type": "Answer", "text": "That's normal for adapters with a manual switch. Flip it and click OK in FORScan. Adapters like the OBDLink EX switch on their own."}}, {"@type": "Question", "name": "Can I use a J2534 tool like a VCM II?", "acceptedAnswer": {"@type": "Answer", "text": "Not with Plugd. J2534 tools need Windows drivers. For those, use a Windows PC or a Windows virtual machine."}}, {"@type": "Question", "name": "Does it work with my car?", "acceptedAnswer": {"@type": "Answer", "text": "FORScan itself works with Ford, Lincoln, Mercury and Mazda. Plugd's own engine codes and dashboard work with any car with OBD-II, engine only."}}]}
+</script>
+<link rel="icon" href="../img/icon.png?v=0.3.2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #000; --fg: #ededed; --muted: #a1a1a1; --dim: #6b6b6b;
+  --line: #1f1f1f; --card: #0a0a0a; --accent: #3b82f6; --ok: #22c55e;
+  --bone: #EDE8DC; --espresso: #3A2618;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.6 Geist, -apple-system, system-ui, sans-serif; }
+a { color: inherit; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+nav { display: flex; align-items: center; justify-content: space-between; height: 64px; border-bottom: 1px solid var(--line); }
+nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; }
+nav .brand img { height: 16px; width: auto; }
+nav .links a { color: var(--muted); text-decoration: none; margin-left: 24px; font-size: 14px; }
+nav .links a:hover { color: var(--fg); }
+
+.hero { padding: 88px 0 56px; text-align: center; }
+.hero-icon { display: block; width: 120px; height: 120px; margin: -12px auto 16px; }
+.pill { display: inline-block; font: 500 12px/1 "Geist Mono", monospace; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; margin-bottom: 28px; }
+.pill b { color: var(--ok); font-weight: 500; }
+h1 { font-size: clamp(36px, 7vw, 64px); line-height: 1.05; letter-spacing: -0.04em; font-weight: 700; }
+.hero p { color: var(--muted); font-size: 18px; max-width: 560px; margin: 20px auto 0; }
+.cta { display: flex; gap: 12px; justify-content: center; margin-top: 36px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 8px; font-weight: 500; font-size: 15px; text-decoration: none; border: 1px solid var(--line); }
+.btn.primary { background: var(--bone); color: var(--espresso); border-color: var(--bone); font-weight: 600; }
+.btn.primary:hover { background: #f5f1e8; }
+.btn:not(.primary):hover { border-color: #333; }
+.req { margin-top: 16px; font-size: 13px; color: var(--dim); }
+
+.shots { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 16px; margin: 24px 0 96px; }
+.shots figure { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.shots img { width: 100%; height: auto; display: block; border-radius: 8px; }
+.shots figcaption { color: var(--dim); font-size: 13px; margin-top: 10px; text-align: center; }
+
+section { padding: 72px 0; border-top: 1px solid var(--line); }
+h2 { font-size: 28px; letter-spacing: -0.02em; font-weight: 600; }
+.lead { color: var(--muted); margin-top: 8px; max-width: 620px; }
+
+.steps { display: grid; margin-bottom: 16px; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 32px; }
+#how { counter-reset: s; }
+.step { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+.step::before { counter-increment: s; content: "0" counter(s); font: 500 12px "Geist Mono", monospace; color: var(--dim); }
+.step h3 { font-size: 16px; font-weight: 600; margin: 10px 0 6px; }
+.step p { color: var(--muted); font-size: 14px; }
+
+.diagram { margin-top: 32px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; overflow-x: auto; }
+.diagram pre { font: 13px/1.7 "Geist Mono", monospace; color: var(--muted); }
+.diagram b { color: var(--fg); font-weight: 500; }
+
+table { width: 100%; border-collapse: collapse; margin-top: 28px; font-size: 14px; }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--dim); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+td .ok { color: var(--ok); }
+.table-wrap { overflow-x: auto; }
+
+details { border-bottom: 1px solid var(--line); padding: 18px 0; }
+details:first-of-type { margin-top: 20px; }
+summary { cursor: pointer; font-weight: 500; list-style: none; display: flex; justify-content: space-between; }
+summary::after { content: "+"; color: var(--dim); }
+details[open] summary::after { content: "–"; }
+details p, details ol { color: var(--muted); margin-top: 10px; font-size: 15px; }
+details ol { padding-left: 20px; }
+code { font: 13px "Geist Mono", monospace; background: #111; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+
+footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--dim); font-size: 13px; }
+footer p + p { margin-top: 8px; }
+
+@media (max-width: 720px) {
+  .shots, .steps { grid-template-columns: 1fr; }
+  nav .links a:not(.lang) { display: none; }
+  .hero { padding-top: 56px; }
+}
+main section { padding: 56px 0; }
+.hero.guide { padding: 64px 0 40px; }
+.hero.guide h1 { font-size: clamp(32px, 5.5vw, 48px); line-height: 1.1; }
+.hero.guide p.answer { max-width: 680px; font-size: 17px; }
+.prose p, .prose ul, .prose ol { color: var(--muted); margin-top: 12px; max-width: 680px; }
+.prose ul, .prose ol { padding-left: 20px; }
+.prose li + li { margin-top: 6px; }
+.prose b { color: var(--fg); font-weight: 500; }
+.prose h3 { font-size: 18px; font-weight: 600; margin-top: 32px; }
+.steps { counter-reset: s; }
+a.step { display: block; text-decoration: none; }
+a.step:hover { border-color: #333; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="../"><img src="../img/mark.svg?v=0.3.0" alt="">Plugd</a>
+    <div class="links">
+      <a href="./">Guides</a>
+      <a href="../#faq">FAQ</a>
+      <a href="https://github.com/lncch/Plugd">GitHub</a>
+      <a class="lang" href="../ar/guides/forscan-mac-adapter.html" lang="ar" hreflang="ar">العربية</a>
+    </div>
+  </nav>
+
+  <header class="hero guide">
+    <span class="pill"><b>●</b> Guide · Updated December 2026</span>
+    <h1>The best OBD adapter for FORScan on a Mac</h1>
+    <p class="answer">On a Mac, a wired USB adapter is the safest choice for FORScan, more so if you plan to change settings. macOS shows it as a serial port, and Plugd maps it to COM1, the port FORScan expects. Bluetooth Classic and Wi-Fi adapters are supported but not tested with a real adapter yet. Bluetooth LE only adapters and J2534 tools don't work with Plugd.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download for Mac</a>
+      <a class="btn" href="./">All guides</a>
+    </div>
+    <p class="req">One download for Apple Silicon and Intel · macOS 12 or later · Free and open source</p>
+    <p class="req">With Homebrew: <code dir="ltr">brew trust --cask lncch/tap/plugd &amp;&amp; brew install --cask lncch/tap/plugd</code></p>
+  </header>
+</div>
+
+<main>
+<section>
+  <div class="wrap prose">
+    <h2>What works</h2>
+    <div class="table-wrap"><table><thead><tr><th>Adapter</th><th>With Plugd</th></tr></thead><tbody><tr><td>USB ELM327 with CH340 chip</td><td><span class="ok">✓</span> Tested: reads and As-Built writes on a 2023 Ford Taurus</td></tr><tr><td>USB with FTDI, CP210x or PL2303 chip (OBDLink EX, vLinker FS USB)</td><td>Should work, not tested yet</td></tr><tr><td>Bluetooth Classic, like the OBDLink MX+</td><td>Supported since 0.3.5, not tested yet</td></tr><tr><td>Wi-Fi ELM327</td><td>Supported since 0.3.8, not tested yet</td></tr><tr><td>Bluetooth LE only</td><td>No. macOS gives them no serial port</td></tr><tr><td>J2534 tools (VCM II, VXDIAG)</td><td>No. They need Windows drivers</td></tr></tbody></table></div><p>Tried an adapter that isn't tested yet? Plugd asks once after FORScan connects, or <a href="https://github.com/lncch/Plugd/issues">open an issue</a>.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>What to look for</h2>
+    <ul>
+<li><b>MS-CAN access.</b> Many Ford comfort and body modules sit on a second, slower network called MS-CAN. Your adapter needs a manual HS/MS switch or automatic switching. Adapters like the OBDLink EX switch on their own.</li>
+<li><b>A known chip.</b> USB adapters use a chip such as CH340, FTDI, CP210x or PL2303. If macOS has no driver for yours, Plugd says so and links to the chip maker's driver.</li>
+<li><b>Wired for writing.</b> A cable can't drop out halfway through a write. Wireless adapters are fine for reading codes and live data.</li>
+<li><b>Quality.</b> Cheap ELM327 clones vary a lot. FORScan may warn that one is "not recommended". Ours read and wrote fine, but a known adapter lowers the risk when you write settings.</li>
+</ul>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>Connect each type</h2>
+    <div class="steps"><div class="step"><h3>USB</h3><p>Plug the adapter into the Mac and the car. Plugd finds it and maps it to COM1. If you move it to another USB port, Plugd maps it again.</p></div><div class="step"><h3>Bluetooth Classic</h3><p>Pair it in System Settings → Bluetooth and plug it into the car. Click Connect on Plugd's Home. If Plugd doesn't find it, pick it in Settings → Adapter.</p></div><div class="step"><h3>Wi-Fi</h3><p>Join the adapter's Wi-Fi network. Pick "Wi-Fi adapter" in Plugd's Settings → Adapter. In FORScan, set the connection type to WiFi.</p></div></div>
+  </div>
+</section>
+<section id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <details>
+      <summary>Does the OBDLink MX+ work on a Mac?</summary>
+      <p>The MX+ is a Bluetooth Classic adapter, so macOS gives it a serial port after you pair it. Plugd supports it since 0.3.5, but it has not been tested with a real MX+ yet.</p>
+    </details>
+    <details>
+      <summary>Why don't Bluetooth LE adapters work?</summary>
+      <p>Many adapters sold for iPhone use only Bluetooth LE. macOS gives those no serial port, so Wine and FORScan have nothing to connect to.</p>
+    </details>
+    <details>
+      <summary>FORScan says my adapter is "not recommended"</summary>
+      <p>FORScan warns about many cheap ELM327 clones. You can go on. Our CH340 adapter still read and wrote fine, but for writing settings a known adapter is the safer pick.</p>
+    </details>
+    <details>
+      <summary>FORScan asks me to flip the HS/MS switch</summary>
+      <p>That's normal for adapters with a manual switch. Flip it and click OK in FORScan. Adapters like the OBDLink EX switch on their own.</p>
+    </details>
+    <details>
+      <summary>Can I use a J2534 tool like a VCM II?</summary>
+      <p>Not with Plugd. J2534 tools need Windows drivers. For those, use a Windows PC or a Windows virtual machine.</p>
+    </details>
+    <details>
+      <summary>Does it work with my car?</summary>
+      <p>FORScan itself works with Ford, Lincoln, Mercury and Mazda. Plugd's own engine codes and dashboard work with any car with OBD-II, engine only.</p>
+    </details>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>More guides</h2>
+    <ul><li><a href="forscan-on-mac.html">How to run FORScan on a Mac</a></li><li><a href="forscan-mac-parallels-crossover-wine.html">Plugd vs Parallels vs CrossOver vs Wine for FORScan</a></li><li><a href="forscan-license-mac.html">FORScan's Extended license on a Mac</a></li><li><a href="forscan-enable-features-mac.html">Change your Ford's settings with FORScan on a Mac</a></li></ul>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>FORScan is made by Alexey Savin (forscan.org). Plugd is an independent project, not affiliated with FORScan, Ford or Mazda.</p>
+    <p>Built by Almoayyad Abuljdail · <a href="https://almoayyad.dev">almoayyad.dev</a> · <a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a> · <a href="https://github.com/lncch/Plugd">Source on GitHub</a> · <a href="https://github.com/sponsors/lncch">Support Plugd</a> · <a href="../guides/">Guides</a> · <a href="../privacy.html">Privacy</a> · <a href="../terms.html">Terms</a></p>
+    <p>More projects coming. Follow me on <a href="https://github.com/lncch">GitHub</a> or <a href="https://x.com/1lnch">X (@1lnch)</a>.</p>
+  </div>
+</footer>
+</body>
+</html>

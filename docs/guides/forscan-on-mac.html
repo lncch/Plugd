@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to Run FORScan on a Mac (Apple Silicon and Intel)</title>
+<meta name="description" content="FORScan is Windows-only, but the full version runs on a Mac through Wine. Set it up for free on M1 to M4 and Intel Macs, with no Windows or virtual machine.">
+<link rel="canonical" href="https://plugd.almoayyad.dev/guides/forscan-on-mac.html">
+<link rel="alternate" hreflang="en" href="https://plugd.almoayyad.dev/guides/forscan-on-mac.html">
+<link rel="alternate" hreflang="ar" href="https://plugd.almoayyad.dev/ar/guides/forscan-on-mac.html">
+<link rel="alternate" hreflang="x-default" href="https://plugd.almoayyad.dev/guides/forscan-on-mac.html">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://plugd.almoayyad.dev/guides/forscan-on-mac.html">
+<meta property="og:title" content="How to Run FORScan on a Mac (Apple Silicon and Intel)">
+<meta property="og:description" content="FORScan is Windows-only, but the full version runs on a Mac through Wine. Set it up for free on M1 to M4 and Intel Macs, with no Windows or virtual machine.">
+<meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is there a Mac version of FORScan?", "acceptedAnswer": {"@type": "Answer", "text": "No. FORScan's full program is for Windows. The FORScan Lite apps for iPhone and iPad read codes and live data but can't change settings. Plugd runs the Windows FORScan on your Mac through Wine."}}, {"@type": "Question", "name": "Do I need Windows or Parallels?", "acceptedAnswer": {"@type": "Answer", "text": "No. Plugd uses Wine, so you don't need a Windows license, a virtual machine or Boot Camp."}}, {"@type": "Question", "name": "Does it work on M1, M2, M3 and M4 Macs?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. One download works on Apple Silicon and Intel. On Apple Silicon, FORScan runs through Rosetta, which Plugd installs during Set Up."}}, {"@type": "Question", "name": "Is Plugd free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Plugd is free and open source under the GPL-3.0. FORScan's Extended license is separate and comes from forscan.org."}}, {"@type": "Question", "name": "Can I change settings (As-Built) from a Mac?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It is the full Windows FORScan, with configuration and As-Built editing. Back up each module first and keep a charger on. See the guide to changing settings."}}, {"@type": "Question", "name": "Does Plugd include FORScan?", "acceptedAnswer": {"@type": "Answer", "text": "No. Plugd downloads the official installer from forscan.org on your Mac. FORScan's installer crashes inside Wine today, so Plugd unpacks that same installer and copies its files unchanged."}}]}
+</script>
+<link rel="icon" href="../img/icon.png?v=0.3.2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #000; --fg: #ededed; --muted: #a1a1a1; --dim: #6b6b6b;
+  --line: #1f1f1f; --card: #0a0a0a; --accent: #3b82f6; --ok: #22c55e;
+  --bone: #EDE8DC; --espresso: #3A2618;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.6 Geist, -apple-system, system-ui, sans-serif; }
+a { color: inherit; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+nav { display: flex; align-items: center; justify-content: space-between; height: 64px; border-bottom: 1px solid var(--line); }
+nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; }
+nav .brand img { height: 16px; width: auto; }
+nav .links a { color: var(--muted); text-decoration: none; margin-left: 24px; font-size: 14px; }
+nav .links a:hover { color: var(--fg); }
+
+.hero { padding: 88px 0 56px; text-align: center; }
+.hero-icon { display: block; width: 120px; height: 120px; margin: -12px auto 16px; }
+.pill { display: inline-block; font: 500 12px/1 "Geist Mono", monospace; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; margin-bottom: 28px; }
+.pill b { color: var(--ok); font-weight: 500; }
+h1 { font-size: clamp(36px, 7vw, 64px); line-height: 1.05; letter-spacing: -0.04em; font-weight: 700; }
+.hero p { color: var(--muted); font-size: 18px; max-width: 560px; margin: 20px auto 0; }
+.cta { display: flex; gap: 12px; justify-content: center; margin-top: 36px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 8px; font-weight: 500; font-size: 15px; text-decoration: none; border: 1px solid var(--line); }
+.btn.primary { background: var(--bone); color: var(--espresso); border-color: var(--bone); font-weight: 600; }
+.btn.primary:hover { background: #f5f1e8; }
+.btn:not(.primary):hover { border-color: #333; }
+.req { margin-top: 16px; font-size: 13px; color: var(--dim); }
+
+.shots { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 16px; margin: 24px 0 96px; }
+.shots figure { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.shots img { width: 100%; height: auto; display: block; border-radius: 8px; }
+.shots figcaption { color: var(--dim); font-size: 13px; margin-top: 10px; text-align: center; }
+
+section { padding: 72px 0; border-top: 1px solid var(--line); }
+h2 { font-size: 28px; letter-spacing: -0.02em; font-weight: 600; }
+.lead { color: var(--muted); margin-top: 8px; max-width: 620px; }
+
+.steps { display: grid; margin-bottom: 16px; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 32px; }
+#how { counter-reset: s; }
+.step { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+.step::before { counter-increment: s; content: "0" counter(s); font: 500 12px "Geist Mono", monospace; color: var(--dim); }
+.step h3 { font-size: 16px; font-weight: 600; margin: 10px 0 6px; }
+.step p { color: var(--muted); font-size: 14px; }
+
+.diagram { margin-top: 32px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; overflow-x: auto; }
+.diagram pre { font: 13px/1.7 "Geist Mono", monospace; color: var(--muted); }
+.diagram b { color: var(--fg); font-weight: 500; }
+
+table { width: 100%; border-collapse: collapse; margin-top: 28px; font-size: 14px; }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--dim); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+td .ok { color: var(--ok); }
+.table-wrap { overflow-x: auto; }
+
+details { border-bottom: 1px solid var(--line); padding: 18px 0; }
+details:first-of-type { margin-top: 20px; }
+summary { cursor: pointer; font-weight: 500; list-style: none; display: flex; justify-content: space-between; }
+summary::after { content: "+"; color: var(--dim); }
+details[open] summary::after { content: "–"; }
+details p, details ol { color: var(--muted); margin-top: 10px; font-size: 15px; }
+details ol { padding-left: 20px; }
+code { font: 13px "Geist Mono", monospace; background: #111; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+
+footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--dim); font-size: 13px; }
+footer p + p { margin-top: 8px; }
+
+@media (max-width: 720px) {
+  .shots, .steps { grid-template-columns: 1fr; }
+  nav .links a:not(.lang) { display: none; }
+  .hero { padding-top: 56px; }
+}
+main section { padding: 56px 0; }
+.hero.guide { padding: 64px 0 40px; }
+.hero.guide h1 { font-size: clamp(32px, 5.5vw, 48px); line-height: 1.1; }
+.hero.guide p.answer { max-width: 680px; font-size: 17px; }
+.prose p, .prose ul, .prose ol { color: var(--muted); margin-top: 12px; max-width: 680px; }
+.prose ul, .prose ol { padding-left: 20px; }
+.prose li + li { margin-top: 6px; }
+.prose b { color: var(--fg); font-weight: 500; }
+.prose h3 { font-size: 18px; font-weight: 600; margin-top: 32px; }
+.steps { counter-reset: s; }
+a.step { display: block; text-decoration: none; }
+a.step:hover { border-color: #333; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="../"><img src="../img/mark.svg?v=0.3.0" alt="">Plugd</a>
+    <div class="links">
+      <a href="./">Guides</a>
+      <a href="../#faq">FAQ</a>
+      <a href="https://github.com/lncch/Plugd">GitHub</a>
+      <a class="lang" href="../ar/guides/forscan-on-mac.html" lang="ar" hreflang="ar">العربية</a>
+    </div>
+  </nav>
+
+  <header class="hero guide">
+    <span class="pill"><b>●</b> Guide · Updated December 2026</span>
+    <h1>How to run FORScan on a Mac</h1>
+    <p class="answer">FORScan is a Windows program and has no Mac version. You can still run the full Windows FORScan on a Mac with Wine, a free layer that runs Windows programs on macOS. Plugd sets up Wine and FORScan for you and connects your OBD adapter, so you don't need Windows or a virtual machine. It works on Apple Silicon (M1 and later) and Intel Macs with macOS 12 or later.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download for Mac</a>
+      <a class="btn" href="./">All guides</a>
+    </div>
+    <p class="req">One download for Apple Silicon and Intel · macOS 12 or later · Free and open source</p>
+    <p class="req">With Homebrew: <code dir="ltr">brew trust --cask lncch/tap/plugd &amp;&amp; brew install --cask lncch/tap/plugd</code></p>
+  </header>
+</div>
+
+<main>
+<section>
+  <div class="wrap prose">
+    <h2>Your options</h2>
+    <p>There are four common ways to run FORScan on a Mac:</p>
+<ul>
+<li><b>Plugd</b>: free. Sets up Wine and FORScan with one button and maps your adapter to the port FORScan expects.</li>
+<li><b>A Windows virtual machine</b> (Parallels, VMware Fusion or UTM): a full copy of Windows on your Mac. Paid apps, and you need a Windows license.</li>
+<li><b>CrossOver</b>: a paid app built on Wine. You set up the adapter's COM port yourself.</li>
+<li><b>Wine by hand</b>: free, but needs Terminal and registry edits.</li>
+</ul>
+<p>The FORScan Lite apps for iPhone and iPad can read codes and live data, but they can't change settings. See <a href="forscan-mac-parallels-crossover-wine.html">Plugd vs Parallels vs CrossOver vs Wine</a> for a side-by-side look.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>Set it up with Plugd</h2>
+    <div class="steps"><div class="step"><h3>Download</h3><p><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download Plugd.dmg</a>, open it and drag Plugd into Applications. It is notarized by Apple, so it opens like any other app.</p></div><div class="step"><h3>Click Set Up</h3><p>On Apple Silicon, Plugd installs Rosetta. Then it downloads Wine and the official FORScan installer from forscan.org. You read and accept FORScan's license. It takes about 2 minutes and about 230 MB.</p></div><div class="step"><h3>Plug in your adapter</h3><p>A USB adapter is found on its own and mapped to COM1. Pair a Bluetooth adapter in System Settings first. For Wi-Fi, pick "Wi-Fi adapter" in Plugd's Settings → Adapter.</p></div><div class="step"><h3>Open FORScan</h3><p>Click Open FORScan, turn the ignition on, and connect in FORScan. With a Wi-Fi adapter, set FORScan's connection type to WiFi first.</p></div><div class="step"><h3>Add your license</h3><p>The free Standard license reads codes. Changing settings needs the Extended license. See <a href="forscan-license-mac.html">the license guide</a>.</p></div></div>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>Apple Silicon: M1, M2, M3, M4</h2>
+    <p>Plugd runs FORScan with the Intel build of Wine, through Rosetta. Rosetta is Apple's tool that runs Intel apps on Apple Silicon. No Windows for ARM is involved, so you don't need ARM drivers for your adapter or a special emulation setting in Windows.</p>
+<p>Apple has said Rosetta stays fully available through macOS 27 and is limited after that. If a future macOS breaks FORScan in Wine, the <a href="https://github.com/lncch/Plugd">GitHub page</a> will say so.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>Intel Macs</h2>
+    <p>Plugd runs on Intel Macs from macOS 12 Monterey, so older Macs like a 2015 MacBook Air work too. Rosetta isn't needed there. The menu bar icon and Open at login need macOS 13 or later.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>What Plugd adds</h2>
+    <ul>
+<li>Reads engine codes and battery voltage in a few seconds, without opening FORScan.</li>
+<li>A live dashboard (RPM, speed, temperatures, fuel and more) while FORScan is closed.</li>
+<li>A folder on your Mac that FORScan sees as drive O:, for license keys and As-Built backups.</li>
+<li>Lists your As-Built backups and warns you when there are none.</li>
+<li>Keeps your Mac awake while FORScan is open, and warns you when the car battery is low.</li>
+</ul>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>Limits</h2>
+    <ul>
+<li>Plugd is not affiliated with FORScan. FORScan needs its own license from forscan.org.</li>
+<li>Reads and As-Built writes are tested on one real car: a 2023 Ford Taurus with a USB ELM327 adapter (CH340 chip).</li>
+<li>Bluetooth and Wi-Fi adapters are supported but not tested with a real adapter yet.</li>
+<li>Bluetooth LE only adapters and J2534 tools don't work. See <a href="forscan-mac-adapter.html">the adapter guide</a>.</li>
+</ul>
+  </div>
+</section>
+<section id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <details>
+      <summary>Is there a Mac version of FORScan?</summary>
+      <p>No. FORScan's full program is for Windows. The FORScan Lite apps for iPhone and iPad read codes and live data but can't change settings. Plugd runs the Windows FORScan on your Mac through Wine.</p>
+    </details>
+    <details>
+      <summary>Do I need Windows or Parallels?</summary>
+      <p>No. Plugd uses Wine, so you don't need a Windows license, a virtual machine or Boot Camp.</p>
+    </details>
+    <details>
+      <summary>Does it work on M1, M2, M3 and M4 Macs?</summary>
+      <p>Yes. One download works on Apple Silicon and Intel. On Apple Silicon, FORScan runs through Rosetta, which Plugd installs during Set Up.</p>
+    </details>
+    <details>
+      <summary>Is Plugd free?</summary>
+      <p>Yes. Plugd is free and open source under the GPL-3.0. FORScan's Extended license is separate and comes from <a href="https://forscan.org">forscan.org</a>.</p>
+    </details>
+    <details>
+      <summary>Can I change settings (As-Built) from a Mac?</summary>
+      <p>Yes. It is the full Windows FORScan, with configuration and As-Built editing. Back up each module first and keep a charger on. See <a href="forscan-enable-features-mac.html">the guide to changing settings</a>.</p>
+    </details>
+    <details>
+      <summary>Does Plugd include FORScan?</summary>
+      <p>No. Plugd downloads the official installer from forscan.org on your Mac. FORScan's installer crashes inside Wine today, so Plugd unpacks that same installer and copies its files unchanged.</p>
+    </details>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>More guides</h2>
+    <ul><li><a href="forscan-mac-adapter.html">The best OBD adapter for FORScan on a Mac</a></li><li><a href="forscan-mac-parallels-crossover-wine.html">Plugd vs Parallels vs CrossOver vs Wine for FORScan</a></li><li><a href="forscan-license-mac.html">FORScan's Extended license on a Mac</a></li><li><a href="forscan-enable-features-mac.html">Change your Ford's settings with FORScan on a Mac</a></li></ul>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>FORScan is made by Alexey Savin (forscan.org). Plugd is an independent project, not affiliated with FORScan, Ford or Mazda.</p>
+    <p>Built by Almoayyad Abuljdail · <a href="https://almoayyad.dev">almoayyad.dev</a> · <a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a> · <a href="https://github.com/lncch/Plugd">Source on GitHub</a> · <a href="https://github.com/sponsors/lncch">Support Plugd</a> · <a href="../guides/">Guides</a> · <a href="../privacy.html">Privacy</a> · <a href="../terms.html">Terms</a></p>
+    <p>More projects coming. Follow me on <a href="https://github.com/lncch">GitHub</a> or <a href="https://x.com/1lnch">X (@1lnch)</a>.</p>
+  </div>
+</footer>
+</body>
+</html>
