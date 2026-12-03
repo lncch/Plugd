@@ -14,7 +14,7 @@
 <meta property="og:url" content="https://plugd.almoayyad.dev/ar/">
 <meta property="og:title" content="Plugd: شغّل FORScan على الماك مجانًا">
 <meta property="og:description" content="FORScan على الماك بضغطة واحدة. يجهّز Wine، ويجد قطعة OBD، ويفتح FORScan. مجاني ومفتوح المصدر.">
-<meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.2">
+<meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../img/icon.png?v=0.3.2">
 <style>
@@ -90,7 +90,7 @@ footer p + p { margin-top: 8px; }
   nav .links a:not(.lang) { display: none; }
   .hero { padding-top: 56px; }
 }
-.pill { font: 500 13px/1.4 inherit; font-family: inherit; }
+.pill { font-weight: 500; font-size: 13px; line-height: 1.4; font-family: inherit; }
 .diagram pre, code, .ltr { direction: ltr; unicode-bidi: isolate; text-align: left; }
 </style>
 </head>
@@ -122,8 +122,8 @@ footer p + p { margin-top: 8px; }
   </header>
 
   <div class="shots">
-    <figure><img src="../img/main.png?v=0.3.2b" alt="صفحة الرئيسية في Plugd وفيها حالة القطعة وزر افتح FORScan"><figcaption>الرئيسية: القطعة و FORScan والنسخ الاحتياطية في نظرة واحدة</figcaption></figure>
-    <figure><img src="../img/dashboard.png?v=0.3.2" alt="صفحة العدادات في Plugd وفيها دوران المحرك والسرعة وحرارة المحرك والبطارية"><figcaption>العدادات: قراءات مباشرة و FORScan مغلق</figcaption></figure>
+    <figure><img src="../img/ar/main.png?v=0.3.8" alt="صفحة الرئيسية في Plugd وفيها حالة القطعة وزر افتح FORScan"><figcaption>الرئيسية: القطعة و FORScan والنسخ الاحتياطية في نظرة واحدة</figcaption></figure>
+    <figure><img src="../img/ar/dashboard.png?v=0.3.8" alt="صفحة العدادات في Plugd وفيها دوران المحرك والسرعة وحرارة المحرك والبطارية"><figcaption>العدادات: قراءات مباشرة و FORScan مغلق</figcaption></figure>
   </div>
 </div>
 
@@ -187,7 +187,7 @@ footer p + p { margin-top: 8px; }
         <tr><td>ELM327 عبر USB بشريحة CH340</td><td><span class="ok">✓</span> مجرّبة</td></tr>
         <tr><td>USB بشريحة FTDI أو CP210x أو PL2303 (مثل OBDLink EX و vLinker FS USB)</td><td>يُتوقع أن تعمل، ولم تُجرَّب بعد</td></tr>
         <tr><td>ELM327 عبر Wi-Fi</td><td>جديد في 0.3.8: اختر «قطعة Wi-Fi» من الإعدادات. لم تُجرَّب على قطعة حقيقية بعد.</td></tr>
-        <tr><td>Bluetooth Classic، مثل OBDLink MX+</td><td>جديد منذ 0.3.5، ولم تُجرَّب بعد</td></tr>
+        <tr><td>Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi></td><td>جديد منذ 0.3.5، ولم تُجرَّب بعد</td></tr>
         <tr><td>Bluetooth LE فقط</td><td>لا تعمل، لأن macOS لا يعطيها منفذًا تسلسليًا</td></tr>
         <tr><td>أجهزة J2534 (مثل VCM II و VXDIAG)</td><td>لا تعمل، لأنها تحتاج تعريفات ويندوز</td></tr>
       </tbody>
@@ -220,7 +220,7 @@ footer p + p { margin-top: 8px; }
     <details id="adapters">
       <summary>ما القطع التي تعمل؟</summary>
       <p>قطع USB التي تظهر كمنفذ تسلسلي: ELM327 بشرائح CH340 أو FTDI أو CP210x أو PL2303، و OBDLink EX، و vLinker FS USB. إذا احتاجت القطعة تعريفًا غير موجود في macOS، يخبرك Plugd ويعطيك رابطه.</p>
-      <p>قطع Bluetooth Classic، مثل OBDLink MX+، جديدة منذ 0.3.5 ولم تُجرَّب بعد. اقرنها من إعدادات النظام ← Bluetooth، وركّبها في السيارة، ثم اضغط <b>اتصال</b> في الرئيسية. إن لم يجدها Plugd فاخترها من الإعدادات ← القطعة. قطع Bluetooth LE فقط لا تعمل، لأن macOS لا يعطيها منفذًا تسلسليًا.</p>
+      <p>قطع Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi>، جديدة منذ 0.3.5 ولم تُجرَّب بعد. اقرنها من إعدادات النظام ← Bluetooth، وركّبها في السيارة، ثم اضغط <b>اتصال</b> في الرئيسية. إن لم يجدها Plugd فاخترها من الإعدادات ← القطعة. قطع Bluetooth LE فقط لا تعمل، لأن macOS لا يعطيها منفذًا تسلسليًا.</p>
       <p>قطع Wi-Fi جديدة في 0.3.8: اتصل بشبكة القطعة أولًا، ثم اختر «قطعة Wi-Fi» من الإعدادات ← القطعة. لم تُجرَّب على قطعة حقيقية بعد.</p>
       <p>انظر <a href="#tested">التوافق</a>. قد ينبّهك FORScan أن قطعة ELM327 الرخيصة «غير موصى بها»، وقطعتنا قرأت وكتبت بلا مشاكل.</p>
     </details>
@@ -250,7 +250,7 @@ footer p + p { margin-top: 8px; }
 <footer>
   <div class="wrap">
     <p>FORScan من تطوير Alexey Savin (forscan.org). و Plugd مشروع مستقل، لا علاقة له بـ FORScan أو فورد أو مازدا.</p>
-    <p>من تطوير المؤيد أبو الجدايل · <a href="https://almoayyad.dev">almoayyad.dev</a> · <a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a> · <a href="https://github.com/lncch/Plugd">الكود على GitHub</a> · <a href="../privacy.html">الخصوصية (بالإنجليزية)</a> · <a href="../terms.html">الشروط (بالإنجليزية)</a></p>
+    <p>من تطوير المؤيد أبو الجدايل · <a href="https://almoayyad.dev">almoayyad.dev</a> · <a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a> · <a href="https://github.com/lncch/Plugd">الكود على GitHub</a> · <a href="privacy.html">الخصوصية</a> · <a href="terms.html">الشروط</a></p>
     <p>مشاريع أخرى قادمة. تابعني على <a href="https://github.com/lncch">GitHub</a> أو <a href="https://x.com/1lnch">X (@1lnch)</a>.</p>
   </div>
 </footer>

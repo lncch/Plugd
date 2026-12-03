@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سياسة الخصوصية · Plugd</title>
+<meta name="description" content="سياسة الخصوصية لتطبيق Plugd: لا يجمع Plugd أي شيء. ليس فيه حسابات ولا تحليلات ولا تتبّع.">
+<link rel="canonical" href="https://plugd.almoayyad.dev/ar/privacy.html">
+<link rel="alternate" hreflang="en" href="https://plugd.almoayyad.dev/privacy.html">
+<link rel="alternate" hreflang="ar" href="https://plugd.almoayyad.dev/ar/privacy.html">
+<link rel="alternate" hreflang="x-default" href="https://plugd.almoayyad.dev/privacy.html">
+<link rel="icon" href="../img/icon.png?v=0.3.2">
+<style>
+:root { --bg: #000; --fg: #ededed; --muted: #a1a1a1; --dim: #6b6b6b; --line: #1f1f1f; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.8 "SF Arabic", -apple-system, system-ui, "Geeza Pro", Tahoma, sans-serif; }
+a { color: inherit; }
+.wrap { max-width: 720px; margin-inline: auto; padding-inline: 20px; }
+nav { display: flex; align-items: center; height: 64px; border-bottom: 1px solid var(--line); }
+nav a { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; }
+nav img { height: 16px; }
+main { padding-block: 56px 72px; text-align: start; }
+h1 { font-size: 36px; font-weight: 600; }
+.date { color: var(--dim); font-size: 14px; margin-top: 6px; }
+.note { color: var(--dim); font-size: 14px; }
+h2 { font-size: 20px; font-weight: 600; margin-top: 40px; }
+p, ul { color: var(--muted); margin-top: 12px; }
+ul { padding-inline-start: 20px; }
+li + li { margin-top: 6px; }
+strong { color: var(--fg); font-weight: 500; }
+footer { border-top: 1px solid var(--line); padding-block: 32px 48px; color: var(--dim); font-size: 13px; }
+.ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><a href="./"><img src="../img/mark.svg?v=0.3.0" alt="">Plugd</a></nav>
+<main>
+<h1>سياسة الخصوصية</h1>
+<p class="date">آخر تحديث: 24 أكتوبر 2026</p>
+<p class="note">هذه الصفحة ترجمة. إذا اختلف النصان، فالمرجع هو <a href="../privacy.html" lang="en" hreflang="en">الصفحة الإنجليزية</a>.</p>
+<p>باختصار: لا يجمع Plugd أي شيء. ليس فيه حسابات ولا تحليلات ولا تتبّع، ولا يرسل بياناتك إليّ أبدًا.</p>
+
+<h2>ما الذي يتصل به التطبيق</h2>
+<ul>
+<li><strong class="ltr">forscan.org</strong>، لتنزيل FORScan أثناء التجهيز، وللبحث عن إصدار أحدث من FORScan عند فتح التطبيق إذا كان خيار «التحقق من التحديثات» مفعّلًا في الإعدادات.</li>
+<li><strong class="ltr">plugd.almoayyad.dev</strong>، إذا كان خيار «التحقق من التحديثات» مفعّلًا، لقراءة قائمة إصدارات Plugd (<span class="ltr">appcast.xml</span>) عند فتح التطبيق ثم مرة كل يوم بعد ذلك.</li>
+<li><strong class="ltr">github.com</strong>، لتنزيل Wine أثناء التجهيز، ولتنزيل إصدار جديد من Plugd عندما تضغط «تحديث».</li>
+</ul>
+<p>ترى هذه المواقع ما يراه أي موقع عند زيارته، مثل عنوان IP الخاص بك. ولا يرسل Plugd إليها أي شيء آخر.</p>
+<p>بعض الأزرار تفتح صفحة في متصفحك، مثل بحث في Google عن أحد أعطال المحرك أو Issue جديدة في GitHub. يفتح Plugd الصفحة فقط. وما يحدث فيها يعود إليك وإلى ذلك الموقع.</p>
+
+<h2>ما الذي يبقى على الماك</h2>
+<ul>
+<li>Wine و FORScan وإعداداته، في <strong class="ltr">~/Library/Application Support/Plugd</strong>.</li>
+<li>مفاتيح الترخيص ونسخ As-Built الاحتياطية والملفات الأخرى التي تضيفها، في <strong class="ltr">~/Documents/Plugd</strong>.</li>
+<li>القراءات من سيارتك (أعطال المحرك، والبيانات المباشرة، وجهد البطارية). يعرضها Plugd ولا يحتفظ بأي منها.</li>
+<li>إعداداتك في تفضيلات Plugd.</li>
+</ul>
+
+<h2>تقارير المشاكل</h2>
+<p>زر «الإبلاغ عن مشكلة» يحفظ ملفًا نصيًا على سطح المكتب فيه سجل Plugd وسجل FORScan. يحذف Plugd منه مفتاح ترخيص FORScan ورقم الجهاز (hardware id). وقد يبقى في الملف اسم المستخدم على الماك وتفاصيل عن سيارتك، فاقرأه قبل أن تشاركه. ولا يُرسل أي شيء إلا إذا أرفقته أنت بنفسك في Issue على GitHub.</p>
+
+<h2>هذا الموقع</h2>
+<p>ليس في <span class="ltr">plugd.almoayyad.dev</span> تحليلات ولا ملفات تعريف الارتباط (cookies). الموقع مستضاف على GitHub Pages خلف Cloudflare ويحمّل خطّه من Google Fonts. قد تحتفظ هذه الخدمات بسجلات اعتيادية، مثل عنوان IP الخاص بك، وفق سياسات الخصوصية الخاصة بها.</p>
+
+<h2>FORScan</h2>
+<p>FORScan برنامج مستقل له ترخيصه وشروط الخصوصية الخاصة به، من تطوير Alexey Savin. انظر <a class="ltr" href="https://forscan.org">forscan.org</a>.</p>
+
+<h2>التغييرات</h2>
+<p>إذا تغيّرت هذه السياسة، تُنشر النسخة الجديدة في هذه الصفحة بتاريخ جديد. والسجل الكامل موجود في مستودع GitHub.</p>
+<h2>التواصل</h2>
+<p>Plugd من تطوير المؤيد أبو الجدايل. افتح Issue في <a class="ltr" href="https://github.com/lncch/Plugd/issues">github.com/lncch/Plugd/issues</a>، أو راسلني على <a class="ltr" href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a>.</p>
+</main>
+</div>
+<footer><div class="wrap"><p><a href="./">الرئيسية</a> · <a href="privacy.html">الخصوصية</a> · <a href="terms.html">الشروط</a> · <a href="https://github.com/lncch/Plugd">GitHub</a></p></div></footer>
+</body>
+</html>
