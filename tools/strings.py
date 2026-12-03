@@ -224,6 +224,7 @@ AR = {
 "Plugd is free and made by one person. If it helped you, a star on GitHub or a small donation keeps it going.": "Plugd مجاني ويطوّره شخص واحد. إذا أفادك، فنجمة على GitHub أو تبرع بسيط يساعد على استمراره.",
 "Close": "إغلاق",
 "Star on GitHub": "نجمة على GitHub",
+"Report This Problem": "الإبلاغ عن هذه المشكلة",
 "Could not save the recording: %@": "تعذّر حفظ التسجيل: %@",
 # dashboard
 "The car stopped answering.": "توقفت السيارة عن الاستجابة.",

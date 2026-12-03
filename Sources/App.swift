@@ -55,7 +55,7 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest()
+            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest()
             if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400] { fails.append("baudOrder default") }
             if ELM.baudOrder(remembered: 9600) != [9600, 38400, 115200, 230400] { fails.append("baudOrder remembered") }
             if ELM.baudOrder(remembered: 1234) != ELM.bauds { fails.append("baudOrder unknown speed") }
@@ -443,8 +443,17 @@ struct ContentView: View {
         .sheet(isPresented: Binding(get: { engine.eulaText != nil }, set: { _ in })) {
             EulaSheet(text: engine.eulaText ?? "")
         }
-        .alert(Text(engine.notice ?? ""), isPresented: Binding(get: { engine.notice != nil }, set: { if !$0 { engine.notice = nil } })) {
-            Button("OK") { engine.notice = nil }
+        .alert(Text(engine.notice ?? ""), isPresented: Binding(get: { engine.notice != nil }, set: { if !$0 { engine.notice = nil; engine.noticeReportable = false } })) {
+            Button("OK") { engine.notice = nil; engine.noticeReportable = false }
+            if engine.noticeReportable {
+                Button("Report This Problem") {
+                    let text = engine.notice ?? ""
+                    engine.notice = nil
+                    engine.noticeReportable = false
+                    // The form is a sheet: wait for the alert to finish closing first.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { engine.prompt = .report(text) }
+                }
+            }
         }
         .modifier(PromptHost(engine: engine))
     }
@@ -850,6 +859,9 @@ struct SetupPanel: View {
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+            if !engine.busy, let failure = Engine.setupFailure(engine.setupSteps) {
+                Button("Report This Problem") { engine.prompt = .report(failure) }
+            }
             Button {
                 Task { await engine.setUp() }
             } label: {

@@ -339,7 +339,7 @@ extension Engine {
             for url in targets { try fm.trashItem(at: url, resultingItemURL: nil) }
             say("Moved Wine and FORScan to the Trash")
         } catch {
-            notice = String(format: L("Could not move Wine and FORScan to the Trash: %@"), error.localizedDescription)
+            showError(String(format: L("Could not move Wine and FORScan to the Trash: %@"), error.localizedDescription))
         }
         mappedPort = nil
         license = nil

@@ -84,7 +84,7 @@ extension Engine {
         } catch {
             // Stop Recording can try again while its button is on screen; otherwise the recording ends here.
             if liveTask != nil { recordingSince = since } else { recordRows = [] }
-            notice = String(format: L("Could not save the recording: %@"), error.localizedDescription)
+            showError(String(format: L("Could not save the recording: %@"), error.localizedDescription))
         }
     }
 

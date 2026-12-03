@@ -127,6 +127,35 @@ extension Engine {
         return carInfo(log: String(decoding: data, as: UTF8.self))
     }
 
+    /// The report text for the first failed Set Up step, in English like the logs, or nil when none failed.
+    nonisolated static func setupFailure(_ steps: [(name: String, state: StepState)]) -> String? {
+        for step in steps { if case .failed(let message) = step.state { return "Set Up failed at \(step.name): \(message)" } }
+        return nil
+    }
+
+    /// Plugd's own Set Up steps, as the Set Up panel shows them.
+    var setupSteps: [(name: String, state: StepState)] {
+        #if arch(arm64)
+        return [("Rosetta", rosetta), ("Wine", wine), ("FORScan", forscan)]
+        #else
+        return [("Wine", wine), ("FORScan", forscan)]
+        #endif
+    }
+
+    /// An error alert that gets a Report This Problem button.
+    func showError(_ message: String) {
+        notice = message
+        noticeReportable = true
+    }
+
+    static func setupFailureSelfTest() -> [String] {
+        var fails: [String] = []
+        if setupFailure([("Rosetta", .done), ("Wine", .failed("Download failed (error 404)")), ("FORScan", .failed("later"))])
+            != "Set Up failed at Wine: Download failed (error 404)" { fails.append("setupFailure picks the first failed step") }
+        if setupFailure([("Wine", .done), ("FORScan", .running("Downloading"))]) != nil { fails.append("setupFailure with nothing failed") }
+        return fails
+    }
+
     static func sessionCarSelfTest() -> [String] {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("plugd-selftest-\(getpid()).log")
         defer { try? FileManager.default.removeItem(at: url) }
@@ -293,11 +322,13 @@ struct PromptHost: ViewModifier {
             // On its own view: two .sheet modifiers on one view can clash on macOS 12.
             .background(Color.clear.sheet(item: shown) { PromptSheet(prompt: $0).environmentObject(engine) })
             .onAppear {
-                // PLUGD_PROMPT=report|worked|thanks opens that sheet, for screenshots.
+                // PLUGD_PROMPT=report|worked|thanks opens that sheet; setupfail and error show a failure. For screenshots.
                 switch ProcessInfo.processInfo.environment["PLUGD_PROMPT"] {
                 case "report": engine.prompt = .report("")
                 case "worked": engine.prompt = .worked(CarInfo(model: "Ford Focus", year: "2018"), Date())
                 case "thanks": engine.prompt = .thanks
+                case "setupfail": engine.wine = .failed("Download failed (error 404)")
+                case "error": engine.showError(String(format: L("Could not save the recording: %@"), "The disk is full."))
                 default: break
                 }
             }

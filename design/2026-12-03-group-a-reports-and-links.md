@@ -159,3 +159,9 @@ Where reports land: a private GitHub repo (picked; list to label and close) over
 
 Exact sheet layout and copy wording within the rules above, file split inside `Sources/`, issue body
 format, the report id format.
+
+## Added on 2026-12-03 (owner said "go")
+
+- "Report This Problem" button under a failed Set Up step, and on "Could not…" error alerts (`Engine.showError`).
+  It opens the report form filled with the error ("Set Up failed at Wine: …", in English like the logs);
+  the user still clicks Send. Engine-code and Dashboard messages get no button (usually ignition or adapter, not bugs).

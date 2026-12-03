@@ -62,6 +62,8 @@ final class Engine: ObservableObject {
     @Published var mappedPort: String?
     @Published var eulaText: String?
     @Published var notice: String?
+    /// The notice is an error worth a report: its alert gets a Report This Problem button.
+    var noticeReportable = false
     @Published var log: [String] = []
     @Published var files: [URL] = []
     @Published var adapter: ELM.Info?    // read while FORScan is closed
