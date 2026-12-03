@@ -5,7 +5,8 @@ const MAX_BODY = 2 * 1024 * 1024;
 const LINKS = ["usb", "bluetooth", "wifi"];
 
 const fail = (status, error) => ({ ok: false, status, error });
-const str = (v, max) => typeof v === "string" && v.length <= max;
+// Lengths count Unicode code points, as the app does (Arabic with vowel marks is 2 UTF-16 units a letter).
+const str = (v, max) => typeof v === "string" && [...v].length <= max;
 
 /** Checks a request body. Returns { ok: true, report } with only the known fields, or { ok: false, status, error }. */
 export function check(raw, size) {
@@ -24,7 +25,7 @@ export function check(raw, size) {
   if (r.email != null) report.email = r.email;
   if (r.car != null) {
     const { model, year } = r.car;
-    if (!(typeof model === "string" && /^[A-Za-z0-9 .-]{2,40}$/.test(model))) return fail(400, "car model");
+    if (!(typeof model === "string" && /^[A-Za-z0-9 .+\/-]{2,40}$/.test(model))) return fail(400, "car model");
     if (year != null && !(typeof year === "string" && /^\d{4}$/.test(year) && +year >= 1996 && +year <= 2030)) return fail(400, "car year");
     report.car = { model, year: year ?? null };
   }
@@ -35,7 +36,7 @@ export function check(raw, size) {
     report.adapter = { chip: chip ?? null, version: version ?? null, link: link ?? null };
   }
   if (r.log != null) {
-    if (!str(r.log, MAX_BODY)) return fail(400, "log");
+    if (typeof r.log !== "string" || r.log.length > MAX_BODY) return fail(400, "log");
     report.log = r.log;
   }
   return { ok: true, report };
@@ -91,15 +92,24 @@ async function gh(env, method, path, body) {
   return res.json();
 }
 
+/** The rate-limit key: an IPv4 address, or an IPv6 address's /64 network (one home or phone gets a whole /64). */
+export function senderKey(ip) {
+  if (!ip || !ip.includes(":")) return ip || "unknown";
+  const [head, tail = ""] = ip.split("::");
+  const h = head ? head.split(":") : [], t = tail ? tail.split(":") : [];
+  const full = ip.includes("::") ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill("0"), ...t] : h;
+  return full.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method !== "POST" || url.pathname !== "/report") return json({ ok: false, error: "not found" }, 404);
-    if (env.RATE) {
-      const { success } = await env.RATE.limit({ key: req.headers.get("CF-Connecting-IP") ?? "unknown" });
-      if (!success) return json({ ok: false, error: "too many reports, try again in a minute" }, 429);
+    // Per sender, and a cap for everyone together, so a flood can't fill the repo or use up the GitHub token.
+    for (const [limiter, key] of [[env.RATE, senderKey(req.headers.get("CF-Connecting-IP"))], [env.RATE_ALL, "all"]]) {
+      if (limiter && !(await limiter.limit({ key })).success) return json({ ok: false, error: "too many reports, try again in a minute" }, 429);
     }
     if (Number(req.headers.get("Content-Length") ?? 0) > MAX_BODY) return json({ ok: false, error: "too big" }, 413);
     const raw = await req.text();

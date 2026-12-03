@@ -13,6 +13,14 @@ namespace_id = "4201"
   limit = 3
   period = 60
 
+# 20 reports a minute from everyone together.
+[[ratelimits]]
+name = "RATE_ALL"
+namespace_id = "4202"
+  [ratelimits.simple]
+  limit = 20
+  period = 60
+
 # Emails the owner about problem reports, to the verified address in the NOTIFY_TO secret.
 [[send_email]]
 name = "EMAIL"

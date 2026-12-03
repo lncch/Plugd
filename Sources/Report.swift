@@ -30,13 +30,16 @@ extension Engine {
         let link = port.map { isWiFi($0) ? "wifi" : isUSB($0) ? "usb" : "bluetooth" }
         let trimmed = { (s: String?) in s?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty }
         return ReportPayload(
-            kind: kind, text: trimmed(text).map { String($0.prefix(5000)) }, email: trimmed(email),
+            kind: kind, text: trimmed(text).map { cut(redact($0, secrets: []), 5000) }, email: trimmed(email),
             app: .init(version: info?["CFBundleShortVersionString"] as? String ?? "?", build: info?["CFBundleVersion"] as? String ?? "?",
                        macos: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)", arch: arch),
             car: car,
             adapter: port == nil ? nil : .init(chip: chip, version: adapterVersion?.nonEmpty, link: link),
             log: log.map { String($0.suffix(1_500_000)) })   // the server takes 2 MB at most
     }
+
+    /// The first `n` Unicode code points: the server counts text the same way.
+    nonisolated static func cut(_ s: String, _ n: Int) -> String { String(String.UnicodeScalarView(s.unicodeScalars.prefix(n))) }
 
     /// A payload with this Mac's adapter. `includeLog` adds the redacted report text.
     func payload(kind: String, text: String? = nil, email: String? = nil, includeLog: Bool = false, car: CarInfo? = nil) -> ReportPayload {
@@ -77,6 +80,8 @@ extension Engine {
             fails.append("problem payload \(problem)")
         }
         if json(payload(kind: "problem", text: "x")).contains(#""adapter""#) { fails.append("adapter sent with no port") }
+        if json(payload(kind: "problem", text: "FORScan says VIN: 1FA*********23456")).contains("23456") { fails.append("VIN left in the user's text") }
+        if cut(String(repeating: "\u{0645}\u{064E}", count: 3000), 5000).unicodeScalars.count != 5000 { fails.append("cut by code points") }
         return fails
     }
 }
@@ -189,7 +194,7 @@ struct ReportSheet: View {
                 HStack {
                     Spacer()
                     if sending { ProgressView().controlSize(.small) }
-                    Button("Cancel") { engine.prompt = nil }.keyboardShortcut(.cancelAction)
+                    Button("Cancel") { engine.prompt = nil }.keyboardShortcut(.cancelAction).disabled(sending)
                     Button("Send") { Task { await send() } }
                         .keyboardShortcut(.defaultAction)
                         .disabled(sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -207,9 +212,9 @@ struct ReportSheet: View {
         sending = false
         if ok { sent = true; return }
         engine.prompt = nil
-        let text = text
+        let text = text, includeLog = includeLog
         // The fallback shows an alert: wait for the sheet to finish closing first.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { engine.saveReport(text: text) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { engine.saveReport(text: text, includeLog: includeLog) }
     }
 }
 

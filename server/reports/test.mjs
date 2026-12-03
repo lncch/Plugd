@@ -1,7 +1,7 @@
 // node --test server/reports/test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker, { check, issueFor } from "./worker.js";
+import worker, { check, issueFor, senderKey } from "./worker.js";
 
 const app = { version: "0.3.9", build: "14", macos: "15.2.0", arch: "arm64" };
 const body = (o) => JSON.stringify(o);
@@ -24,6 +24,22 @@ test("check rejects bad input", () => {
   bad({ kind: "worked", app, adapter: { link: "serial" } }, "adapter link");
   bad({ kind: "problem", app, text: "x", email: "a".repeat(201) }, "email");
   assert.equal(check("not json", 8).error, "not JSON");
+});
+
+test("check counts code points and allows + and / in models", () => {
+  ok({ kind: "problem", app, text: "\u0645\u064E".repeat(2500) });   // Arabic letter + vowel mark, 5000 code points
+  ok({ kind: "worked", app, car: { model: "Ford Ka+", year: "2017" } });
+  ok({ kind: "worked", app, car: { model: "Ford Galaxy/S-Max", year: "2012" } });
+  bad({ kind: "problem", app, text: "\u{1F697}".repeat(5001) }, "text");   // 5001 code points, 10002 units
+  ok({ kind: "problem", app, text: "\u{1F697}".repeat(5000) });
+});
+
+test("senderKey groups IPv6 by /64", () => {
+  assert.equal(senderKey("203.0.113.9"), "203.0.113.9");
+  assert.equal(senderKey("2001:db8:1:2:aaaa::1"), "2001:db8:1:2::/64");
+  assert.equal(senderKey("2001:0db8:0001:0002:ffff:ffff:ffff:ffff"), "2001:db8:1:2::/64");
+  assert.equal(senderKey("2001:db8::1"), "2001:db8:0:0::/64");
+  assert.equal(senderKey(null), "unknown");
 });
 
 test("issueFor: worked title, problem title cut at 60, email only when given, no mentions", () => {
@@ -77,6 +93,9 @@ test("handler: problem with a log saves the file, opens an issue, emails", async
 
 test("handler: rate limit, wrong path, bad body", async () => {
   assert.equal((await worker.fetch(post({ kind: "worked", app }), fake({ limited: true }).env)).status, 429);
+  const everyone = fake();
+  everyone.env.RATE_ALL = { limit: async ({ key }) => ({ success: key !== "all" }) };
+  assert.equal((await worker.fetch(post({ kind: "worked", app }), everyone.env)).status, 429);
   assert.equal((await worker.fetch(post({ kind: "worked", app }, "/other"), fake().env)).status, 404);
   assert.equal((await worker.fetch(post({ kind: "problem", app, text: "" }), fake().env)).status, 400);
 });

@@ -270,7 +270,7 @@ struct PlugdCommands: Commands {
             Link("Like Plugd? Star It on GitHub", destination: Links.github)
             if let donate = Links.donate { Link("Support Plugd…", destination: donate) }
             Link("Follow @1lnch on X", destination: Links.x)
-            Button("Report a Problem…") { engine.prompt = .report("") }
+            ReportButton(engine: engine)
             Divider()
             Link("FORScan Website", destination: URL(string: "https://forscan.org")!)
         }
@@ -324,6 +324,34 @@ struct SettingsButton: View {
             NotificationCenter.default.post(name: .showSettings, object: nil)
         }
         .keyboardShortcut(",")
+    }
+}
+
+/// The app menu's "Report a Problem…": opens the window first, since only the window shows the form (menu-bar mode).
+struct ReportButton: View {
+    let engine: Engine
+
+    var body: some View {
+        if #available(macOS 13, *), OS.modern {
+            Reopening(engine: engine)
+        } else {
+            Self.button(engine) { NSApp.windows.first { $0.frame.width > 300 }?.makeKeyAndOrderFront(nil) }
+        }
+    }
+
+    @available(macOS 13, *)
+    private struct Reopening: View {
+        let engine: Engine
+        @Environment(\.openWindow) private var openWindow
+        var body: some View { ReportButton.button(engine) { openWindow(id: "main") } }
+    }
+
+    static func button(_ engine: Engine, showWindow: @escaping () -> Void) -> some View {
+        Button("Report a Problem…") {
+            showWindow()
+            NSApp.activate(ignoringOtherApps: true)
+            engine.prompt = .report("")
+        }
     }
 }
 

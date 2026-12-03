@@ -375,8 +375,8 @@ extension Engine {
     /// Saves the report on the Desktop. With `open`, the fallback when sending failed: shows the file and opens
     /// a mail draft to attach it to. `text` is what the user wrote, put at the top of the file and the draft.
     @discardableResult
-    func saveReport(open: Bool = true, text: String = "") -> URL? {
-        let r = (text.isEmpty ? "" : text + "\n\n") + reportText()
+    func saveReport(open: Bool = true, text: String = "", includeLog: Bool = true) -> URL? {
+        let r = [text, includeLog ? reportText() : ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
         let f = Self.isoFormatter("yyyy-MM-dd HHmm")
         let dir = ProcessInfo.processInfo.environment["PLUGD_HOME"] != nil
             ? base : FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop")
@@ -411,10 +411,12 @@ extension Engine {
                                        with: "[user]", options: [.regularExpression, .caseInsensitive])
         }
         // VINs: 17 letters and digits (no I, O or Q), with at least one of each.
-        t = t.replacingOccurrences(of: #"\b(?=[A-HJ-NPR-Z0-9]*[A-HJ-NPR-Z])(?=[A-HJ-NPR-Z0-9]*[0-9])[A-HJ-NPR-Z0-9]{17}\b"#,
-                                   with: "[VIN]", options: .regularExpression)
+        // Edges are "not a letter or digit" rather than \b, so "1FA…456_PCM.abt" is caught too.
+        t = t.replacingOccurrences(of: #"(?<![A-Za-z0-9])(?=[A-HJ-NPR-Z0-9]*[A-HJ-NPR-Z])(?=[A-HJ-NPR-Z0-9]*[0-9])[A-HJ-NPR-Z0-9]{17}(?![A-Za-z0-9])"#,
+                                   with: "[VIN]", options: [.regularExpression, .caseInsensitive])
         // FORScan's own masked form, "1FA*********23456": the last digits still point at one car.
-        t = t.replacingOccurrences(of: #"\b[A-HJ-NPR-Z0-9]{3}\*{6,}[A-HJ-NPR-Z0-9]{3,8}\b"#, with: "[VIN]", options: .regularExpression)
+        t = t.replacingOccurrences(of: #"(?<![A-Za-z0-9])[A-HJ-NPR-Z0-9]{3}\*{6,}[A-HJ-NPR-Z0-9]{3,8}(?![A-Za-z0-9])"#, with: "[VIN]",
+                                   options: [.regularExpression, .caseInsensitive])
         for s in secrets where s.count >= 8 { t = t.replacingOccurrences(of: s, with: "[removed]") }
         // FORScan logs the key as "Registry Key: …" and "Extended License key: …".
         t = t.split(separator: "\n", omittingEmptySubsequences: false).map { line in
@@ -429,6 +431,7 @@ extension Engine {
         let log = "12:00 [GUI] Registry Key: \(key)\n12:01 [GUI] Extended License key: \(key)\nId=\(id) adapter ok\nother \(key)"
             + "\nUser name: jdoe\nC:\\users\\jdoe\\AppData /Users/jdoe/Documents\nVIN: 1FAHP2E89DG123456 module 7E0"
             + "\n[Ford Vehicle] Ford Focus ( 2018 MY ), VIN: 1FA*********23456"
+            + "\nAdded O:\\1FADP3K2XJL654321_PCM.abt and 1fadp3k2xjl777777"
         let out = redact(log, secrets: [key, id], user: "jdoe")
         var fails: [String] = []
         if out.contains(key) || out.contains("Ab3+Ab3+") { fails.append("key left in report") }
@@ -437,6 +440,7 @@ extension Engine {
         if out.contains("jdoe") { fails.append("user name left in report") }
         if out.contains("1FAHP2E89DG123456") { fails.append("VIN left in report") }
         if out.contains("23456") || !out.contains("Ford Focus") { fails.append("masked VIN left in report") }
+        if out.contains("654321") || out.contains("777777") || !out.contains("_PCM.abt") { fails.append("VIN in a file name or in lower case left in report") }
         if !out.contains("module 7E0") || !out.contains("/Users/[user]/Documents") { fails.append("normal text removed") }
         let reg = "[Software\\\\Astech\\\\FORScan] 1\n\"ExpirationDate\"=\"2026-12-18\"\n[Next]\n\"ExpirationDate\"=\"1999-01-01\"\n"
         let date = forscanRegistry(reg)["ExpirationDate"].flatMap(isoFormatter("yyyy-MM-dd").date)
