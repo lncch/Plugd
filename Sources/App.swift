@@ -828,8 +828,8 @@ enum Links {
     static let github = URL(string: "https://github.com/lncch/Plugd")!
     static let adapters = URL(string: "https://plugd.almoayyad.dev/#adapters")!
     static let x = URL(string: "https://x.com/1lnch")!
-    /// nil until there is a donation page; the Support items hide while it is nil.
-    static let donate: URL? = nil
+    /// The Support items hide when this is nil.
+    static let donate: URL? = URL(string: "https://github.com/sponsors/lncch")
     // PLUGD_REPORTS_URL points a test at another server.
     static let reports = URL(string: ProcessInfo.processInfo.environment["PLUGD_REPORTS_URL"] ?? "https://reports.almoayyad.dev/report")!
 }
