@@ -175,6 +175,8 @@ AR = {
 "Network": "الشبكة",
 "Ford: %@": "فورد: %@",
 "New": "جديد",
+"First seen %@": "ظهر أول مرة في %@",
+"Seen on 2 days since %@": "ظهر في يومين منذ %@",
 "Seen on %lld days since %@": "عدد أيام ظهوره: %lld، منذ %@",
 "Forget Code History…": "نسيان سجل الأعطال…",
 "History and Ford meanings are for %@, the last car FORScan connected to.": "السجل ومعاني فورد للسيارة %@، وهي آخر سيارة اتصل بها FORScan.",

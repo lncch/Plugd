@@ -126,6 +126,18 @@ extension Engine {
         return history
     }
 
+    /// "New" the first day Plugd reads a code on this car, then "Seen on 3 days since 12 Nov".
+    /// The text is picked by count (1, 2, more), like "file"/"files", so English and Arabic both read right.
+    nonisolated static func seenText(_ seen: CodeSeen, now: Date, calendar: Calendar = .current) -> String {
+        if calendar.isDate(seen.first, inSameDayAs: now) { return L("New") }
+        let since = seen.first.formatted(.dateTime.day().month())
+        switch seen.count {
+        case ...1: return String(format: L("First seen %@"), since)
+        case 2: return String(format: L("Seen on 2 days since %@"), since)
+        default: return String(format: L("Seen on %lld days since %@"), seen.count, since)
+        }
+    }
+
     static func historySelfTest() -> [String] {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!

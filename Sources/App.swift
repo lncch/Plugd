@@ -1159,11 +1159,8 @@ struct CodesCard: View {
         return L(DTC.system(code))
     }
 
-    /// "New" the first day Plugd reads a code on this car, then "Seen on 3 days since 12 Nov".
     private func seen(_ code: String) -> String? {
-        guard let seen = engine.codeHistory[engine.codesCar ?? ""]?[code] else { return nil }
-        if Calendar.current.isDateInToday(seen.first) { return L("New") }
-        return String(format: L("Seen on %lld days since %@"), seen.count, seen.first.formatted(.dateTime.day().month()))
+        engine.codeHistory[engine.codesCar ?? ""]?[code].map { Engine.seenText($0, now: Date()) }
     }
 }
 
