@@ -86,9 +86,10 @@ if [ -n "$ID" ] && [ "${NOTARIZE:-1}" = 1 ]; then
 fi
 ditto -c -k --keepParent "$APP" Plugd.zip
 # Sparkle's update feed, pointing at this zip on the GitHub release and signed with the key in the
-# keychain (account "plugd"). Publish it only after the release is up, or the download link 404s.
+# keychain (account "plugd"). Staged only: tools/publish.sh copies it into docs/ once the release is up
+# and its zip matches this one.
 if [ -n "$NOTARY" ]; then
-  ./tools/appcast.sh "$VERSION" "$BUILD" Plugd.zip "https://github.com/lncch/Plugd/releases/download/v$VERSION/Plugd.zip" docs/appcast.xml
+  ./tools/appcast.sh "$VERSION" "$BUILD" Plugd.zip "https://github.com/lncch/Plugd/releases/download/v$VERSION/Plugd.zip" appcast.staged.xml
 fi
 # Disk image with an Applications shortcut, so people drag the app in like any other.
 DMG=$(mktemp -d)
@@ -102,12 +103,6 @@ if [ -n "$NOTARY" ]; then
   xcrun notarytool submit Plugd.dmg --keychain-profile plugd --wait | tee /dev/stderr | grep 'status: Accepted' >/dev/null
   xcrun stapler staple Plugd.dmg
   spctl --assess --type open --context context:primary-signature Plugd.dmg
-  # Bump both Homebrew casks: this repo's (old tap) and lncch/homebrew-tap's. Push them only after the release is up.
-  SHA=$(shasum -a 256 Plugd.dmg | cut -d' ' -f1)
-  for c in Casks/plugd.rb "$(brew --repository lncch/tap 2>/dev/null)/Casks/plugd.rb"; do
-    if [ -f "$c" ]; then
-      sed -i '' -e "s/^  version \".*\"/  version \"$VERSION\"/" -e "s/^  sha256 \".*\"/  sha256 \"$SHA\"/" "$c"
-    fi
-  done
 fi
+[ -n "$NOTARY" ] && echo "Next: release v$VERSION with Plugd.dmg and Plugd.zip, then run tools/publish.sh"
 echo "built $(pwd)/$APP (signed: ${ID:-ad-hoc}, notarized: ${NOTARY:-no})"
