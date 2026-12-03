@@ -55,10 +55,10 @@ From 0.3.5 on, Plugd updates itself. When a new version is out, it tells you; cl
 With Homebrew:
 
 ```sh
-brew tap lncch/plugd https://github.com/lncch/Plugd
-brew trust lncch/plugd   # newer Homebrew asks for this once
-brew install --cask plugd
+brew trust --cask lncch/tap/plugd && brew install --cask lncch/tap/plugd
 ```
+
+Homebrew 7 and newer only load casks you trust, so the first command is needed once. On older Homebrew, run only the second.
 
 Homebrew leaves updates to Plugd itself.
 

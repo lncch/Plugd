@@ -102,5 +102,12 @@ if [ -n "$NOTARY" ]; then
   xcrun notarytool submit Plugd.dmg --keychain-profile plugd --wait | tee /dev/stderr | grep 'status: Accepted' >/dev/null
   xcrun stapler staple Plugd.dmg
   spctl --assess --type open --context context:primary-signature Plugd.dmg
+  # Bump both Homebrew casks: this repo's (old tap) and lncch/homebrew-tap's. Push them only after the release is up.
+  SHA=$(shasum -a 256 Plugd.dmg | cut -d' ' -f1)
+  for c in Casks/plugd.rb "$(brew --repository lncch/tap 2>/dev/null)/Casks/plugd.rb"; do
+    if [ -f "$c" ]; then
+      sed -i '' -e "s/^  version \".*\"/  version \"$VERSION\"/" -e "s/^  sha256 \".*\"/  sha256 \"$SHA\"/" "$c"
+    fi
+  done
 fi
 echo "built $(pwd)/$APP (signed: ${ID:-ad-hoc}, notarized: ${NOTARY:-no})"

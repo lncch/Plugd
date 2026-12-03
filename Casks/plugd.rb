@@ -1,7 +1,6 @@
-# Install with:
-#   brew tap lncch/plugd https://github.com/lncch/Plugd
-#   brew trust lncch/plugd        (newer Homebrew asks for this once)
-#   brew install --cask plugd
+# New installs use the copy in lncch/homebrew-tap:
+#   brew trust --cask lncch/tap/plugd && brew install --cask lncch/tap/plugd
+# This copy stays up to date for people who tapped lncch/plugd before.
 # Plugd updates itself after that, so Homebrew leaves updates to the app.
 cask "plugd" do
   version "0.3.9"
