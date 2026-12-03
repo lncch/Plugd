@@ -4,8 +4,8 @@
 #   brew install --cask plugd
 # Plugd updates itself after that, so Homebrew leaves updates to the app.
 cask "plugd" do
-  version "0.3.8"
-  sha256 "586bfd57763df052baf68302c6b72d92dd799928ce44df4bf3f4308727ab9213"
+  version "0.3.9"
+  sha256 "4743b0be624ac59be99f6375117b0a5781ee3a6c532596d071352ed6da3ff6ba"
 
   url "https://github.com/lncch/Plugd/releases/download/v#{version}/Plugd.dmg"
   name "Plugd"
