@@ -21,4 +21,4 @@ The token and the email address live only in Cloudflare's secrets, never in this
 ## Limits
 
 Body 2 MB, text 5000 characters, 3 reports a minute per IP address. Car model and year are checked,
-because "worked" answers feed the public Tested cars list (`tools/cars.sh`).
+because "worked" answers feed the public Tested cars list (`tools/cars.py`).

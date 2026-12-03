@@ -79,7 +79,7 @@
 ### Task 6: Site
 
 - [ ] `docs/privacy.html`, `docs/ar/privacy.html`: new promise + "When you send a report" part.
-- [ ] `<!-- cars:start --><!-- cars:end -->` in both index pages (empty → nothing shown); `tools/cars.sh` fills it from `gh issue list -R lncch/plugd-reports -l worked -s all --json title`, keeps Ford/Lincoln/Mercury/Mazda, groups and counts.
+- [ ] `<!-- cars:start --><!-- cars:end -->` in both index pages (empty → nothing shown); `tools/cars.py` fills it from `gh issue list -R lncch/plugd-reports -l worked -s all --json title`, keeps Ford/Lincoln/Mercury/Mazda, groups and counts.
 - [ ] Render both privacy pages in headless Chrome, check links. Commit.
 
 ### Task 7: End to end (after deploy)

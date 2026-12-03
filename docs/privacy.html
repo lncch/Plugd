@@ -36,17 +36,18 @@ footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--d
 <nav><a href="./"><img src="img/mark.svg?v=0.3.0" alt="">Plugd</a></nav>
 <main>
 <h1>Privacy Policy</h1>
-<p class="date">Last updated October 24, 2026</p>
-<p>Short version: Plugd collects nothing. It has no accounts, no analytics and no tracking, and it never sends your data to me.</p>
+<p class="date">Last updated December 3, 2026</p>
+<p>Short version: Plugd sends nothing on its own. It has no accounts, no analytics and no tracking. A problem report or a "Did it work?" answer goes to me only when you click Send or Yes.</p>
 
 <h2>What the app connects to</h2>
 <ul>
 <li><strong>forscan.org</strong>, to download FORScan during setup and, if "Check for updates" is on in Settings, to look for a newer FORScan when the app opens.</li>
 <li><strong>plugd.almoayyad.dev</strong>, if "Check for updates" is on, to read the list of Plugd versions (appcast.xml) when the app opens and once a day after that.</li>
 <li><strong>github.com</strong>, to download Wine during setup, and to download a new Plugd when you click Update.</li>
+<li><strong>reports.almoayyad.dev</strong>, only when you send a problem report or answer Yes to "Did it work?". See below.</li>
 </ul>
 <p>Those sites see the same things any website sees when you visit, like your IP address. Plugd sends them nothing else.</p>
-<p>Some buttons open a page in your browser, such as a Google search for an engine code or a new GitHub issue. Plugd only opens the page. What happens there is up to you and that site.</p>
+<p>Some buttons open a page in your browser, such as a Google search for an engine code or Plugd's GitHub page. Plugd only opens the page. What happens there is up to you and that site.</p>
 
 <h2>What stays on your Mac</h2>
 <ul>
@@ -57,7 +58,12 @@ footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--d
 </ul>
 
 <h2>Problem reports</h2>
-<p>"Report a Problem" saves a text file on your Desktop with Plugd's log and FORScan's log. Plugd removes your FORScan license key and hardware id from it. The file can still contain your Mac user name and details about your car, so read it before you share it. Nothing is sent unless you attach it to a GitHub issue yourself.</p>
+<p>From Plugd 0.3.9 on, "Report a Problem" opens a form. When you click Send, Plugd sends what you wrote, your email if you gave one, your Plugd and macOS versions and your adapter type. If "Include logs" is on, it also sends Plugd's log and the last part of FORScan's log. Before sending, Plugd removes your FORScan license key, hardware id, VIN and Mac user name from the logs.</p>
+<p>Reports go through Cloudflare (reports.almoayyad.dev) into a private GitHub repository that only I can read. I use them only to fix Plugd. To have a report deleted, email me.</p>
+<p>If sending fails, Plugd saves the report on your Desktop instead and opens an email to me, for you to attach it. Nothing is sent unless you send that email.</p>
+
+<h2>"Did it work?"</h2>
+<p>After FORScan first connects to your car, Plugd asks once whether it worked. If you answer Yes, Plugd sends your car's model and model year (for example "Ford Focus 2018"), your adapter type (USB, Bluetooth or Wi-Fi) and your Plugd and macOS versions. Never your VIN. These answers can appear, counted and with nothing else, in the Tested cars list on this website. You can turn the question off in Settings.</p>
 
 <h2>This website</h2>
 <p>plugd.almoayyad.dev has no analytics and no cookies. It is hosted on GitHub Pages behind Cloudflare and loads its font from Google Fonts. Those services may keep standard logs, like your IP address, under their own privacy policies.</p>

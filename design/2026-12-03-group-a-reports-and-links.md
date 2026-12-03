@@ -124,7 +124,7 @@ Where reports land: a private GitHub repo (picked; list to label and close) over
 - Privacy pages EN and AR: new promise; a short "When you send a report" part: what is sent, that it is
   kept in a private GitHub repo through Cloudflare, and how to ask for deletion (email).
 - "Tested cars" table on both index pages between `<!-- cars:start -->` and `<!-- cars:end -->`,
-  hidden while empty. `tools/cars.sh` builds it from the `worked` issues with `gh` (model, year,
+  hidden while empty. `tools/cars.py` builds it from the `worked` issues with `gh` (model, year,
   adapter link, count). Run by hand before a site push.
 - `.github/FUNDING.yml` and a footer "Support Plugd" link once the donation link exists.
 
@@ -148,7 +148,7 @@ Where reports land: a private GitHub repo (picked; list to label and close) over
 - Masked VINs (`1FA*********23456`, as FORScan logs them) count as a VIN. `redact` gets a rule that
   replaces them too, so both the sent log and the Desktop report lose them. New self-test case.
 - Tested cars list: the Worker accepts `car.model` only as 2..40 letters, digits, spaces, `-` or `.`, and
-  `car.year` only 1996..2030, and `adapter.link` only usb / bluetooth / wifi. `tools/cars.sh` keeps only
+  `car.year` only 1996..2030, and `adapter.link` only usb / bluetooth / wifi. `tools/cars.py` keeps only
   models starting with Ford, Lincoln, Mercury or Mazda. The owner sees the table diff before each site push.
 - Menu-bar-only use: if no Plugd window is open when FORScan closes, the question waits and shows the next
   time the window opens, but only within 24 hours. After that it is dropped (still asked after a later session).
