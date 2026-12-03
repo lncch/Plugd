@@ -281,6 +281,19 @@ extension Engine {
 
     nonisolated static func isBackup(_ url: URL) -> Bool { ["abt", "ab"].contains(url.pathExtension.lowercased()) }
 
+    /// The backup reminder is due: no backup yet, not turned off, not shown since Plugd started.
+    nonisolated static func remindBackup(backups: Int, on: Bool, reminded: Bool) -> Bool { backups == 0 && on && !reminded }
+
+    /// Open FORScan from the window: the backup reminder first when it is due. It never stops FORScan from opening.
+    func openForscanOrRemind() {
+        if prompt == nil, Self.remindBackup(backups: backups.count, on: Settings.on("remindBackup"), reminded: backupReminded) {
+            backupReminded = true
+            prompt = .backup
+        } else {
+            Task { await openForscan() }
+        }
+    }
+
     /// "Ford Mondeo · VIN …23456" from the last car in FORScan's log. FORScan logs it on connect as
     /// "[Ford Vehicle] Ford Mondeo EVOS … ( 2021 MY ), VIN: 1FA*********23456", with the VIN already masked.
     nonisolated static func carLabel(log: String) -> String? {

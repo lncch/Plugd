@@ -63,6 +63,7 @@ struct SettingsPage: View {
     @AppStorage("showDock") private var showDock = true
     @AppStorage("checkUpdates") private var checkUpdates = true
     @AppStorage("askWorked") private var askWorked = true
+    @AppStorage("remindBackup") private var remindBackup = true
     @AppStorage("seenWelcome") private var seenWelcome = false
     @AppStorage("adapterPort") private var adapterPort = ""
     @AppStorage("wifiAddress") private var wifiAddress = Settings.wifiDefault
@@ -102,6 +103,8 @@ struct SettingsPage: View {
             row("Check for updates", "When Plugd starts, it looks at forscan.org and GitHub and tells you when a new FORScan or Plugd is out.", isOn: $checkUpdates)
             Divider()
             row("Ask if FORScan worked", "After FORScan first connects to your car, Plugd asks once whether it worked. Nothing is sent unless you answer Yes.", isOn: $askWorked)
+            Divider()
+            row("Remind me to back up", "Before FORScan opens, Plugd reminds you once to save an As-Built backup, until you have one.", isOn: $remindBackup)
             Divider()
             row("Adapter", "Automatic finds USB adapters, and paired Bluetooth ones with OBD in the name. Pick yours if Plugd misses it.") {
                 Picker("Adapter", selection: $adapterPort) {

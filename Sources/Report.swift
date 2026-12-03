@@ -97,11 +97,13 @@ enum Prompt: Identifiable {
     case report(String)        // the text to start with
     case worked(CarInfo, Date) // asked at that time; dropped after 24 hours
     case thanks
+    case backup                // no As-Built backup yet, at Open FORScan
     var id: String {
         switch self {
         case .report: "report"
         case .worked: "worked"
         case .thanks: "thanks"
+        case .backup: "backup"
         }
     }
 }
@@ -187,6 +189,7 @@ struct PromptSheet: View {
         case .report(let text): ReportSheet(text: text)
         case .worked(let car, _): WorkedSheet(car: car)
         case .thanks: ThanksSheet()
+        case .backup: BackupSheet()
         }
     }
 }
@@ -322,11 +325,12 @@ struct PromptHost: ViewModifier {
             // On its own view: two .sheet modifiers on one view can clash on macOS 12.
             .background(Color.clear.sheet(item: shown) { PromptSheet(prompt: $0).environmentObject(engine) })
             .onAppear {
-                // PLUGD_PROMPT=report|worked|thanks opens that sheet; setupfail and error show a failure. For screenshots.
+                // PLUGD_PROMPT=report|worked|thanks|backup opens that sheet; setupfail and error show a failure. For screenshots.
                 switch ProcessInfo.processInfo.environment["PLUGD_PROMPT"] {
                 case "report": engine.prompt = .report("")
                 case "worked": engine.prompt = .worked(CarInfo(model: "Ford Focus", year: "2018"), Date())
                 case "thanks": engine.prompt = .thanks
+                case "backup": engine.prompt = .backup
                 case "setupfail": engine.wine = .failed("Download failed (error 404)")
                 case "error": engine.showError(String(format: L("Could not save the recording: %@"), "The disk is full."))
                 default: break
