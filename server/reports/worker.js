@@ -62,9 +62,9 @@ export function issueFor(r, logPath) {
       labels: ["worked"],
     };
   }
-  const first = cell(r.text.trim().split(/\r?\n/)[0]);
+  const first = [...cell(r.text.trim().split(/\r?\n/)[0])];   // code points, so an emoji is never cut in half
   return {
-    title: `Problem: ${first.length > 60 ? first.slice(0, 60) + "…" : first}`,
+    title: `Problem: ${first.length > 60 ? first.slice(0, 60).join("") + "…" : first.join("")}`,
     body: fence(r.text) + "\n\n| | |\n|---|---|\n"
       + `| App | ${code(app)} |\n| Adapter | ${code(ad)} |\n`
       + `| Reply to | ${r.email?.trim() ? code(r.email) : "no email given"} |\n`

@@ -139,3 +139,9 @@ test("check rejects an email that is not one address", () => {
   ok({ kind: "problem", app, text: "x", email: " me.name+plugd@mail.example.org " });
   ok({ kind: "problem", app, text: "x", email: " " });
 });
+
+test("issueFor cuts the title by code points, never inside an emoji", () => {
+  const title = issueFor(ok({ kind: "problem", app, text: "a".repeat(59) + "\u{1F697} rest of the line" }), null).title;
+  assert.equal(title, "Problem: " + "a".repeat(59) + "\u{1F697}…");
+  assert.equal(issueFor(ok({ kind: "problem", app, text: "\u{1F697}".repeat(60) }), null).title, "Problem: " + "\u{1F697}".repeat(60));
+});
