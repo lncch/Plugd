@@ -84,7 +84,8 @@ enum AsBuilt {
               let nodes = try? doc.nodes(forXPath: "//DATA[@LABEL]") else { return nil }
         var out: [(String, String)] = []
         for case let e as XMLElement in nodes {
-            guard let label = e.attribute(forName: "LABEL")?.stringValue?.uppercased() else { continue }
+            // Real files have one LABEL="" block under VEHICLE_DATA; .abt has no such block, so skip it like a missing label.
+            guard let label = e.attribute(forName: "LABEL")?.stringValue?.uppercased(), !label.isEmpty else { continue }
             let hex = e.elements(forName: "CODE").compactMap(\.stringValue).joined().filter { !$0.isWhitespace }.uppercased()
             guard hex.allSatisfy(\.isHexDigit) else { return nil }
             let parts = label.split(separator: "-")
@@ -111,7 +112,7 @@ enum AsBuilt {
         let oneByte = a.replacingOccurrences(of: "726G1G1AAAA00000083", with: "726G1G1AAAA01000084")
         let added = a + ";Block 3\r\n726G3G1FFFF2F\r\n"
         let other = ";Block 1\n720G1G1AAAA0000007D\n"
-        let ab = #"<?xml version="1.0"?><AS_BUILT_DATA><VEHICLE><VIN>FAKE</VIN><VEHICLE_DATA><DATA><CODE>00</CODE></DATA></VEHICLE_DATA><BCE_MODULE>"#
+        let ab = #"<?xml version="1.0"?><AS_BUILT_DATA><VEHICLE><VIN>FAKE</VIN><VEHICLE_DATA><DATA LABEL=""><CODE>00</CODE></DATA></VEHICLE_DATA><BCE_MODULE>"#
             + #"<DATA LABEL="726-01-01"><CODE>AAAA</CODE><CODE>0000</CODE><CODE>0083</CODE></DATA>"#
             + #"<DATA LABEL="726-01-02"><CODE>1122</CODE><CODE>63</CODE></DATA>"#
             + #"<DATA LABEL="726-28-01"><CODE>0102</CODE><CODE>4D</CODE></DATA></BCE_MODULE></VEHICLE></AS_BUILT_DATA>"#
