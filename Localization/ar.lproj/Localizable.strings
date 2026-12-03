@@ -275,7 +275,7 @@
 "Remove…" = "حذف…";
 "Move Wine and FORScan to the Trash?" = "هل تريد نقل Wine و FORScan إلى سلة المهملات؟";
 "Move to Trash" = "نقل إلى السلة";
-"FORScan's license, settings and saved car profiles go with it. Setting up again can need a new license key from forscan.org. To undo, put the Plugd folder back from the Trash." = "ترخيص FORScan وإعداداته وملفات السيارات المحفوظة تُحذف معه. التجهيز من جديد قد يحتاج مفتاح ترخيص جديدًا من forscan.org. للتراجع، أعد مجلد Plugd من السلة.";
+"FORScan's license, settings and saved car profiles go with it. Your files and backups in Documents/Plugd stay. Setting up again can need a new license key from forscan.org. To undo, put the Plugd folder back from the Trash." = "ترخيص FORScan وإعداداته وملفات السيارات المحفوظة تُحذف معه. ملفاتك ونسخك الاحتياطية في Documents/Plugd تبقى. التجهيز من جديد قد يحتاج مفتاح ترخيص جديدًا من forscan.org. للتراجع، أعد مجلد Plugd من السلة.";
 "Show the Welcome Again" = "عرض الترحيب من جديد";
 "macOS said no: %@. Move Plugd to Applications and try again." = "رفض macOS الطلب: %@. انقل Plugd إلى مجلد التطبيقات وحاول مرة أخرى.";
 "What's New in Plugd %@" = "الجديد في Plugd %@";

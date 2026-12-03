@@ -136,7 +136,7 @@ struct SettingsPage: View {
             Button("Move to Trash", role: .destructive) { Task { await engine.removeSetup() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("FORScan's license, settings and saved car profiles go with it. Setting up again can need a new license key from forscan.org. To undo, put the Plugd folder back from the Trash.")
+            Text("FORScan's license, settings and saved car profiles go with it. Your files and backups in Documents/Plugd stay. Setting up again can need a new license key from forscan.org. To undo, put the Plugd folder back from the Trash.")
         }
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
         .onChange(of: showMenuBar) { on in
