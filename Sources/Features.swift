@@ -8,6 +8,13 @@ struct CarInfo: Equatable, Codable {
     let year: String?
 }
 
+/// One code on one car in the code history. `count` is the number of days the code showed up on.
+struct CodeSeen: Codable, Equatable {
+    var first: Date
+    var last: Date
+    var count: Int
+}
+
 struct License: Equatable {
     let expires: Date?
 
@@ -57,22 +64,33 @@ extension Engine {
         codes = .checking
         freeze = nil
         readiness = nil
-        let (result, frame, ready) = await Task.detached { ELM.readCodes(port) }.value
+        let log = forscanLog()
+        let (result, frame, ready, car) = await Task.detached {
+            let r = ELM.readCodes(port)
+            let car = log.flatMap { try? Data(contentsOf: $0) }.flatMap { Engine.carLabel(log: String(decoding: $0, as: UTF8.self)) }
+            return (r.codes, r.freeze, r.readiness, car)
+        }.value
         codes = result
         freeze = frame
         readiness = ready
+        codesCar = car
         codesCheckedAt = Date()
         switch result {
-        case .ok(let s, let p): say("Engine codes: \(s.isEmpty ? "none stored" : s.joined(separator: ", "))\(p.isEmpty ? "" : ", pending \(p.joined(separator: ", "))")")
+        case .ok(let s, let p):
+            let all = s + p.filter { !s.contains($0) }
+            if !all.isEmpty { codeHistory[car ?? ""] = Self.mergeHistory(codeHistory[car ?? ""] ?? [:], codes: all, now: Date()) }
+            say("Engine codes: \(s.isEmpty ? "none stored" : s.joined(separator: ", "))\(p.isEmpty ? "" : ", pending \(p.joined(separator: ", "))")")
         case .failed(let m): say("Code check: \(m)")
         case .checking: break
         }
     }
 
     /// The last check as plain text, to paste to a mechanic. English, like the codes themselves.
-    nonisolated static func codesReport(stored: [String], pending: [String], freeze: ELM.Freeze?, readiness: ELM.Readiness?, volts: String?) -> String {
+    nonisolated static func codesReport(stored: [String], pending: [String], freeze: ELM.Freeze?, readiness: ELM.Readiness?, volts: String?, car: String? = nil) -> String {
         var lines = ["Engine codes, read by Plugd"]
-        let line = { (code: String, kind: String) in "\(code) (\(kind)): \(DTC.meaning(code) ?? DTC.system(code))" }
+        let line = { (code: String, kind: String) in
+            "\(code) (\(kind)): \(DTC.meaning(code) ?? DTC.fordMeaning(code, car: car).map { "Ford: \($0)" } ?? DTC.system(code))"
+        }
         lines += stored.map { line($0, "stored") } + pending.filter { !stored.contains($0) }.map { line($0, "pending") }
         if stored.isEmpty && pending.isEmpty { lines.append("No codes") }
         if let freeze {
@@ -93,7 +111,44 @@ extension Engine {
     /// The text for the Copy button, once a check has worked.
     var codesText: String? {
         guard case .ok(let s, let p) = codes else { return nil }
-        return Self.codesReport(stored: s, pending: p, freeze: freeze, readiness: readiness, volts: adapter?.volts)
+        return Self.codesReport(stored: s, pending: p, freeze: freeze, readiness: readiness, volts: adapter?.volts, car: codesCar)
+    }
+
+    /// Adds one check's codes to one car's history. A code counts once per day, so pressing Check again adds nothing.
+    nonisolated static func mergeHistory(_ old: [String: CodeSeen], codes: [String], now: Date, calendar: Calendar = .current) -> [String: CodeSeen] {
+        var history = old
+        for code in codes {
+            guard var seen = history[code] else { history[code] = CodeSeen(first: now, last: now, count: 1); continue }
+            if !calendar.isDate(seen.last, inSameDayAs: now) { seen.count += 1 }
+            seen.last = now
+            history[code] = seen
+        }
+        return history
+    }
+
+    static func historySelfTest() -> [String] {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        let day1 = Date(timeIntervalSince1970: 1_762_939_200), later = day1.addingTimeInterval(3600), day2 = day1.addingTimeInterval(86_400)
+        var fails: [String] = []
+        var h = mergeHistory([:], codes: ["P0133", "P1450"], now: day1, calendar: cal)
+        if h["P0133"] != CodeSeen(first: day1, last: day1, count: 1) { fails.append("history new code") }
+        h = mergeHistory(h, codes: ["P0133"], now: later, calendar: cal)
+        if h["P0133"] != CodeSeen(first: day1, last: later, count: 1) { fails.append("history same day counted twice") }
+        h = mergeHistory(h, codes: ["P0133", "P0300"], now: day2, calendar: cal)
+        if h["P0133"] != CodeSeen(first: day1, last: day2, count: 2) { fails.append("history next day") }
+        if h["P1450"] != CodeSeen(first: day1, last: day1, count: 1) { fails.append("history changed a code that was not read") }
+        if h["P0300"]?.count != 1 || h.count != 3 { fails.append("history second code") }
+        if mergeHistory(h, codes: [], now: day2, calendar: cal) != h { fails.append("history with no codes") }
+        let back = try? JSONDecoder().decode([String: [String: CodeSeen]].self, from: JSONEncoder().encode(["Ford Focus · VIN …12345": h]))
+        if back?["Ford Focus · VIN …12345"] != h { fails.append("history JSON round trip") }
+        if !codesReport(stored: ["P1450"], pending: [], freeze: nil, readiness: nil, volts: nil, car: "Ford Focus · VIN …12345").contains("P1450 (stored): Ford: Fuel vapour") {
+            fails.append("report lacks the Ford meaning")
+        }
+        if !codesReport(stored: ["P1450"], pending: [], freeze: nil, readiness: nil, volts: nil, car: "Mazda 3 · VIN …12345").contains("P1450 (stored): Engine and transmission") {
+            fails.append("report shows a Ford meaning on a Mazda")
+        }
+        return fails
     }
 
     static func reportSelfTest() -> [String] {
