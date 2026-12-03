@@ -34,7 +34,7 @@ extension Engine {
             app: .init(version: info?["CFBundleShortVersionString"] as? String ?? "?", build: info?["CFBundleVersion"] as? String ?? "?",
                        macos: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)", arch: arch),
             car: car,
-            adapter: port == nil ? nil : .init(chip: chip, version: adapterVersion?.nonEmpty, link: link),
+            adapter: port == nil ? nil : .init(chip: chip, version: adapterVersion.map { cut($0, 60) }?.nonEmpty, link: link),
             log: log.map { String($0.suffix(1_500_000)) })   // the server takes 2 MB at most
     }
 
@@ -85,6 +85,9 @@ extension Engine {
         if json(payload(kind: "problem", text: "My hardware id is KLZwFAKEid123456", secrets: ["KLZwFAKEid123456"])).contains("FAKEid") {
             fails.append("hardware id left in the user's text")
         }
+        // The server refuses the whole report when the adapter's reply is over 60 characters.
+        let long = payload(kind: "problem", text: "x", adapterVersion: String(repeating: "ELM327 v1.5 ", count: 10), port: "/dev/cu.usbserial-120")
+        if long.adapter?.version?.unicodeScalars.count != 60 { fails.append("adapter version not cut to 60") }
         if cut(String(repeating: "\u{0645}\u{064E}", count: 3000), 5000).unicodeScalars.count != 5000 { fails.append("cut by code points") }
         return fails
     }
