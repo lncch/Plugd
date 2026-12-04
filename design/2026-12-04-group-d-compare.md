@@ -21,6 +21,7 @@ compare long hex lines by eye. Plugd can show the blocks that differ, grouped by
 - Naming what each byte means (that needs per-car tables Plugd does not have).
 - Module names (BCM, PCM). The block id starts with the module address, as in FORScan.
 - Checking checksums. Plugd ignores the checksum byte, since it changes whenever data changes.
+  So two files that differ only in a checksum byte show as the same. That is on purpose: the settings are the same.
 
 ## What the formats look like (what I could confirm)
 
@@ -75,16 +76,22 @@ saved in FORScan (factory settings against today's).
 
 ### Parsing and comparing (`Sources/Compare.swift`, no UI)
 
-- `AsBuilt.blocks(_ text:) -> [(id, data)]?`: XML (text starts with `<`) goes through `XMLDocument`
-  with external entities off. Otherwise every line that is not empty and not `;` must parse as an ABT line,
+- `AsBuilt.blocks(_ text:) -> [(id, data)]?`: XML (text starts with `<`) goes through a streaming `XMLParser`
+  (no tree, so deep nesting cannot crash it). Files with `<!DOCTYPE` or `<!ENTITY`, or over 4 MB, are refused before
+  parsing (falls back to lines), so entity tricks cannot hang it. The `<?xml …?>` line is dropped, since the text is
+  already decoded. In `.ab`, an even number of hex digits loses its last byte (the checksum); an odd number is kept as is. Otherwise every line that is not empty and not `;` must parse as an ABT line,
   else the whole file is "not readable" (nil). A file with no blocks is also nil.
 - Data is kept as uppercase hex without the checksum byte. Ids are `MMM-BB-LL` (2 digits, more if needed).
 - `AsBuilt.compare(_ a:, _ b:) -> Result`:
   - same text, or the same blocks and data: `.identical`
   - both readable: `.blocks(changes, sameModules:)`. A change is an id with old and new data; one side is
     nil when the block is only in one file. `sameModules` is false when the sets of module addresses differ.
-  - otherwise: `.lines(...)` from Swift's `difference(from:)`, removed lines first, at most 500 lines shown.
-- Files are read with `Data(contentsOf:)` only (UTF-8, else Latin-1). Nothing is written.
+  - a block id twice in one file: compared line by line, so no copy hides a change.
+  - otherwise: `.lines(...)` from Swift's `difference(from:)`: up to 250 removed and 250 added lines, and
+    "N more lines not shown". VIN-like strings are replaced with `[VIN]` (the rule from `Engine.redact`), since an
+    `.ab` that falls back here holds the VIN. Over 2,000 lines in a file: `.tooLong`, no diff (a diff of two all-different 5,000-line files took 11 s).
+- Files are read with `Data(contentsOf:)` only (UTF-16 with or without a byte-order mark, UTF-8, else Latin-1). Nothing is written.
+- The sheet compares once per pick, off the main thread, with a spinner meanwhile.
 
 ### UI (Files page)
 
@@ -93,7 +100,7 @@ saved in FORScan (factory settings against today's).
 - The sheet: two pickers (Before, After) listing the backups (car label shown when Plugd knows it).
   The result updates when either changes.
   - Same: green "These backups are the same."
-  - Different modules: orange "These backups hold different modules. They may be from different modules or different cars."
+  - Different modules: orange "These backups hold different modules. They may be from different cars."
   - Changes grouped under "Module 726": block id, old value, arrow, new value, monospaced, changed bytes in orange bold.
     A missing side reads "not in this backup".
   - Line diff: a note "Plugd could not read these as As-Built data, so it shows the lines that differ."
@@ -103,7 +110,9 @@ saved in FORScan (factory settings against today's).
 
 Identical files; one changed byte (the changed block and only it); a block only in one file; old and new
 ABT formats give the same blocks; an `.ab` and an `.abt` with the same blocks compare as identical;
-different module sets; a file with a junk line falls back to the line diff; empty and binary text do not crash.
+different module sets; a file with a junk line falls back to the line diff; empty and binary text do not crash;
+a repeated block id; DOCTYPE/ENTITY and 50,000 nested tags fall back in under 1 s; the line cap per side; too long;
+a VIN in the line diff is hidden; odd `.ab` codes; an encoding line; full-width hex; UTF-16 without a mark.
 
 ## Verification
 
