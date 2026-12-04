@@ -80,6 +80,13 @@ final class Engine: ObservableObject {
     @Published var codesCheckedAt: Date?
     @Published var freeze: ELM.Freeze?
     @Published var readiness: ELM.Readiness?
+    /// The last car in FORScan's log at the last code check (`carLabel`), or nil when FORScan never connected.
+    @Published var codesCar: String?
+    /// Car label ("" when unknown) → code → when Plugd read it. Kept on this Mac only, never sent.
+    @Published var codeHistory = UserDefaults.standard.data(forKey: "codeHistory")
+        .flatMap { try? JSONDecoder().decode([String: [String: CodeSeen]].self, from: $0) } ?? [:] {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(codeHistory), forKey: "codeHistory") }
+    }
     /// Dashboard recording: CSV rows since the start time.
     @Published var recordingSince: Date?
     var recordRows: [String] = []

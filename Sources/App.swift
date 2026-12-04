@@ -55,7 +55,7 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Engine.removeSelfTest()
+            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Engine.removeSelfTest() + Engine.historySelfTest()
             if !Engine.remindBackup(backups: 0, on: true, reminded: false) || Engine.remindBackup(backups: 1, on: true, reminded: false)
                 || Engine.remindBackup(backups: 0, on: false, reminded: false) || Engine.remindBackup(backups: 0, on: true, reminded: true) { fails.append("remindBackup") }
             if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400] { fails.append("baudOrder default") }
@@ -1029,6 +1029,7 @@ struct ForscanCard: View {
 struct CodesCard: View {
     @EnvironmentObject var engine: Engine
     @State private var confirmClear = false
+    @State private var confirmForget = false
     @State private var copied = false
 
     var body: some View {
@@ -1086,9 +1087,24 @@ struct CodesCard: View {
                     ForEach(pending.filter { !stored.contains($0) }, id: \.self) { row($0, "Pending") }
                 }
                 if let freeze = engine.freeze { FreezeView(freeze: freeze) }
+                // History and Ford meanings follow FORScan's last car, which may not be the car plugged in now.
+                if let car = engine.codesCar {
+                    Text(String(format: L("History and Ford meanings are for %@, the last car FORScan connected to."), car))
+                        .font(.caption2).foregroundStyle(.secondary)
+                }
                 Text("Other modules (ABS, body, steering) need FORScan.").font(.caption2).foregroundStyle(.secondary)
             default:
                 EmptyView()
+            }
+            if !engine.codeHistory.isEmpty, case .ok = engine.codes {
+                Button("Forget Code History…") { confirmForget = true }
+                    .buttonStyle(.link).font(.caption2)
+                    .alert("Forget the code history?", isPresented: $confirmForget) {
+                        Button("Forget", role: .destructive) { engine.codeHistory = [:] }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("Plugd forgets which codes it read before, for every car. This does not change anything in the car.")
+                    }
             }
             if let ready = engine.readiness, case .ok = engine.codes {
                 let total = ready.done.count + ready.waiting.count
@@ -1133,10 +1149,24 @@ struct CodesCard: View {
             Text(code).font(.system(.body, design: .monospaced).weight(.semibold))
             Text(LocalizedStringKey(kind)).font(.caption2).padding(.horizontal, 6).padding(.vertical, 2)
                 .background((kind == "Stored" ? Color.orange : Color.secondary).opacity(0.18), in: Capsule())
-            Text(LocalizedStringKey(DTC.meaning(code) ?? DTC.system(code))).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(meaning(code)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                if let seen = seen(code) { Text(seen).font(.caption2).foregroundStyle(.secondary) }
+            }
             Spacer()
             Link("Look up", destination: URL(string: "https://www.google.com/search?q=\(code)+OBD2")!).font(.caption)
         }
+    }
+
+    /// The standard meaning, else Ford's own (marked, since other makers use the same code for other faults), else the system.
+    private func meaning(_ code: String) -> String {
+        if let m = DTC.meaning(code) { return L(m) }
+        if let f = DTC.fordMeaning(code, car: engine.codesCar) { return String(format: L("Ford: %@"), L(f)) }
+        return L(DTC.system(code))
+    }
+
+    private func seen(_ code: String) -> String? {
+        engine.codeHistory[engine.codesCar ?? ""]?[code].map { Engine.seenText($0, now: Date()) }
     }
 }
 
