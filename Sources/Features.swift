@@ -281,6 +281,19 @@ extension Engine {
 
     nonisolated static func isBackup(_ url: URL) -> Bool { ["abt", "ab"].contains(url.pathExtension.lowercased()) }
 
+    /// The backup reminder is due: no backup yet, not turned off, not shown since Plugd started.
+    nonisolated static func remindBackup(backups: Int, on: Bool, reminded: Bool) -> Bool { backups == 0 && on && !reminded }
+
+    /// Open FORScan from the window: the backup reminder first when it is due. It never stops FORScan from opening.
+    func openForscanOrRemind() {
+        if prompt == nil, Self.remindBackup(backups: backups.count, on: Settings.on("remindBackup"), reminded: backupReminded) {
+            backupReminded = true
+            prompt = .backup
+        } else {
+            Task { await openForscan() }
+        }
+    }
+
     /// "Ford Mondeo · VIN …23456" from the last car in FORScan's log. FORScan logs it on connect as
     /// "[Ford Vehicle] Ford Mondeo EVOS … ( 2021 MY ), VIN: 1FA*********23456", with the VIN already masked.
     nonisolated static func carLabel(log: String) -> String? {
@@ -330,13 +343,8 @@ extension Engine {
         await warmTask?.value                      // a warm-up in flight would start Wine again from the folder
         _ = await wineRun("wineserver", ["-k"])   // nothing may run from the folder while it moves
         warmed = false
-        let fm = FileManager.default
-        // In tests (PLUGD_HOME) the files folder is inside base: keep it and move the rest.
-        let inside = filesDir.path.hasPrefix(base.path + "/")
-        let targets = inside ? ((try? fm.contentsOfDirectory(at: base, includingPropertiesForKeys: nil)) ?? []).filter { $0.lastPathComponent != filesDir.lastPathComponent }
-                             : [base].filter { fm.fileExists(atPath: $0.path) }
         do {
-            for url in targets { try fm.trashItem(at: url, resultingItemURL: nil) }
+            for url in Self.removeTargets(base: base, filesDir: filesDir) { try FileManager.default.trashItem(at: url, resultingItemURL: nil) }
             say("Moved Wine and FORScan to the Trash")
         } catch {
             showError(String(format: L("Could not move Wine and FORScan to the Trash: %@"), error.localizedDescription))
@@ -347,6 +355,40 @@ extension Engine {
         wine = .waiting; forscan = .waiting   // an old red "failed" text means nothing once the folder is gone
         refreshSteps()
         poll()
+    }
+
+    /// What Remove moves to the Trash: the base folder, or what is in it when the files folder is inside it (tests, PLUGD_HOME).
+    /// Never the files folder, a folder that holds it, or anything in it, after following symbolic links.
+    nonisolated static func removeTargets(base: URL, filesDir: URL) -> [URL] {
+        // Lower case: the Mac's disk ignores case, so "plugd" and "Plugd" are the same folder.
+        let real = { (u: URL) in u.standardizedFileURL.resolvingSymlinksInPath().pathComponents.map { $0.lowercased() } }
+        let files = real(filesDir), home = real(base)
+        let candidates = files.starts(with: home) && files != home
+            ? ((try? FileManager.default.contentsOfDirectory(at: base, includingPropertiesForKeys: nil)) ?? [])
+            : [base].filter { FileManager.default.fileExists(atPath: $0.path) }
+        return candidates.filter { let p = real($0); return !p.starts(with: files) && !files.starts(with: p) }
+    }
+
+    static func removeSelfTest() -> [String] {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("plugd-remove-\(getpid())")
+        defer { try? fm.removeItem(at: root) }
+        let base = root.appendingPathComponent("Support/Plugd"), docs = root.appendingPathComponent("Documents/Plugd")
+        for d in ["prefix/Files", "wine", "Files"].map(base.appendingPathComponent) + [docs] {
+            try? fm.createDirectory(at: d, withIntermediateDirectories: true)
+        }
+        try? fm.createSymbolicLink(at: base.appendingPathComponent("o"), withDestinationURL: base.appendingPathComponent("Files"))
+        try? fm.createSymbolicLink(at: root.appendingPathComponent("link"), withDestinationURL: base)
+        let names = { (files: URL) in Set(removeTargets(base: base, filesDir: files).map(\.lastPathComponent)) }
+        var fails: [String] = []
+        if removeTargets(base: base, filesDir: docs).map(\.path) != [base.path] { fails.append("removeTargets real layout") }
+        if names(base.appendingPathComponent("Files")) != ["prefix", "wine"] { fails.append("removeTargets test layout \(names(base.appendingPathComponent("Files")))") }
+        if names(base.appendingPathComponent("files")) != ["prefix", "wine"] { fails.append("removeTargets files folder in other case") }
+        if names(root.appendingPathComponent("link/Files")) != ["prefix", "wine"] { fails.append("removeTargets files folder through a link") }
+        if names(base.appendingPathComponent("prefix/Files")) != ["wine", "Files", "o"] { fails.append("removeTargets files folder two levels deep") }
+        if !names(base).isEmpty { fails.append("removeTargets files folder is the base folder") }
+        if !names(root).isEmpty { fails.append("removeTargets base folder inside the files folder") }
+        return fails
     }
 
     // MARK: - Problem report

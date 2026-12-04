@@ -102,6 +102,8 @@ final class Engine: ObservableObject {
     @Published var prompt: Prompt?
     /// FORScan's log size when FORScan opened, so "Did it work?" reads only this session's part.
     var forscanLogStart: UInt64?
+    /// The backup reminder showed since Plugd started: once per launch is enough.
+    var backupReminded = false
 
     private var eulaAnswer: CheckedContinuation<Bool, Never>?
     private var timer: Timer?
@@ -519,7 +521,7 @@ final class Engine: ObservableObject {
     }
 
     func openForscan() async {
-        guard !running else { return }
+        guard !running, !busy else { return }   // busy: FORScan is starting or Set Up runs; a second click must not start another Wine
         await stopLive()   // FORScan needs the adapter to itself
         busy = true
         defer { busy = false }

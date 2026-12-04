@@ -384,6 +384,8 @@ enum DTC {
         if parse("7E8 04 43 01 20 7F", mode: 0x43, can: true) != ["P207F"] { fails.append("parse P207F") }
         if !ELM.Info(version: "ELM327", volts: "11.8  V").lowBattery { fails.append("lowBattery missed spaced ATRV") }
         if ELM.Info(version: "ELM327", volts: "12.6 V").lowBattery { fails.append("lowBattery flagged 12.6 V") }
+        if ELM.Info(version: "ELM327", volts: "13.6 V").lowBattery { fails.append("lowBattery flagged a running engine or charger") }
+        if !ELM.Info(version: "ELM327", volts: "12.39 V").lowBattery { fails.append("lowBattery missed just under 12.4 V") }
         return fails
     }
 }

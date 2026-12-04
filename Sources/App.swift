@@ -55,7 +55,9 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest()
+            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Engine.removeSelfTest()
+            if !Engine.remindBackup(backups: 0, on: true, reminded: false) || Engine.remindBackup(backups: 1, on: true, reminded: false)
+                || Engine.remindBackup(backups: 0, on: false, reminded: false) || Engine.remindBackup(backups: 0, on: true, reminded: true) { fails.append("remindBackup") }
             if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400] { fails.append("baudOrder default") }
             if ELM.baudOrder(remembered: 9600) != [9600, 38400, 115200, 230400] { fails.append("baudOrder remembered") }
             if ELM.baudOrder(remembered: 1234) != ELM.bauds { fails.append("baudOrder unknown speed") }
@@ -942,7 +944,8 @@ struct ForscanCard: View {
             }
             .accessibilityElement(children: .combine)
             if engine.adapter?.lowBattery == true {
-                Text("Car battery is low. Put a charger on before you change any settings.").font(.caption).foregroundStyle(.orange)
+                Label("Car battery is low. Put a charger on before you change any settings.", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
             if let chip = engine.driverMissing {
                 Text("macOS sees the adapter but has no driver for its \(chip) chip. Install the driver, then unplug the adapter and plug it in again.")
@@ -969,7 +972,7 @@ struct ForscanCard: View {
                 .disabled(engine.busy)
                 Text("Your Mac stays awake while FORScan is open. Keep the lid open.").font(.caption).foregroundStyle(.secondary)
             } else {
-                Button { Task { await engine.openForscan() } } label: {
+                Button { engine.openForscanOrRemind() } label: {
                     Label(L(engine.busy ? "Starting FORScan…" : "Open FORScan"), systemImage: "play.fill")
                 }
                 .buttonStyle(BrandButtonStyle())
@@ -1211,7 +1214,7 @@ struct FilesCard: View {
                 Spacer()
                 Button("How to back up") { showBackupHelp = true }
                     .buttonStyle(.link)
-                    .popover(isPresented: $showBackupHelp, arrowEdge: .bottom) { BackupHelp() }
+                    .popover(isPresented: $showBackupHelp, arrowEdge: .bottom) { BackupHelp().frame(width: 320).padding(16) }
             }
             .controlSize(.small)
         }
@@ -1237,8 +1240,39 @@ struct BackupHelp: View {
         }
         .font(.callout)
         .fixedSize(horizontal: false, vertical: true)
-        .frame(width: 320)
-        .padding(16)
+    }
+}
+
+/// Once per launch at Open FORScan while no As-Built backup is saved. Every button but Cancel opens FORScan.
+struct BackupSheet: View {
+    @EnvironmentObject var engine: Engine
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label("No As-Built backup yet. Save one before you change any setting.", systemImage: "exclamationmark.triangle.fill")
+                .font(.headline).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            BackupHelp()
+            if engine.adapter?.lowBattery == true {
+                Label("Car battery is low. Put a charger on before you change any settings.", systemImage: "bolt.fill")
+                    .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Button("Don't Remind Me Again") {
+                    UserDefaults.standard.set(false, forKey: "remindBackup")
+                    open()
+                }
+                Spacer()
+                Button("Cancel") { engine.prompt = nil }.keyboardShortcut(.cancelAction)
+                Button("Open FORScan") { open() }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 460)
+    }
+
+    private func open() {
+        engine.prompt = nil
+        Task { await engine.openForscan() }
     }
 }
 
