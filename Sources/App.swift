@@ -55,7 +55,7 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Engine.removeSelfTest() + Engine.historySelfTest()
+            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + AsBuilt.selfTest()
             if !Engine.remindBackup(backups: 0, on: true, reminded: false) || Engine.remindBackup(backups: 1, on: true, reminded: false)
                 || Engine.remindBackup(backups: 0, on: false, reminded: false) || Engine.remindBackup(backups: 0, on: true, reminded: true) { fails.append("remindBackup") }
             if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400] { fails.append("baudOrder default") }
@@ -1198,6 +1198,8 @@ private struct FreezeView: View {
 struct FilesCard: View {
     @EnvironmentObject var engine: Engine
     @State private var showBackupHelp = false
+    @State private var comparing = false
+    @State private var compareFirst: URL?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -1231,6 +1233,11 @@ struct FilesCard: View {
                         }
                         .buttonStyle(.plain)
                         .help("Show in Finder")
+                        .contextMenu {
+                            if Engine.isBackup(url), engine.backups.count > 1 {
+                                Button("Compare with…") { compareFirst = url; comparing = true }
+                            }
+                        }
                     }
                 }
             }
@@ -1241,6 +1248,9 @@ struct FilesCard: View {
             HStack {
                 Button("Add Files…") { engine.pickFiles() }
                 Button("Open Folder") { engine.openFilesFolder() }
+                if engine.backups.count > 1 {
+                    Button("Compare Backups…") { compareFirst = nil; comparing = true }
+                }
                 Spacer()
                 Button("How to back up") { showBackupHelp = true }
                     .buttonStyle(.link)
@@ -1250,6 +1260,7 @@ struct FilesCard: View {
         }
         .padding(14)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+        .sheet(isPresented: $comparing) { CompareSheet(backups: engine.backups, cars: engine.backupCars, first: compareFirst) }
     }
 
     private func modified(_ url: URL) -> String {
