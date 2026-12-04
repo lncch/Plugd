@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كيف تشغّل FORScan على الماك (Apple Silicon و Intel)</title>
+<meta name="description" content="برنامج FORScan لنظام ويندوز فقط، لكن نسخته الكاملة تعمل على الماك عبر Wine. جهّزه مجانًا على أجهزة M1 إلى M4 و Intel بدون ويندوز وبدون نظام وهمي.">
+<link rel="canonical" href="https://plugd.almoayyad.dev/ar/guides/forscan-on-mac.html">
+<link rel="alternate" hreflang="en" href="https://plugd.almoayyad.dev/guides/forscan-on-mac.html">
+<link rel="alternate" hreflang="ar" href="https://plugd.almoayyad.dev/ar/guides/forscan-on-mac.html">
+<link rel="alternate" hreflang="x-default" href="https://plugd.almoayyad.dev/guides/forscan-on-mac.html">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:url" content="https://plugd.almoayyad.dev/ar/guides/forscan-on-mac.html">
+<meta property="og:title" content="كيف تشغّل FORScan على الماك (Apple Silicon و Intel)">
+<meta property="og:description" content="برنامج FORScan لنظام ويندوز فقط، لكن نسخته الكاملة تعمل على الماك عبر Wine. جهّزه مجانًا على أجهزة M1 إلى M4 و Intel بدون ويندوز وبدون نظام وهمي.">
+<meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "هل توجد نسخة FORScan للماك؟", "acceptedAnswer": {"@type": "Answer", "text": "لا. برنامج FORScan الكامل لنظام ويندوز. تطبيقات FORScan Lite للآيفون والآيباد تقرأ الأعطال والقراءات المباشرة لكنها لا تغيّر الإعدادات. ويشغّل Plugd نسخة ويندوز من FORScan على الماك عبر Wine."}}, {"@type": "Question", "name": "هل أحتاج ويندوز أو Parallels؟", "acceptedAnswer": {"@type": "Answer", "text": "لا. يستخدم Plugd برنامج Wine، فلا تحتاج ترخيص ويندوز ولا نظامًا وهميًا ولا Boot Camp."}}, {"@type": "Question", "name": "هل يعمل على أجهزة M1 و M2 و M3 و M4؟", "acceptedAnswer": {"@type": "Answer", "text": "نعم. تنزيل واحد يعمل على Apple Silicon و Intel. على Apple Silicon يعمل FORScan عبر Rosetta، ويثبّتها Plugd أثناء التجهيز."}}, {"@type": "Question", "name": "هل Plugd مجاني؟", "acceptedAnswer": {"@type": "Answer", "text": "نعم. Plugd مجاني ومفتوح المصدر بترخيص GPL-3.0. أما ترخيص Extended من FORScan فهو منفصل ويُطلب من forscan.org."}}, {"@type": "Question", "name": "هل أستطيع تغيير الإعدادات (As-Built) من الماك؟", "acceptedAnswer": {"@type": "Answer", "text": "نعم. هي نسخة ويندوز الكاملة من FORScan، مع الإعدادات وتعديل As-Built. احفظ نسخة احتياطية من كل وحدة أولًا وأبقِ الشاحن موصولًا. انظر دليل تغيير الإعدادات."}}, {"@type": "Question", "name": "هل يأتي FORScan مع Plugd؟", "acceptedAnswer": {"@type": "Answer", "text": "لا. ينزّل Plugd المثبّت الرسمي من forscan.org على جهازك. مثبّت FORScan يتعطل داخل Wine حاليًا، فيفكّ Plugd المثبّت نفسه وينسخ ملفاته كما هي."}}]}
+</script>
+<link rel="icon" href="../../img/icon.png?v=0.3.2">
+<style>
+:root {
+  --bg: #000; --fg: #ededed; --muted: #a1a1a1; --dim: #6b6b6b;
+  --line: #1f1f1f; --card: #0a0a0a; --accent: #3b82f6; --ok: #22c55e;
+  --bone: #EDE8DC; --espresso: #3A2618;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.8 "SF Arabic", -apple-system, system-ui, "Geeza Pro", Tahoma, sans-serif; }
+a { color: inherit; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+nav { display: flex; align-items: center; justify-content: space-between; height: 64px; border-bottom: 1px solid var(--line); }
+nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; }
+nav .brand img { height: 16px; width: auto; }
+nav .links a { color: var(--muted); text-decoration: none; margin-inline-start: 24px; font-size: 14px; }
+nav .links a:hover { color: var(--fg); }
+
+.hero { padding: 88px 0 56px; text-align: center; }
+.hero-icon { display: block; width: 120px; height: 120px; margin: -12px auto 16px; }
+.pill { display: inline-block; font: 500 12px/1 "Geist Mono", monospace; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; margin-bottom: 28px; }
+.pill b { color: var(--ok); font-weight: 500; }
+h1 { font-size: clamp(34px, 6.5vw, 58px); line-height: 1.25; font-weight: 700; }
+.hero p { color: var(--muted); font-size: 18px; max-width: 560px; margin: 20px auto 0; }
+.cta { display: flex; gap: 12px; justify-content: center; margin-top: 36px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 8px; font-weight: 500; font-size: 15px; text-decoration: none; border: 1px solid var(--line); }
+.btn.primary { background: var(--bone); color: var(--espresso); border-color: var(--bone); font-weight: 600; }
+.btn.primary:hover { background: #f5f1e8; }
+.btn:not(.primary):hover { border-color: #333; }
+.req { margin-top: 16px; font-size: 13px; color: var(--dim); }
+
+.shots { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 16px; margin: 24px 0 96px; }
+.shots figure { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.shots img { width: 100%; height: auto; display: block; border-radius: 8px; }
+.shots figcaption { color: var(--dim); font-size: 13px; margin-top: 10px; text-align: center; }
+
+section { padding: 72px 0; border-top: 1px solid var(--line); }
+h2 { font-size: 28px; font-weight: 600; }
+.lead { color: var(--muted); margin-top: 8px; max-width: 620px; }
+
+.steps { display: grid; margin-bottom: 16px; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 32px; }
+#how { counter-reset: s; }
+.step { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+.step::before { counter-increment: s; content: "0" counter(s); font: 500 12px "Geist Mono", monospace; color: var(--dim); }
+.step h3 { font-size: 16px; font-weight: 600; margin: 10px 0 6px; }
+.step p { color: var(--muted); font-size: 14px; }
+
+.diagram { margin-top: 32px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; overflow-x: auto; }
+.diagram pre { font: 13px/1.7 "Geist Mono", monospace; color: var(--muted); }
+.diagram b { color: var(--fg); font-weight: 500; }
+
+table { width: 100%; border-collapse: collapse; margin-top: 28px; font-size: 14px; }
+th, td { text-align: start; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--dim); font-weight: 500; font-size: 12px; }
+td .ok { color: var(--ok); }
+.table-wrap { overflow-x: auto; }
+
+details { border-bottom: 1px solid var(--line); padding: 18px 0; }
+details:first-of-type { margin-top: 20px; }
+summary { cursor: pointer; font-weight: 500; list-style: none; display: flex; justify-content: space-between; }
+summary::after { content: "+"; color: var(--dim); }
+details[open] summary::after { content: "–"; }
+details p, details ol { color: var(--muted); margin-top: 10px; font-size: 15px; }
+details ol { padding-inline-start: 20px; }
+code { font: 13px "Geist Mono", monospace; background: #111; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+
+footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--dim); font-size: 13px; }
+footer p + p { margin-top: 8px; }
+
+@media (max-width: 720px) {
+  .shots, .steps { grid-template-columns: 1fr; }
+  nav .links a:not(.lang) { display: none; }
+  .hero { padding-top: 56px; }
+}
+.pill { font-weight: 500; font-size: 13px; line-height: 1.4; font-family: inherit; }
+.diagram pre, code, .ltr { direction: ltr; unicode-bidi: isolate; text-align: left; }
+main section { padding: 56px 0; }
+.hero.guide { padding: 64px 0 40px; }
+.hero.guide h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.3; }
+.hero.guide p.answer { max-width: 680px; font-size: 17px; }
+.prose p, .prose ul, .prose ol { color: var(--muted); margin-top: 12px; max-width: 680px; }
+.prose ul, .prose ol { padding-inline-start: 20px; }
+.prose li + li { margin-top: 6px; }
+.prose b { color: var(--fg); font-weight: 500; }
+.prose h3 { font-size: 18px; font-weight: 600; margin-top: 32px; }
+.steps { counter-reset: s; }
+a.step { display: block; text-decoration: none; }
+a.step:hover { border-color: #333; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="../"><img src="../../img/mark.svg?v=0.3.0" alt="">Plugd</a>
+    <div class="links">
+      <a href="./">الأدلة</a>
+      <a href="../#faq">أسئلة شائعة</a>
+      <a href="https://github.com/lncch/Plugd">GitHub</a>
+      <a class="lang" href="../../guides/forscan-on-mac.html" lang="en" hreflang="en">English</a>
+    </div>
+  </nav>
+
+  <header class="hero guide">
+    <span class="pill"><b>●</b> دليل · آخر تحديث ديسمبر 2026</span>
+    <h1>كيف تشغّل FORScan على الماك</h1>
+    <p class="answer">FORScan برنامج لنظام ويندوز، وليست له نسخة للماك. لكن يمكنك تشغيل نسخة ويندوز الكاملة منه على الماك عبر Wine، وهو برنامج مجاني يشغّل برامج ويندوز على macOS. يجهّز Plugd برنامج Wine و FORScan بدلًا عنك ويوصل قطعة OBD، فلا تحتاج ويندوز ولا نظامًا وهميًا. يعمل على أجهزة Apple Silicon (من M1 وما بعده) وأجهزة Intel بنظام macOS 12 أو أحدث.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a>
+      <a class="btn" href="./">كل الأدلة</a>
+    </div>
+    <p class="req">تنزيل واحد لأجهزة Apple Silicon و Intel · نظام macOS 12 أو أحدث · مجاني ومفتوح المصدر</p>
+    <p class="req">عبر Homebrew: <code dir="ltr">brew trust --cask lncch/tap/plugd &amp;&amp; brew install --cask lncch/tap/plugd</code></p>
+  </header>
+</div>
+
+<main>
+<section>
+  <div class="wrap prose">
+    <h2>الطرق المتاحة</h2>
+    <p>هناك أربع طرق شائعة لتشغيل FORScan على الماك:</p>
+<ul>
+<li><b>Plugd</b>: مجاني. يجهّز Wine و FORScan بزر واحد، ويربط القطعة بالمنفذ الذي ينتظره FORScan.</li>
+<li><b>نظام ويندوز وهمي</b> (Parallels أو VMware Fusion أو UTM): نسخة كاملة من ويندوز على الماك. برامج مدفوعة، وتحتاج ترخيص ويندوز.</li>
+<li><b>CrossOver</b>: برنامج مدفوع مبني على Wine. تضبط منفذ COM للقطعة بنفسك.</li>
+<li><b>Wine يدويًا</b>: مجاني، لكنه يحتاج أوامر في Terminal وتعديلات في سجل ويندوز (registry).</li>
+</ul>
+<p>تطبيقات FORScan Lite للآيفون والآيباد تقرأ الأعطال والقراءات المباشرة، لكنها لا تغيّر الإعدادات. انظر <a href="forscan-mac-parallels-crossover-wine.html">مقارنة Plugd و Parallels و CrossOver و Wine</a>.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>التجهيز عبر Plugd</h2>
+    <div class="steps"><div class="step"><h3>التنزيل</h3><p><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">نزّل Plugd.dmg</a>، وافتحه، واسحب Plugd إلى مجلد التطبيقات. التطبيق موثّق من Apple ويفتح مثل أي تطبيق آخر.</p></div><div class="step"><h3>اضغط تجهيز</h3><p>على أجهزة Apple Silicon يثبّت Plugd برنامج Rosetta. ثم ينزّل Wine ومثبّت FORScan الرسمي من forscan.org. تقرأ ترخيص FORScan وتوافق عليه بنفسك. يستغرق ذلك دقيقتين تقريبًا ونحو 230 ميغابايت.</p></div><div class="step"><h3>وصّل القطعة</h3><p>قطعة USB يجدها Plugd بنفسه ويربطها بالمنفذ COM1. اقرن قطعة Bluetooth من إعدادات النظام أولًا. ولقطعة Wi-Fi اختر «قطعة Wi-Fi» من الإعدادات ← القطعة في Plugd.</p></div><div class="step"><h3>افتح FORScan</h3><p>اضغط افتح FORScan، وشغّل الإشعال، ثم اتصل من FORScan. مع قطعة Wi-Fi، اجعل نوع الاتصال في FORScan هو WiFi أولًا.</p></div><div class="step"><h3>أضف الترخيص</h3><p>الترخيص المجاني Standard يقرأ الأعطال. تغيير الإعدادات يحتاج ترخيص Extended. انظر <a href="forscan-license-mac.html">دليل الترخيص</a>.</p></div></div>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>أجهزة Apple Silicon: M1 و M2 و M3 و M4</h2>
+    <p>يشغّل Plugd برنامج FORScan بنسخة Intel من Wine عبر Rosetta. و Rosetta أداة من Apple تشغّل تطبيقات Intel على أجهزة Apple Silicon. لا يدخل ويندوز ARM في الأمر، فلا تحتاج تعريفات ARM للقطعة ولا ضبطًا خاصًا للمحاكاة في ويندوز.</p>
+<p>أعلنت Apple أن Rosetta تبقى متاحة بالكامل حتى macOS 27 ثم تصير محدودة. إذا عطّل إصدار قادم من macOS تشغيل FORScan عبر Wine، فستجد ذلك مكتوبًا في <a href="https://github.com/lncch/Plugd">صفحة GitHub</a>.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>أجهزة Intel</h2>
+    <p>يعمل Plugd على أجهزة Intel من macOS 12 Monterey، فتعمل أجهزة أقدم مثل MacBook Air 2015 أيضًا. ولا حاجة إلى Rosetta فيها. أيقونة شريط القوائم والتشغيل عند تسجيل الدخول تحتاج macOS 13 أو أحدث.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>ما يضيفه Plugd</h2>
+    <ul>
+<li>يقرأ أعطال المحرك وجهد البطارية في ثوانٍ، بدون فتح FORScan.</li>
+<li>عدادات مباشرة (دوران المحرك والسرعة والحرارة والوقود وغيرها) و FORScan مغلق.</li>
+<li>مجلد على الماك يراه FORScan كالقرص O:، لمفاتيح الترخيص ونسخ As-Built.</li>
+<li>يعرض نسخ As-Built الاحتياطية، وينبّهك إن لم توجد نسخة.</li>
+<li>يبقي الماك مستيقظًا و FORScan مفتوح، وينبّهك عند ضعف بطارية السيارة.</li>
+</ul>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>الحدود</h2>
+    <ul>
+<li>لا علاقة لـ Plugd بـ FORScan. يحتاج FORScan ترخيصه الخاص من forscan.org.</li>
+<li>القراءة وكتابة As-Built مجرّبتان على سيارة حقيقية واحدة: فورد توروس 2023 مع قطعة ELM327 عبر USB (شريحة CH340).</li>
+<li>قطع Bluetooth و Wi-Fi مدعومة، لكنها لم تُجرَّب على قطعة حقيقية بعد.</li>
+<li>قطع Bluetooth LE فقط وأجهزة J2534 لا تعمل. انظر <a href="forscan-mac-adapter.html">دليل القطع</a>.</li>
+</ul>
+  </div>
+</section>
+<section id="faq">
+  <div class="wrap">
+    <h2>أسئلة</h2>
+    <details>
+      <summary>هل توجد نسخة FORScan للماك؟</summary>
+      <p>لا. برنامج FORScan الكامل لنظام ويندوز. تطبيقات FORScan Lite للآيفون والآيباد تقرأ الأعطال والقراءات المباشرة لكنها لا تغيّر الإعدادات. ويشغّل Plugd نسخة ويندوز من FORScan على الماك عبر Wine.</p>
+    </details>
+    <details>
+      <summary>هل أحتاج ويندوز أو Parallels؟</summary>
+      <p>لا. يستخدم Plugd برنامج Wine، فلا تحتاج ترخيص ويندوز ولا نظامًا وهميًا ولا Boot Camp.</p>
+    </details>
+    <details>
+      <summary>هل يعمل على أجهزة M1 و M2 و M3 و M4؟</summary>
+      <p>نعم. تنزيل واحد يعمل على Apple Silicon و Intel. على Apple Silicon يعمل FORScan عبر Rosetta، ويثبّتها Plugd أثناء التجهيز.</p>
+    </details>
+    <details>
+      <summary>هل Plugd مجاني؟</summary>
+      <p>نعم. Plugd مجاني ومفتوح المصدر بترخيص GPL-3.0. أما ترخيص Extended من FORScan فهو منفصل ويُطلب من <a href="https://forscan.org">forscan.org</a>.</p>
+    </details>
+    <details>
+      <summary>هل أستطيع تغيير الإعدادات (As-Built) من الماك؟</summary>
+      <p>نعم. هي نسخة ويندوز الكاملة من FORScan، مع الإعدادات وتعديل As-Built. احفظ نسخة احتياطية من كل وحدة أولًا وأبقِ الشاحن موصولًا. انظر <a href="forscan-enable-features-mac.html">دليل تغيير الإعدادات</a>.</p>
+    </details>
+    <details>
+      <summary>هل يأتي FORScan مع Plugd؟</summary>
+      <p>لا. ينزّل Plugd المثبّت الرسمي من forscan.org على جهازك. مثبّت FORScan يتعطل داخل Wine حاليًا، فيفكّ Plugd المثبّت نفسه وينسخ ملفاته كما هي.</p>
+    </details>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>أدلة أخرى</h2>
+    <ul><li><a href="forscan-mac-adapter.html">أفضل قطعة OBD لبرنامج FORScan على الماك</a></li><li><a href="forscan-mac-parallels-crossover-wine.html">مقارنة Plugd و Parallels و CrossOver و Wine لبرنامج FORScan</a></li><li><a href="forscan-license-mac.html">ترخيص FORScan Extended على الماك</a></li><li><a href="forscan-enable-features-mac.html">غيّر إعدادات سيارتك فورد عبر FORScan على الماك</a></li></ul>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>FORScan من تطوير Alexey Savin (forscan.org). و Plugd مشروع مستقل، لا علاقة له بـ FORScan أو فورد أو مازدا.</p>
+    <p>من تطوير المؤيد أبو الجدايل · <a href="https://almoayyad.dev">almoayyad.dev</a> · <a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a> · <a href="https://github.com/lncch/Plugd">الكود على GitHub</a> · <a href="https://github.com/sponsors/lncch">ادعم Plugd</a> · <a href="../guides/">الأدلة</a> · <a href="../privacy.html">الخصوصية</a> · <a href="../terms.html">الشروط</a></p>
+    <p>مشاريع أخرى قادمة. تابعني على <a href="https://github.com/lncch">GitHub</a> أو <a href="https://x.com/1lnch">X (@1lnch)</a>.</p>
+  </div>
+</footer>
+</body>
+</html>

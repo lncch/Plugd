@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FORScan on Mac Guides · Plugd</title>
+<meta name="description" content="Guides for running FORScan on a Mac with Plugd: setup on Apple Silicon and Intel, choosing an adapter, licenses, changing settings, and the other ways compared.">
+<link rel="canonical" href="https://plugd.almoayyad.dev/guides/">
+<link rel="alternate" hreflang="en" href="https://plugd.almoayyad.dev/guides/">
+<link rel="alternate" hreflang="ar" href="https://plugd.almoayyad.dev/ar/guides/">
+<link rel="alternate" hreflang="x-default" href="https://plugd.almoayyad.dev/guides/">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://plugd.almoayyad.dev/guides/">
+<meta property="og:title" content="FORScan on Mac Guides · Plugd">
+<meta property="og:description" content="Guides for running FORScan on a Mac with Plugd: setup on Apple Silicon and Intel, choosing an adapter, licenses, changing settings, and the other ways compared.">
+<meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../img/icon.png?v=0.3.2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #000; --fg: #ededed; --muted: #a1a1a1; --dim: #6b6b6b;
+  --line: #1f1f1f; --card: #0a0a0a; --accent: #3b82f6; --ok: #22c55e;
+  --bone: #EDE8DC; --espresso: #3A2618;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.6 Geist, -apple-system, system-ui, sans-serif; }
+a { color: inherit; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+nav { display: flex; align-items: center; justify-content: space-between; height: 64px; border-bottom: 1px solid var(--line); }
+nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; }
+nav .brand img { height: 16px; width: auto; }
+nav .links a { color: var(--muted); text-decoration: none; margin-left: 24px; font-size: 14px; }
+nav .links a:hover { color: var(--fg); }
+
+.hero { padding: 88px 0 56px; text-align: center; }
+.hero-icon { display: block; width: 120px; height: 120px; margin: -12px auto 16px; }
+.pill { display: inline-block; font: 500 12px/1 "Geist Mono", monospace; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; margin-bottom: 28px; }
+.pill b { color: var(--ok); font-weight: 500; }
+h1 { font-size: clamp(36px, 7vw, 64px); line-height: 1.05; letter-spacing: -0.04em; font-weight: 700; }
+.hero p { color: var(--muted); font-size: 18px; max-width: 560px; margin: 20px auto 0; }
+.cta { display: flex; gap: 12px; justify-content: center; margin-top: 36px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 8px; font-weight: 500; font-size: 15px; text-decoration: none; border: 1px solid var(--line); }
+.btn.primary { background: var(--bone); color: var(--espresso); border-color: var(--bone); font-weight: 600; }
+.btn.primary:hover { background: #f5f1e8; }
+.btn:not(.primary):hover { border-color: #333; }
+.req { margin-top: 16px; font-size: 13px; color: var(--dim); }
+
+.shots { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 16px; margin: 24px 0 96px; }
+.shots figure { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.shots img { width: 100%; height: auto; display: block; border-radius: 8px; }
+.shots figcaption { color: var(--dim); font-size: 13px; margin-top: 10px; text-align: center; }
+
+section { padding: 72px 0; border-top: 1px solid var(--line); }
+h2 { font-size: 28px; letter-spacing: -0.02em; font-weight: 600; }
+.lead { color: var(--muted); margin-top: 8px; max-width: 620px; }
+
+.steps { display: grid; margin-bottom: 16px; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 32px; }
+#how { counter-reset: s; }
+.step { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+.step::before { counter-increment: s; content: "0" counter(s); font: 500 12px "Geist Mono", monospace; color: var(--dim); }
+.step h3 { font-size: 16px; font-weight: 600; margin: 10px 0 6px; }
+.step p { color: var(--muted); font-size: 14px; }
+
+.diagram { margin-top: 32px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; overflow-x: auto; }
+.diagram pre { font: 13px/1.7 "Geist Mono", monospace; color: var(--muted); }
+.diagram b { color: var(--fg); font-weight: 500; }
+
+table { width: 100%; border-collapse: collapse; margin-top: 28px; font-size: 14px; }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--dim); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+td .ok { color: var(--ok); }
+.table-wrap { overflow-x: auto; }
+
+details { border-bottom: 1px solid var(--line); padding: 18px 0; }
+details:first-of-type { margin-top: 20px; }
+summary { cursor: pointer; font-weight: 500; list-style: none; display: flex; justify-content: space-between; }
+summary::after { content: "+"; color: var(--dim); }
+details[open] summary::after { content: "–"; }
+details p, details ol { color: var(--muted); margin-top: 10px; font-size: 15px; }
+details ol { padding-left: 20px; }
+code { font: 13px "Geist Mono", monospace; background: #111; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+
+footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--dim); font-size: 13px; }
+footer p + p { margin-top: 8px; }
+
+@media (max-width: 720px) {
+  .shots, .steps { grid-template-columns: 1fr; }
+  nav .links a:not(.lang) { display: none; }
+  .hero { padding-top: 56px; }
+}
+main section { padding: 56px 0; }
+.hero.guide { padding: 64px 0 40px; }
+.hero.guide h1 { font-size: clamp(32px, 5.5vw, 48px); line-height: 1.1; }
+.hero.guide p.answer { max-width: 680px; font-size: 17px; }
+.prose p, .prose ul, .prose ol { color: var(--muted); margin-top: 12px; max-width: 680px; }
+.prose ul, .prose ol { padding-left: 20px; }
+.prose li + li { margin-top: 6px; }
+.prose b { color: var(--fg); font-weight: 500; }
+.prose h3 { font-size: 18px; font-weight: 600; margin-top: 32px; }
+.steps { counter-reset: s; }
+a.step { display: block; text-decoration: none; }
+a.step:hover { border-color: #333; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="../"><img src="../img/mark.svg?v=0.3.0" alt="">Plugd</a>
+    <div class="links">
+      <a href="./">Guides</a>
+      <a href="../#faq">FAQ</a>
+      <a href="https://github.com/lncch/Plugd">GitHub</a>
+      <a class="lang" href="../ar/guides/" lang="ar" hreflang="ar">العربية</a>
+    </div>
+  </nav>
+
+  <header class="hero guide">
+    <span class="pill"><b>●</b> Guide · Updated December 2026</span>
+    <h1>FORScan on Mac guides</h1>
+    <p class="answer">Short, honest guides for Ford, Lincoln and Mazda owners who use a Mac. Each one says what works, what is tested, and where the limits are.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download for Mac</a>
+      <a class="btn" href="https://github.com/lncch/Plugd">★ Star on GitHub</a>
+    </div>
+    <p class="req">One download for Apple Silicon and Intel · macOS 12 or later · Free and open source</p>
+    <p class="req">With Homebrew: <code dir="ltr">brew trust --cask lncch/tap/plugd &amp;&amp; brew install --cask lncch/tap/plugd</code></p>
+  </header>
+</div>
+
+<main>
+<section>
+  <div class="wrap prose">
+    <h2>Guides</h2>
+    <div class="steps"><a class="step" href="forscan-on-mac.html"><h3>How to run FORScan on a Mac</h3><p>The free way to run the full Windows FORScan on an M1 to M4 or Intel Mac.</p></a><a class="step" href="forscan-mac-adapter.html"><h3>The best OBD adapter for FORScan on a Mac</h3><p>Which adapters work on a Mac, and why a wired USB one is the safe pick.</p></a><a class="step" href="forscan-mac-parallels-crossover-wine.html"><h3>Plugd vs Parallels vs CrossOver vs Wine for FORScan</h3><p>Cost, setup and adapter support of the four ways, side by side.</p></a><a class="step" href="forscan-license-mac.html"><h3>FORScan's Extended license on a Mac</h3><p>Get a key for your Mac's hardware ID and load it from drive O:.</p></a><a class="step" href="forscan-enable-features-mac.html"><h3>Change your Ford's settings with FORScan on a Mac</h3><p>What you need, how to back up first, and how to write safely.</p></a></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>FORScan is made by Alexey Savin (forscan.org). Plugd is an independent project, not affiliated with FORScan, Ford or Mazda.</p>
+    <p>Built by Almoayyad Abuljdail · <a href="https://almoayyad.dev">almoayyad.dev</a> · <a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a> · <a href="https://github.com/lncch/Plugd">Source on GitHub</a> · <a href="https://github.com/sponsors/lncch">Support Plugd</a> · <a href="../guides/">Guides</a> · <a href="../privacy.html">Privacy</a> · <a href="../terms.html">Terms</a></p>
+    <p>More projects coming. Follow me on <a href="https://github.com/lncch">GitHub</a> or <a href="https://x.com/1lnch">X (@1lnch)</a>.</p>
+  </div>
+</footer>
+</body>
+</html>

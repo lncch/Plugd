@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enable Hidden Features on Your Ford with FORScan on a Mac</title>
+<meta name="description" content="How to change Ford settings (As-Built) with FORScan from a Mac: what you need, how to back up each module first, and how to write changes safely.">
+<link rel="canonical" href="https://plugd.almoayyad.dev/guides/forscan-enable-features-mac.html">
+<link rel="alternate" hreflang="en" href="https://plugd.almoayyad.dev/guides/forscan-enable-features-mac.html">
+<link rel="alternate" hreflang="ar" href="https://plugd.almoayyad.dev/ar/guides/forscan-enable-features-mac.html">
+<link rel="alternate" hreflang="x-default" href="https://plugd.almoayyad.dev/guides/forscan-enable-features-mac.html">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://plugd.almoayyad.dev/guides/forscan-enable-features-mac.html">
+<meta property="og:title" content="Enable Hidden Features on Your Ford with FORScan on a Mac">
+<meta property="og:description" content="How to change Ford settings (As-Built) with FORScan from a Mac: what you need, how to back up each module first, and how to write changes safely.">
+<meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Can FORScan Lite on an iPhone, iPad or Mac change settings?", "acceptedAnswer": {"@type": "Answer", "text": "No. Configuration and programming are not in FORScan Lite. You need the full Windows FORScan, which Plugd runs on your Mac through Wine."}}, {"@type": "Question", "name": "Can a write break a module?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, if it goes wrong. Save a backup of each module's As-Built data first, keep a battery charger on, and don't change values you don't understand. You use FORScan and Plugd at your own risk."}}, {"@type": "Question", "name": "Do I need the Extended license?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, to change settings. The free Standard license reads codes. forscan.org offers a free 2-month trial of the Extended license."}}, {"@type": "Question", "name": "Does Plugd change what FORScan writes?", "acceptedAnswer": {"@type": "Answer", "text": "No. Plugd passes FORScan's commands to the adapter unchanged. It only sets up FORScan, connects the adapter and helps you keep backups."}}, {"@type": "Question", "name": "Does this work on Lincoln and Mazda?", "acceptedAnswer": {"@type": "Answer", "text": "FORScan works with Ford, Lincoln, Mercury and Mazda. Which settings you can change depends on the car and its modules."}}]}
+</script>
+<link rel="icon" href="../img/icon.png?v=0.3.2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #000; --fg: #ededed; --muted: #a1a1a1; --dim: #6b6b6b;
+  --line: #1f1f1f; --card: #0a0a0a; --accent: #3b82f6; --ok: #22c55e;
+  --bone: #EDE8DC; --espresso: #3A2618;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.6 Geist, -apple-system, system-ui, sans-serif; }
+a { color: inherit; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+nav { display: flex; align-items: center; justify-content: space-between; height: 64px; border-bottom: 1px solid var(--line); }
+nav .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; }
+nav .brand img { height: 16px; width: auto; }
+nav .links a { color: var(--muted); text-decoration: none; margin-left: 24px; font-size: 14px; }
+nav .links a:hover { color: var(--fg); }
+
+.hero { padding: 88px 0 56px; text-align: center; }
+.hero-icon { display: block; width: 120px; height: 120px; margin: -12px auto 16px; }
+.pill { display: inline-block; font: 500 12px/1 "Geist Mono", monospace; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; margin-bottom: 28px; }
+.pill b { color: var(--ok); font-weight: 500; }
+h1 { font-size: clamp(36px, 7vw, 64px); line-height: 1.05; letter-spacing: -0.04em; font-weight: 700; }
+.hero p { color: var(--muted); font-size: 18px; max-width: 560px; margin: 20px auto 0; }
+.cta { display: flex; gap: 12px; justify-content: center; margin-top: 36px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 8px; font-weight: 500; font-size: 15px; text-decoration: none; border: 1px solid var(--line); }
+.btn.primary { background: var(--bone); color: var(--espresso); border-color: var(--bone); font-weight: 600; }
+.btn.primary:hover { background: #f5f1e8; }
+.btn:not(.primary):hover { border-color: #333; }
+.req { margin-top: 16px; font-size: 13px; color: var(--dim); }
+
+.shots { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 16px; margin: 24px 0 96px; }
+.shots figure { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.shots img { width: 100%; height: auto; display: block; border-radius: 8px; }
+.shots figcaption { color: var(--dim); font-size: 13px; margin-top: 10px; text-align: center; }
+
+section { padding: 72px 0; border-top: 1px solid var(--line); }
+h2 { font-size: 28px; letter-spacing: -0.02em; font-weight: 600; }
+.lead { color: var(--muted); margin-top: 8px; max-width: 620px; }
+
+.steps { display: grid; margin-bottom: 16px; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 32px; }
+#how { counter-reset: s; }
+.step { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+.step::before { counter-increment: s; content: "0" counter(s); font: 500 12px "Geist Mono", monospace; color: var(--dim); }
+.step h3 { font-size: 16px; font-weight: 600; margin: 10px 0 6px; }
+.step p { color: var(--muted); font-size: 14px; }
+
+.diagram { margin-top: 32px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; overflow-x: auto; }
+.diagram pre { font: 13px/1.7 "Geist Mono", monospace; color: var(--muted); }
+.diagram b { color: var(--fg); font-weight: 500; }
+
+table { width: 100%; border-collapse: collapse; margin-top: 28px; font-size: 14px; }
+th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--dim); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+td .ok { color: var(--ok); }
+.table-wrap { overflow-x: auto; }
+
+details { border-bottom: 1px solid var(--line); padding: 18px 0; }
+details:first-of-type { margin-top: 20px; }
+summary { cursor: pointer; font-weight: 500; list-style: none; display: flex; justify-content: space-between; }
+summary::after { content: "+"; color: var(--dim); }
+details[open] summary::after { content: "–"; }
+details p, details ol { color: var(--muted); margin-top: 10px; font-size: 15px; }
+details ol { padding-left: 20px; }
+code { font: 13px "Geist Mono", monospace; background: #111; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+
+footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--dim); font-size: 13px; }
+footer p + p { margin-top: 8px; }
+
+@media (max-width: 720px) {
+  .shots, .steps { grid-template-columns: 1fr; }
+  nav .links a:not(.lang) { display: none; }
+  .hero { padding-top: 56px; }
+}
+main section { padding: 56px 0; }
+.hero.guide { padding: 64px 0 40px; }
+.hero.guide h1 { font-size: clamp(32px, 5.5vw, 48px); line-height: 1.1; }
+.hero.guide p.answer { max-width: 680px; font-size: 17px; }
+.prose p, .prose ul, .prose ol { color: var(--muted); margin-top: 12px; max-width: 680px; }
+.prose ul, .prose ol { padding-left: 20px; }
+.prose li + li { margin-top: 6px; }
+.prose b { color: var(--fg); font-weight: 500; }
+.prose h3 { font-size: 18px; font-weight: 600; margin-top: 32px; }
+.steps { counter-reset: s; }
+a.step { display: block; text-decoration: none; }
+a.step:hover { border-color: #333; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="../"><img src="../img/mark.svg?v=0.3.0" alt="">Plugd</a>
+    <div class="links">
+      <a href="./">Guides</a>
+      <a href="../#faq">FAQ</a>
+      <a href="https://github.com/lncch/Plugd">GitHub</a>
+      <a class="lang" href="../ar/guides/forscan-enable-features-mac.html" lang="ar" hreflang="ar">العربية</a>
+    </div>
+  </nav>
+
+  <header class="hero guide">
+    <span class="pill"><b>●</b> Guide · Updated December 2026</span>
+    <h1>Change your Ford's settings with FORScan on a Mac</h1>
+    <p class="answer">You can change your Ford's hidden settings from a Mac with the full Windows FORScan, run through Plugd. You need FORScan's Extended license, an adapter that reaches your car's modules, and a backup of each module before you change it. The FORScan Lite apps for iPhone and iPad can't change settings. Plugd passes FORScan's commands through unchanged, so a write carries the same risk as on Windows.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download for Mac</a>
+      <a class="btn" href="./">All guides</a>
+    </div>
+    <p class="req">One download for Apple Silicon and Intel · macOS 12 or later · Free and open source</p>
+    <p class="req">With Homebrew: <code dir="ltr">brew trust --cask lncch/tap/plugd &amp;&amp; brew install --cask lncch/tap/plugd</code></p>
+  </header>
+</div>
+
+<main>
+<section>
+  <div class="wrap prose">
+    <h2>Before you start</h2>
+    <ul>
+<li><b>Extended license</b> from forscan.org. A free 2-month trial is offered. See <a href="forscan-license-mac.html">the license guide</a>.</li>
+<li><b>An adapter with MS-CAN access</b>, by a switch or on its own. A wired USB adapter is best for writing. See <a href="forscan-mac-adapter.html">the adapter guide</a>.</li>
+<li><b>A battery charger on the car.</b> Plugd warns you when the battery is under 12.4 V.</li>
+<li><b>Your Mac on power, lid open.</b> Plugd keeps the Mac awake while FORScan is open, but closing a MacBook's lid still sleeps it.</li>
+<li><b>A known change for your exact model and year.</b> Owner forums often share lists. Don't change values you don't understand.</li>
+</ul>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>Make a change</h2>
+    <div class="steps"><div class="step"><h3>Connect</h3><p>Open FORScan from Plugd, turn the ignition on, and connect to the car.</p></div><div class="step"><h3>Back up</h3><p>In FORScan's configuration and programming page, save the As-Built data of each module you plan to change. Save it to drive O:, so Plugd lists it by date and car.</p></div><div class="step"><h3>Change one thing</h3><p>Change one setting at a time. It makes it easy to tell what worked.</p></div><div class="step"><h3>Write and check</h3><p>Write the change and follow FORScan's steps, like turning the ignition off and on. Then check it in the car.</p></div><div class="step"><h3>Undo if needed</h3><p>If something is wrong, load the backup for that module and write it back.</p></div></div>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>What owners change</h2>
+    <p>Owners use FORScan for things like turning off auto start-stop by default, changing how daytime running lights work, opening all windows from the key fob, or turning on features their car has the hardware for. What is possible depends on your model, year and modules. FORScan can't add a feature your car has no hardware for.</p>
+<p>Our own test: on a 2023 Ford Taurus (Middle East), we added features with Plugd and FORScan and confirmed them in the car.</p>
+  </div>
+</section>
+<section id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <details>
+      <summary>Can FORScan Lite on an iPhone, iPad or Mac change settings?</summary>
+      <p>No. Configuration and programming are not in FORScan Lite. You need the full Windows FORScan, which Plugd runs on your Mac through Wine.</p>
+    </details>
+    <details>
+      <summary>Can a write break a module?</summary>
+      <p>Yes, if it goes wrong. Save a backup of each module's As-Built data first, keep a battery charger on, and don't change values you don't understand. You use FORScan and Plugd at your own risk.</p>
+    </details>
+    <details>
+      <summary>Do I need the Extended license?</summary>
+      <p>Yes, to change settings. The free Standard license reads codes. forscan.org offers a free 2-month trial of the Extended license.</p>
+    </details>
+    <details>
+      <summary>Does Plugd change what FORScan writes?</summary>
+      <p>No. Plugd passes FORScan's commands to the adapter unchanged. It only sets up FORScan, connects the adapter and helps you keep backups.</p>
+    </details>
+    <details>
+      <summary>Does this work on Lincoln and Mazda?</summary>
+      <p>FORScan works with Ford, Lincoln, Mercury and Mazda. Which settings you can change depends on the car and its modules.</p>
+    </details>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>More guides</h2>
+    <ul><li><a href="forscan-on-mac.html">How to run FORScan on a Mac</a></li><li><a href="forscan-mac-adapter.html">The best OBD adapter for FORScan on a Mac</a></li><li><a href="forscan-mac-parallels-crossover-wine.html">Plugd vs Parallels vs CrossOver vs Wine for FORScan</a></li><li><a href="forscan-license-mac.html">FORScan's Extended license on a Mac</a></li></ul>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>FORScan is made by Alexey Savin (forscan.org). Plugd is an independent project, not affiliated with FORScan, Ford or Mazda.</p>
+    <p>Built by Almoayyad Abuljdail · <a href="https://almoayyad.dev">almoayyad.dev</a> · <a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a> · <a href="https://github.com/lncch/Plugd">Source on GitHub</a> · <a href="https://github.com/sponsors/lncch">Support Plugd</a> · <a href="../guides/">Guides</a> · <a href="../privacy.html">Privacy</a> · <a href="../terms.html">Terms</a></p>
+    <p>More projects coming. Follow me on <a href="https://github.com/lncch">GitHub</a> or <a href="https://x.com/1lnch">X (@1lnch)</a>.</p>
+  </div>
+</footer>
+</body>
+</html>
