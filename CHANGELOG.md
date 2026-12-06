@@ -3,6 +3,17 @@
 Plugd shows the newest section in its update window and in "What's New" after an update.
 Keep each line plain text, one change per "- " line.
 
+## 0.4.0
+- Compare two As-Built backups and see which settings changed: Files & backups > Compare Backups.
+- Engine codes: 98 Ford-only codes (P1xxx) now say what they mean, marked "Ford:". They are hidden for a Mazda.
+- Engine codes remember when each code first showed up on your car, and on how many days. Forget Code History clears it.
+- Plugd warns you when the car battery is low, in the menu bar and on Home.
+- Before FORScan opens, Plugd reminds you to save an As-Built backup until you have one. You can turn it off in Settings.
+- Remove never deletes your files and backups folder.
+- Clicking Open FORScan twice no longer starts FORScan twice.
+- Problem reports now keep the end of FORScan's log. Before, most of it could be cut off.
+- Clicking Send on a report no longer freezes the window.
+
 ## 0.3.9
 - Report a problem from Plugd in one click: Help > Report a Problem. No email or account needed. Plugd removes your VIN, license key and hardware id before sending.
 - When Set Up fails or Plugd shows an error, a "Report This Problem" button fills in the report for you.

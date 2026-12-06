@@ -135,8 +135,8 @@ struct WhatsNewSheet: View {
 
 /// The What's New pages. Change `version` and the pages together with each update that has something to show.
 enum WhatsNew {
-    static let version = "0.3.9"
-    enum Page: CaseIterable { case report, worked, fixes }
+    static let version = "0.4.0"
+    enum Page: CaseIterable { case compare, codes, safety }
 }
 
 /// One page: a picture drawn by Plugd's own views, a title and one line.
@@ -161,17 +161,17 @@ private struct WhatsNewPage: View {
 
     private var title: String {
         switch page {
-        case .report: "Report a problem in one click"
-        case .worked: "Did it work?"
-        case .fixes: "Fewer dead ends"
+        case .compare: "Compare two backups"
+        case .codes: "Ford code meanings"
+        case .safety: "Safer changes"
         }
     }
 
     private var detail: String {
         switch page {
-        case .report: "Write what went wrong and click Send. No email or account needed. Plugd removes your VIN, license key and hardware id first."
-        case .worked: "After FORScan first connects to your car, Plugd asks once. Your answer shows other owners which cars work. You can turn it off in Settings."
-        case .fixes: "A failed Set Up step stays red, with a button to report it. Update and Remove now wait until FORScan is closed."
+        case .compare: "See which settings changed between two As-Built backups. Open Files & backups and click Compare Backups."
+        case .codes: "Plugd now explains 98 Ford-only codes, and shows when it first saw each code on your car."
+        case .safety: "Plugd warns you when the car battery is low, and reminds you to save a backup before FORScan opens."
         }
     }
 
@@ -182,32 +182,38 @@ private struct WhatsNewPage: View {
 
     @ViewBuilder private var picture: some View {
         switch page {
-        case .report:
-            VStack(alignment: .leading, spacing: 10) {
-                Text("What went wrong?").font(.caption).foregroundStyle(.secondary)
-                Text("FORScan says it can't find the adapter.").font(.callout)
-                    .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.background, in: RoundedRectangle(cornerRadius: 6))
-                HStack {
-                    Label("VIN and license key removed", systemImage: "lock.fill").font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    chip("Send")
+        case .compare:
+            VStack(alignment: .leading, spacing: 8) {
+                Text(String(format: L("Module %@"), "726")).font(.callout.weight(.medium))
+                HStack(spacing: 10) {
+                    Text(verbatim: "726-01-01").font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+                    Text("Before").font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: "2A04 0D40").font(.system(.callout, design: .monospaced))
+                }
+                HStack(spacing: 10) {
+                    Text(verbatim: "726-01-01").font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+                    Text("After").font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: "2A04 4D40").font(.system(.callout, design: .monospaced)).foregroundStyle(Color.accentColor)
                 }
             }
-            .frame(maxWidth: 300)
-        case .worked:
-            VStack(spacing: 12) {
-                Image(systemName: "car.fill").font(.system(size: 30)).foregroundStyle(Color.accentColor)
-                Text("Did FORScan connect to your \("Ford Focus (2018)")?").font(.callout.weight(.medium))
-                HStack { chip("No"); chip("Yes, It Worked") }
+            .frame(maxWidth: 300, alignment: .leading)
+        case .codes:
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Text(verbatim: "P1131").font(.system(.body, design: .monospaced).weight(.semibold))
+                    chip("New")
+                }
+                Text(String(format: L("Ford: %@"), L(DTC.fordMeanings["P1131"] ?? ""))).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-        case .fixes:
-            VStack(alignment: .leading, spacing: 10) {
-                StepRow(title: "Rosetta", detail: "Apple's tool to run Intel apps", state: .done)
-                StepRow(title: "Wine", detail: "", state: .failed("Wine did not start"))
-                HStack { Spacer(); chip("Report This Problem") }
+            .frame(maxWidth: 300, alignment: .leading)
+        case .safety:
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Car battery is low. Put a charger on before you change any settings.", systemImage: "bolt.fill")
+                Label("No As-Built backup yet. Save one before you change any setting.", systemImage: "exclamationmark.triangle.fill")
             }
-            .frame(maxWidth: 300)
+            .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 300, alignment: .leading)
         }
     }
 }
