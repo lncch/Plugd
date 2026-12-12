@@ -623,9 +623,7 @@ struct HomePage: View {
         }
         ForscanCard()
         if !engine.hasConnected && !hideHowTo {
-            GuideCard(title: "How to connect", icon: "car.fill", steps: [
-                "Plug the adapter into the car, under the dashboard, then connect it to your Mac.",
-                "Turn the ignition on. The engine can stay off. If the adapter has a switch, set it to HS.",
+            GuideCard(title: "How to connect", icon: "car.fill", steps: connectFirstSteps + [
                 "Click Open FORScan above.",
                 "In the FORScan window, click Connect at the bottom.",
             ], onClose: { hideHowTo = true })
@@ -760,10 +758,10 @@ struct WelcomeView: View {
     private var needs: some View {
         VStack(alignment: .leading, spacing: 22) {
             Text("What you need").font(.largeTitle.weight(.bold))
-            WelcomeRow(icon: "cable.connector", title: "A USB, Bluetooth or Wi-Fi OBD adapter",
-                       detail: "An ELM327 with an HS/MS switch works. It plugs in under the dashboard.")
+            WelcomeRow(icon: "cable.connector", title: "An OBD adapter",
+                       detail: "A small plug that lets your Mac talk to the car. It can use USB, Bluetooth or Wi-Fi. USB is the simplest.")
             WelcomeRow(icon: "car.fill", title: "A Ford, Lincoln or Mazda",
-                       detail: "Turn the ignition on. The engine can stay off.")
+                       detail: "Turn the ignition on when you connect. The engine can stay off.")
             WelcomeRow(icon: "key.fill", title: "A FORScan license",
                        detail: "Reading works without one. To change settings, get a free Extended license at forscan.org.")
             Link("Which adapter do I need?", destination: Links.adapters).font(.callout)
@@ -775,7 +773,7 @@ struct WelcomeView: View {
             Text("How it works").font(.largeTitle.weight(.bold))
             WelcomeRow(icon: "1.circle.fill", title: "Set up once", detail: "Plugd downloads FORScan and what it needs. About 2 minutes.")
             WelcomeRow(icon: "2.circle.fill", title: "Plug in and open FORScan", detail: "Plugd finds your adapter and connects FORScan to it.")
-            WelcomeRow(icon: "3.circle.fill", title: "Back up before you change anything", detail: "Save an As-Built backup. Plugd keeps it safe and shows it under Files.")
+            WelcomeRow(icon: "3.circle.fill", title: "Back up before you change anything", detail: "FORScan can save a copy of your car's settings. Plugd keeps it safe, so you can undo a change.")
         }
     }
 }
@@ -806,11 +804,16 @@ let adapterHelpSteps = [
     "Still not found? Click Help > Report a Problem and write which adapter you have.",
 ]
 
+/// The first three steps of connecting: Home's "How to connect" and Guide's "Connect to your car" share them.
+let connectFirstSteps = [
+    "Plug the adapter into the car. The socket is under the dashboard, on the driver's side.",
+    "Connect the adapter to your Mac: plug in its USB cable, or pair it in System Settings > Bluetooth.",
+    "Turn the ignition on: press the Start button without the brake, or turn the key to ON. If the adapter has an HS/MS switch, set it to HS.",
+]
+
 struct GuidePage: View {
     var body: some View {
-        GuideCard(title: "Connect to your car", icon: "car.fill", steps: [
-            "Plug the adapter into the OBD port under the dashboard, then into your Mac.",
-            "Turn the ignition on. Set the adapter switch to HS.",
+        GuideCard(title: "Connect to your car", icon: "car.fill", steps: connectFirstSteps + [
             "On Home, click Open FORScan. In FORScan, click Connect at the bottom.",
             "If FORScan asks you to switch to MS or HS, flip the switch and click OK.",
         ])
@@ -824,12 +827,12 @@ struct GuidePage: View {
         GuideCard(title: "Load a license key", icon: "key.fill", steps: [
             "Drop the .key file on the Plugd window.",
             "In FORScan, open About (the i button) and click Load key.",
-            "Pick the key on drive O:. You do this once; the key stays.",
+            "Pick the key on drive O:, which is your Plugd folder on the Mac. You do this once; the key stays.",
         ])
         GuideCard(title: "Back up before a change", icon: "externaldrive", steps: [
             "Connect, then open Configuration and programming.",
-            "Pick the module you will change (for example BCM) and start its As-Built format.",
-            "Click Save and choose drive O:. The backup shows up under Files & backups.",
+            "Pick the module you will change, for example BCM. A module is one of the car's small computers. Open its As-Built format, which is the module's saved settings.",
+            "Click Save and choose drive O:. That is your Plugd folder on the Mac. The backup shows up under Files & backups.",
         ])
         GuideCard(title: "Change a setting", icon: "slider.horizontal.3", steps: [
             "You need FORScan's Extended license. Back up the module first.",
@@ -902,21 +905,23 @@ struct SetupPanel: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Set up FORScan on this Mac").font(.title3.weight(.semibold))
-                Text("One time, about 2 minutes and a 230 MB download. You will read and accept FORScan's license. macOS may ask for your password to install Rosetta.")
+                Text("Plugd does this for you, once. It takes about 2 minutes and downloads 230 MB. You only read and accept FORScan's license. Your Mac may ask for its password; that is normal.")
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 12) {
                 #if arch(arm64)  // Intel Macs run Wine directly; Rosetta is only for Apple Silicon.
-                StepRow(title: "Rosetta", detail: "Apple's tool to run Intel apps", state: engine.rosetta)
+                StepRow(title: "Rosetta", detail: "A free tool from Apple that FORScan needs on this Mac", state: engine.rosetta)
                 #endif
-                StepRow(title: "Wine", detail: "Runs Windows programs (190 MB download)", state: engine.wine)
+                StepRow(title: "Wine", detail: "Lets your Mac run FORScan (190 MB download)", state: engine.wine)
                 StepRow(title: "FORScan", detail: "Downloaded from forscan.org", state: engine.forscan)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
             if !engine.busy, let failure = Engine.setupFailure(engine.setupSteps) {
+                Text("Check your internet connection, then click Set Up again. If it still fails, click Report This Problem and I'll look into it.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button("Report This Problem") { engine.prompt = .report(failure) }
             }
             Button {
@@ -1000,7 +1005,7 @@ struct ForscanCard: View {
                     .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
             if let chip = engine.driverMissing {
-                Text("macOS sees the adapter but has no driver for its \(chip) chip. Install the driver, then unplug the adapter and plug it in again.")
+                Text("Your Mac needs a small free program, called a driver, to use this adapter (\(chip) chip). Install it, then unplug the adapter and plug it in again.")
                     .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                 if let url = Engine.driverURL(chip) { Link("Get the \(chip) driver", destination: url).font(.caption) }
             } else if engine.port == nil, Settings.adapterPort == Settings.wifiChoice {
@@ -1287,7 +1292,7 @@ struct FilesCard: View {
             HStack(spacing: 6) {
                 Label("Files for FORScan", systemImage: "folder").font(.body.weight(.medium))
                 Spacer()
-                Text("\(engine.files.count) \(L(engine.files.count == 1 ? "file" : "files")) · \(engine.backups.count) \(L(engine.backups.count == 1 ? "backup" : "backups"))" as String)
+                Text(String(format: L("Files: %lld"), engine.files.count) + " · " + String(format: L("Backups: %lld"), engine.backups.count))
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
             Text("Drop files anywhere on this window, or use Add Files.")

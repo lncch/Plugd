@@ -17,7 +17,7 @@
 <meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "هل Plugd مجرد Wine؟", "acceptedAnswer": {"@type": "Answer", "text": "يستخدم Plugd برنامج Wine، وهو الأساس نفسه الذي بُني عليه CrossOver. ويضيف التجهيز، وربط منفذ القطعة، والقرص O:، والتحقق من النسخ الاحتياطية، وقارئ أعطال المحرك، وعدادات مباشرة."}}, {"@type": "Question", "name": "هل أستطيع إبقاء Parallels واستخدام Plugd أيضًا؟", "acceptedAnswer": {"@type": "Answer", "text": "نعم، هما منفصلان. فقط لا تفتح FORScan في الاثنين معًا على القطعة نفسها. برنامج واحد فقط يستطيع استخدام القطعة في الوقت نفسه."}}, {"@type": "Question", "name": "هل يعمل مفتاح FORScan من ويندوز أو Parallels في Plugd؟", "acceptedAnswer": {"@type": "Answer", "text": "فقط إذا تطابق رقم الجهاز (hardware ID)، وغالبًا لا يتطابق. افحص رقم الجهاز في صفحة About في FORScan داخل Plugd واطلب مفتاحًا له. انظر دليل الترخيص."}}, {"@type": "Question", "name": "أي طريقة أسرع في التجهيز؟", "acceptedAnswer": {"@type": "Answer", "text": "Plugd: نزّله، واضغط تجهيز (دقيقتان تقريبًا ونحو 230 ميغابايت)، ووصّل القطعة، واضغط افتح FORScan. يستغرق Parallels وقتًا أطول لأنك تثبّت ويندوز أولًا."}}, {"@type": "Question", "name": "هل Plugd من صنع FORScan أو فورد؟", "acceptedAnswer": {"@type": "Answer", "text": "لا. Plugd مشروع مستقل ومفتوح المصدر. و FORScan من تطوير Alexey Savin وله ترخيصه الخاص."}}]}
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "هل Plugd مجرد Wine؟", "acceptedAnswer": {"@type": "Answer", "text": "يستخدم Plugd برنامج Wine، وهو الأساس نفسه الذي بُني عليه CrossOver. ويضيف التجهيز، وربط منفذ القطعة، والقرص O:‎، والتحقق من النسخ الاحتياطية، وقارئ أعطال المحرك، وعدادات مباشرة."}}, {"@type": "Question", "name": "هل أستطيع إبقاء Parallels واستخدام Plugd أيضًا؟", "acceptedAnswer": {"@type": "Answer", "text": "نعم، هما منفصلان. فقط لا تفتح FORScan في الاثنين معًا على القطعة نفسها. برنامج واحد فقط يستطيع استخدام القطعة في الوقت نفسه."}}, {"@type": "Question", "name": "هل يعمل مفتاح FORScan من ويندوز أو Parallels في Plugd؟", "acceptedAnswer": {"@type": "Answer", "text": "فقط إذا تطابق رقم الجهاز (hardware ID)، وغالبًا لا يتطابق. افحص رقم الجهاز في صفحة About في FORScan داخل Plugd واطلب مفتاحًا له. انظر دليل الترخيص."}}, {"@type": "Question", "name": "أي طريقة أسرع في التجهيز؟", "acceptedAnswer": {"@type": "Answer", "text": "Plugd: نزّله، واضغط تجهيز (دقيقتان تقريبًا ونحو 230 ميغابايت)، ووصّل القطعة، واضغط افتح FORScan. يستغرق Parallels وقتًا أطول لأنك تثبّت ويندوز أولًا."}}, {"@type": "Question", "name": "هل Plugd من صنع FORScan أو فورد؟", "acceptedAnswer": {"@type": "Answer", "text": "لا. Plugd مشروع مستقل ومفتوح المصدر. و FORScan من تطوير Alexey Savin وله ترخيصه الخاص."}}]}
 </script>
 <link rel="icon" href="../../img/icon.png?v=0.3.2">
 <style>
@@ -160,7 +160,7 @@ a.step:hover { border-color: #333; }
 <li>يثبّت Rosetta على Apple Silicon، وينزّل Wine ومثبّت FORScan الرسمي.</li>
 <li>يفكّ مثبّت FORScan، الذي يتعطل داخل Wine حاليًا، وينسخ ملفاته كما هي.</li>
 <li>يجد القطعة ويربطها بالمنفذ COM1، ويعيد الربط عند تغيّر اسم المنفذ.</li>
-<li>يشارك مجلدًا كالقرص O: لمفاتيح الترخيص ونسخ As-Built.</li>
+<li>يشارك مجلدًا كالقرص O:‎ لمفاتيح الترخيص ونسخ As-Built.</li>
 <li>يقرأ أعطال المحرك ويعرض عدادات مباشرة و FORScan مغلق.</li>
 </ul>
   </div>
@@ -170,7 +170,7 @@ a.step:hover { border-color: #333; }
     <h2>أسئلة</h2>
     <details>
       <summary>هل Plugd مجرد Wine؟</summary>
-      <p>يستخدم Plugd برنامج Wine، وهو الأساس نفسه الذي بُني عليه CrossOver. ويضيف التجهيز، وربط منفذ القطعة، والقرص O:، والتحقق من النسخ الاحتياطية، وقارئ أعطال المحرك، وعدادات مباشرة.</p>
+      <p>يستخدم Plugd برنامج Wine، وهو الأساس نفسه الذي بُني عليه CrossOver. ويضيف التجهيز، وربط منفذ القطعة، والقرص O:‎، والتحقق من النسخ الاحتياطية، وقارئ أعطال المحرك، وعدادات مباشرة.</p>
     </details>
     <details>
       <summary>هل أستطيع إبقاء Parallels واستخدام Plugd أيضًا؟</summary>

@@ -6,6 +6,7 @@ Keep each line plain text, one change per "- " line.
 ## 0.4.1
 - Set Up no longer stops when a download is cut off. It tries again and continues where it stopped.
 - Home shows how to connect to your car, step by step, until FORScan connects for the first time.
+- Set Up, Home and the guide now use simpler words and say what to do next. The Arabic text is clearer too.
 - How to use now explains how to read and clear engine codes, and how to change a setting.
 - Plugd finds any USB adapter that shows up as a serial port, whatever its name. If it misses yours, pick it from a list on Home.
 - Bluetooth adapters get more time to answer, and a second try.
