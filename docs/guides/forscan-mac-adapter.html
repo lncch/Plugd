@@ -123,7 +123,7 @@ a.step:hover { border-color: #333; }
   <header class="hero guide">
     <span class="pill"><b>●</b> Guide · Updated December 2026</span>
     <h1>The best OBD adapter for FORScan on a Mac</h1>
-    <p class="answer">On a Mac, a wired USB adapter is the safest choice for FORScan, more so if you plan to change settings. macOS shows it as a serial port, and Plugd maps it to COM1, the port FORScan expects. Bluetooth Classic and Wi-Fi adapters are supported but not tested with a real adapter yet. Bluetooth LE only adapters and J2534 tools don't work with Plugd.</p>
+    <p class="answer">On a Mac, a wired USB adapter is the safest choice for FORScan, more so if you plan to change settings. macOS shows it as a serial port, and Plugd maps it to COM1, the port FORScan expects. Bluetooth Classic adapters work for some users. Wi-Fi ones are supported but not confirmed yet. Bluetooth LE only adapters and J2534 tools don't work with Plugd.</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download for Mac</a>
       <a class="btn" href="./">All guides</a>
@@ -137,7 +137,7 @@ a.step:hover { border-color: #333; }
 <section>
   <div class="wrap prose">
     <h2>What works</h2>
-    <div class="table-wrap"><table><thead><tr><th>Adapter</th><th>With Plugd</th></tr></thead><tbody><tr><td>USB ELM327 with CH340 chip</td><td><span class="ok">✓</span> Tested: reads and As-Built writes on a 2023 Ford Taurus</td></tr><tr><td>USB with FTDI, CP210x or PL2303 chip (OBDLink EX, vLinker FS USB)</td><td>Should work, not tested yet</td></tr><tr><td>Bluetooth Classic, like the OBDLink MX+</td><td>Supported since 0.3.5, not tested yet</td></tr><tr><td>Wi-Fi ELM327</td><td>Supported since 0.3.8, not tested yet</td></tr><tr><td>Bluetooth LE only</td><td>No. macOS gives them no serial port</td></tr><tr><td>J2534 tools (VCM II, VXDIAG)</td><td>No. They need Windows drivers</td></tr></tbody></table></div><p>Tried an adapter that isn't tested yet? Plugd asks once after FORScan connects, or <a href="https://github.com/lncch/Plugd/issues">open an issue</a>.</p>
+    <div class="table-wrap"><table><thead><tr><th>Adapter</th><th>With Plugd</th></tr></thead><tbody><tr><td>USB ELM327 with CH340 chip</td><td><span class="ok">✓</span> Tested: reads and As-Built writes on a 2023 Ford Taurus</td></tr><tr><td>USB with FTDI chip, like the OBDLink EX</td><td><span class="ok">✓</span> Works for users (9 reports)</td></tr><tr><td>USB with CP210x, PL2303 or another chip</td><td>Plugd finds any USB serial port. No reports yet.</td></tr><tr><td>Bluetooth Classic, like the OBDLink MX+</td><td>Works for some users (2 reports)</td></tr><tr><td>Wi-Fi ELM327</td><td>Supported since 0.3.8, not confirmed yet</td></tr><tr><td>Bluetooth LE only</td><td>Not yet. macOS gives them no serial port</td></tr><tr><td>J2534 tools (VCM II, VXDIAG)</td><td>No. They need Windows drivers</td></tr></tbody></table></div><p>Tried an adapter that isn't tested yet? Plugd asks once after FORScan connects, or <a href="https://github.com/lncch/Plugd/issues">open an issue</a>.</p>
   </div>
 </section>
 <section>

@@ -41,24 +41,29 @@ extension Engine {
         if wasRunning && !running {
             readLicense()
             askIfItWorked()
+            checkConnected()
             Task { await probeAdapter() }
         }
     }
 
     /// Reads the adapter's ELM version and the car's battery voltage.
     func probeAdapter() async {
+        // Plugd's own use of the port would look like another program: no lsof check then.
+        guard let port, !running, !serialBusy, !busy else { return }
         portHeld = Self.portHeld(port)
-        guard let port, canUseAdapter else { return }
+        guard canUseAdapter else { return }
         serialBusy = true
         defer { serialBusy = false }
         let info = await Task.detached { ELM.probe(port) }.value
+        guard self.port == port else { return }   // the adapter changed while it answered
         adapter = info
         say(info.map { "Adapter: \($0.version), battery \($0.volts ?? "?")" } ?? "Adapter at \(port) did not answer")
     }
 
     func checkCodes() async {
+        guard let port, !running, !serialBusy, !busy else { return }   // Plugd's own use of the port: no lsof check
         portHeld = Self.portHeld(port)
-        guard let port, canUseAdapter else { return }
+        guard canUseAdapter else { return }
         serialBusy = true
         defer { serialBusy = false }
         codes = .checking
@@ -70,6 +75,8 @@ extension Engine {
             let car = log.flatMap { try? Data(contentsOf: $0) }.flatMap { Engine.carLabel(log: String(decoding: $0, as: UTF8.self)) }
             return (r.codes, r.freeze, r.readiness, car)
         }.value
+        // The adapter was unplugged or changed meanwhile: drop the answer, and don't leave "checking" up.
+        guard self.port == port else { if codes == .checking { codes = nil }; return }
         codes = result
         freeze = frame
         readiness = ready
@@ -188,12 +195,15 @@ extension Engine {
 
     /// Clears the engine's codes, then reads them again so the page shows what the car says now.
     func clearCodes() async {
+        guard let port, !running, !serialBusy, !busy else { return }   // Plugd's own use of the port: no lsof check
         portHeld = Self.portHeld(port)
-        guard let port, canUseAdapter else { return }
+        guard canUseAdapter else { return }
         serialBusy = true
         codes = .checking
         let error = await Task.detached { ELM.clearCodes(port) }.value
         serialBusy = false
+        // The adapter changed meanwhile: drop the answer, and don't leave "checking" up.
+        guard self.port == port else { if codes == .checking { codes = nil }; return }
         say(error.map { "Clear codes: \($0)" } ?? "Engine codes cleared")
         if let error {
             codes = .failed(error)
@@ -213,7 +223,22 @@ extension Engine {
     nonisolated static func portHeld(_ port: String?) -> Bool {
         // The test emulator (PLUGD_PORT) always holds its own pty open, so skip the check there.
         guard let port, port.hasPrefix("/dev/"), ProcessInfo.processInfo.environment["PLUGD_PORT"] == nil else { return false }
-        return !shell("/usr/sbin/lsof", ["-t", port]).out.isEmpty
+        let r = shell("/usr/sbin/lsof", ["-w", "-t", port])
+        return lsofHeld(code: r.code, out: r.out)
+    }
+
+    /// lsof exits 0 when a process has the port open, 1 when none does. Its warnings go to the same output,
+    /// so only lines that are process ids count.
+    nonisolated static func lsofHeld(code: Int32, out: String) -> Bool {
+        code == 0 && out.split(whereSeparator: \.isNewline).contains { Int($0) != nil }
+    }
+
+    static func portHeldSelfTest() -> [String] {
+        var fails: [String] = []
+        if lsofHeld(code: 1, out: "lsof: usage: lsof [-?hlnNOPRstUvVX] [-A A] [-c c] [-d s] [-F f] [-g [s]] [-i [i]] [-k k] [-m m]") { fails.append("lsof usage text counted as held") }
+        if lsofHeld(code: 1, out: "") { fails.append("empty lsof answer counted as held") }
+        if !lsofHeld(code: 0, out: "1234\n") { fails.append("lsof pid not counted as held") }
+        return fails
     }
 
     /// The USB-serial chip inside the adapter, from its USB vendor id.
@@ -243,7 +268,8 @@ extension Engine {
     /// An adapter chip is on USB but macOS made no serial port for it: its driver is missing.
     /// The chip has to be seen on two polls in a row, because the port shows up a moment after the plug goes in.
     func checkDriver() {
-        guard port == nil else {
+        // A Wi-Fi choice has no USB adapter to look for: never show a driver warning for it.
+        guard port == nil, Settings.adapterPort != Settings.wifiChoice else {
             if driverMissing != nil { driverMissing = nil }
             chipWithoutPort = nil
             return
@@ -251,7 +277,7 @@ extension Engine {
         Task {
             let fake = ProcessInfo.processInfo.environment["PLUGD_USB_CHIP"]   // test hook
             let seen = fake != nil ? fake : await Task.detached { Self.usbChip() }.value
-            guard port == nil else { return }
+            guard port == nil, Settings.adapterPort != Settings.wifiChoice else { return }
             let missing = seen != nil && seen == chipWithoutPort ? seen : nil
             if driverMissing != missing { driverMissing = missing }
             chipWithoutPort = seen
@@ -351,6 +377,8 @@ extension Engine {
             say("FORScan updated to \(latestVersion ?? "the latest version")")
         } catch {
             say("Update stopped: \(error.localizedDescription)")
+            // A declined license leaves the step at waiting: that is a choice, not an error to show.
+            if forscan != .waiting { showError(String(format: L("FORScan was not updated: %@"), error.localizedDescription)) }
         }
     }
 
@@ -377,7 +405,7 @@ extension Engine {
     /// "[Ford Vehicle] Ford Mondeo EVOS … ( 2021 MY ), VIN: 1FA*********23456", with the VIN already masked.
     nonisolated static func carLabel(log: String) -> String? {
         for line in log.split(whereSeparator: \.isNewline).reversed() {
-            guard let v = line.range(of: " Vehicle] "), let vin = line.range(of: ", VIN: ", options: .backwards),
+            guard !isDemoCar(line), let v = line.range(of: " Vehicle] "), let vin = line.range(of: ", VIN: ", options: .backwards),
                   v.upperBound <= vin.lowerBound else { continue }
             let model = line[v.upperBound..<vin.lowerBound].split(separator: " ").prefix(2).joined(separator: " ")
             let tail = line[vin.upperBound...].trimmingCharacters(in: .whitespaces).suffix(5)
@@ -386,10 +414,16 @@ extension Engine {
         return nil
     }
 
+    /// FORScan's demo car has a VIN ending in "*" ("FOR*********"). A real masked VIN ends in digits or letters.
+    nonisolated static func isDemoCar(_ line: Substring) -> Bool {
+        guard let vin = line.range(of: ", VIN: ", options: .backwards) else { return false }
+        return line[vin.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("*")
+    }
+
     /// Model (first 2 words, as in `carLabel`) and model year of the last car in FORScan's log. Never the VIN.
     nonisolated static func carInfo(log: String) -> CarInfo? {
         for line in log.split(whereSeparator: \.isNewline).reversed() {
-            guard let v = line.range(of: " Vehicle] "), let vin = line.range(of: ", VIN: ", options: .backwards),
+            guard !isDemoCar(line), let v = line.range(of: " Vehicle] "), let vin = line.range(of: ", VIN: ", options: .backwards),
                   v.upperBound <= vin.lowerBound else { continue }
             let car = line[v.upperBound..<vin.lowerBound]
             let model = car.split(separator: " ").prefix(2).joined(separator: " ")
@@ -408,6 +442,13 @@ extension Engine {
         if carInfo(log: log) != CarInfo(model: "Ford Mondeo", year: "2021") { fails.append("carInfo \(String(describing: carInfo(log: log)))") }
         if carInfo(log: "no car here\n") != nil { fails.append("carInfo without a car") }
         if carInfo(log: "[Mazda Vehicle] Mazda 3 Skyactiv, VIN: JM1*********12345\n") != CarInfo(model: "Mazda 3", year: nil) { fails.append("carInfo without a year") }
+        // FORScan's demo car (VIN "FOR*********") is never a real car: it is skipped, and an earlier real car is still found.
+        let real = "[Ford Vehicle] Ford Mondeo EVOS EcoBoost 2.0L 2023 ( 2021 MY ), VIN: 1FA*********23456\r\n"
+        let demo = "[Ford Vehicle] Ford Focus Zetec 1.8L 2002 MY, VIN: FOR*********\r\n"
+        let want = CarInfo(model: "Ford Mondeo", year: "2021")
+        if carInfo(log: demo) != nil || carLabel(log: demo) != nil { fails.append("demo car counted") }
+        if carInfo(log: real + demo) != want || carLabel(log: real + demo) != "Ford Mondeo · VIN …23456" { fails.append("real car before the demo not found") }
+        if carInfo(log: demo + real) != want || carLabel(log: demo + real) != "Ford Mondeo · VIN …23456" { fails.append("real car after the demo not found") }
         return fails
     }
 
@@ -480,7 +521,8 @@ extension Engine {
         let head = """
         Plugd \(info?["CFBundleShortVersionString"] ?? "?") (\(info?["CFBundleVersion"] ?? "?")) · macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
         Rosetta \(rosetta == .done ? "yes" : "no") · Wine \(wine == .done ? "yes" : "no") · FORScan \(installedVersion ?? "not installed")
-        Adapter: \(port ?? "none") \(chip ?? "") \(adapter?.version ?? "") \(adapter?.volts ?? "")
+        Adapter: \(port ?? "none") \(driverMissing.map { "(no driver for \($0))" } ?? "")\(chip ?? "") \(adapter?.version ?? "") \(adapter?.volts ?? "")
+        Other ports: \(otherPorts.count) · COM1: \(mappedPort ?? "none")
         License: \(license?.expires == nil ? "standard" : "extended")
 
         --- Plugd log ---
@@ -493,10 +535,37 @@ extension Engine {
     /// `head` plus the end of FORScan's log, redacted. Slow on a big log: never call it on the main thread.
     nonisolated static func reportText(_ head: String, regFile: URL, flog: URL?) -> String {
         var r = head
+        var logged: (ids: [String], names: [String]) = ([], [])
         if let flog, let data = try? Data(contentsOf: flog) {
-            r += "\n\n--- FORScan log, last 1500 lines ---\n" + lastLines(String(decoding: data, as: UTF8.self), 1500)
+            // The ids and names come from the whole log: the lines that carry them may be cut below.
+            let whole = String(decoding: data, as: UTF8.self)
+            logged = loggedIdentifiers(whole)
+            r += "\n\n--- FORScan log, last 1500 lines ---\n" + lastLines(whole, 1500)
         }
-        return redact(r, secrets: secrets(regFile))
+        return redact(r, secrets: secrets(regFile) + logged.ids, names: logged.names)
+    }
+
+    /// The hardware ids (8+ characters) and computer names (6+) that FORScan logged in `log`, from every line.
+    nonisolated static func loggedIdentifiers(_ log: String) -> (ids: [String], names: [String]) {
+        var ids: [String] = [], names: [String] = []
+        for line in log.components(separatedBy: "\n") {
+            if let r = line.range(of: "hardware id:", options: .caseInsensitive) {
+                let id = String(line[r.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if id.count >= 8 { ids.append(id) }
+            }
+            // "Windows info: …, <COMPUTERNAME>" ends with the computer name.
+            if line.range(of: "windows info:", options: .caseInsensitive) != nil, let c = line.range(of: ",", options: .backwards) {
+                let name = String(line[c.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                if name.count >= 6 { names.append(name) }
+            }
+        }
+        return (ids, names)
+    }
+
+    /// The ids and names in FORScan's whole log, read off the main thread.
+    func loggedIdentifiers() async -> (ids: [String], names: [String]) {
+        guard let log = forscanLog() else { return ([], []) }
+        return await Task.detached { Self.loggedIdentifiers(String(decoding: (try? Data(contentsOf: log)) ?? Data(), as: UTF8.self)) }.value
     }
 
     /// FORScan's license key and hardware id from user.reg, for `redact`.
@@ -543,8 +612,13 @@ extension Engine {
             .first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
-    nonisolated static func redact(_ text: String, secrets: [String], user: String = NSUserName()) -> String {
+    nonisolated static func redact(_ text: String, secrets: [String], user: String = NSUserName(), names: [String] = []) -> String {
         var t = text
+        // Computer names: whole words in any case, and the rest of the word too, as FORScan cuts the name at 15 characters.
+        for n in names where n.count >= 6 {
+            t = t.replacingOccurrences(of: #"\b"# + NSRegularExpression.escapedPattern(for: n) + #"[\w-]*"#, with: "[removed]",
+                                       options: [.regularExpression, .caseInsensitive])
+        }
         // The Mac user name shows up in paths and in FORScan's "User name:" line.
         if user.count >= 2 {
             t = t.replacingOccurrences(of: #"\b"# + NSRegularExpression.escapedPattern(for: user) + #"\b"#,
@@ -557,12 +631,24 @@ extension Engine {
         // FORScan's own masked form, "1FA*********23456": the last digits still point at one car.
         t = t.replacingOccurrences(of: #"(?<![A-Za-z0-9])[A-HJ-NPR-Z0-9]{3}\*{6,}[A-HJ-NPR-Z0-9]{3,8}(?![A-Za-z0-9])"#, with: "[VIN]",
                                    options: [.regularExpression, .caseInsensitive])
-        for s in secrets where s.count >= 8 { t = t.replacingOccurrences(of: s, with: "[removed]") }
+        // FORScan logs "[GUI Main Window] Hardware Id: <id>" and repeats the id later: remove it wherever it shows up.
+        let hardwareIds = text.components(separatedBy: "\n").compactMap { line -> String? in
+            guard let r = line.range(of: "hardware id:", options: .caseInsensitive) else { return nil }
+            return line[r.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        for s in secrets + hardwareIds where s.count >= 8 { t = t.replacingOccurrences(of: s, with: "[removed]") }
         // FORScan logs the key as "Registry Key: …" and "Extended License key: …".
         // Split with Foundation: a CRLF log would be one giant "line" for Swift's split (see lastLines).
-        t = t.components(separatedBy: "\n").map { line in
-            guard let r = line.range(of: "key:", options: .caseInsensitive) else { return line }
-            return line[..<r.upperBound] + " [removed]" + (line.hasSuffix("\r") ? "\r" : "")
+        t = t.components(separatedBy: "\n").map { (line: String) -> String in
+            let cr = line.hasSuffix("\r") ? "\r" : ""
+            for label in ["key:", "hardware id:"] {
+                if let r = line.range(of: label, options: .caseInsensitive) { return String(line[..<r.upperBound]) + " [removed]" + cr }
+            }
+            // "Windows info: …, <COMPUTERNAME>" ends with the computer name, after the last comma.
+            if line.range(of: "windows info:", options: .caseInsensitive) != nil, let c = line.range(of: ",", options: .backwards) {
+                return String(line[...c.lowerBound]) + " [removed]" + cr
+            }
+            return line
         }.joined(separator: "\n")
         return t.replacingOccurrences(of: #"[A-Za-z0-9+/=]{40,}"#, with: "[removed]", options: .regularExpression)
     }
@@ -587,6 +673,11 @@ extension Engine {
         let crlf = redact("12:00 [GUI] Started\r\n12:01 [GUI] Registry Key: \(key)\r\n12:02 [GUI] Connected ok\r\nlast", secrets: [], user: "jdoe")
         if crlf.contains("Ab3+") { fails.append("key left in a CRLF log") }
         if crlf != "12:00 [GUI] Started\r\n12:01 [GUI] Registry Key: [removed]\r\n12:02 [GUI] Connected ok\r\nlast" { fails.append("CRLF log \(crlf.debugDescription)") }
+        // No secrets from user.reg: the hardware id and the computer name must still go, found in the log itself.
+        let logIds = redact("[GUI Main Window] Windows info: Windows 10 Pro, Professional, Client, 6.3, 19045, JANES-MACBOOK-\r\n"
+            + "[GUI Main Window] Hardware Id: KLZwFAKEid999999\r\n12:05 [GUI] Repeated KLZwFAKEid999999 here\r\nlast", secrets: [], user: "jdoe")
+        if logIds != "[GUI Main Window] Windows info: Windows 10 Pro, Professional, Client, 6.3, 19045, [removed]\r\n"
+            + "[GUI Main Window] Hardware Id: [removed]\r\n12:05 [GUI] Repeated [removed] here\r\nlast" { fails.append("hardware id or computer name in a CRLF log \(logIds.debugDescription)") }
         if lastLines("a\r\nb\r\nc\r\nd", 2) != "c\r\nd" || lastLines("a\nb", 5) != "a\nb" { fails.append("lastLines \(lastLines("a\r\nb\r\nc\r\nd", 2).debugDescription)") }
         // The whole report from files, as Send builds it: a CRLF log, the hardware id from user.reg, the last 1500 lines.
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("plugd-report-\(getpid())")
@@ -600,6 +691,16 @@ extension Engine {
         if report.contains(id) || report.contains("Ab3+") { fails.append("secret left in the report from files") }
         if !report.hasPrefix("head") || !report.hasSuffix("Registry Key: [removed]\r\nend") || report.contains("line 103\r\n")
             || !report.contains("line 104\r\n") { fails.append("report from files keeps the wrong lines") }
+        // Over 1500 lines: the id and computer name are only at the top, cut from the report. Only the whole log finds them.
+        let noReg = dir.appendingPathComponent("none.reg")
+        let longLines = ["[GUI Main Window] Windows info: Windows 10 Pro, Professional, Client, 6.3, 19045, JANES-MACBOOK-A",
+                         "[GUI Main Window] Hardware Id: \(id)"] + (1...1600).map { "line \($0)" }
+            + ["Again \(id) and jAnes-macbook-air-pro", "end"]
+        try? longLines.joined(separator: "\r\n").write(to: flog, atomically: true, encoding: .utf8)
+        let longReport = reportText("head", regFile: noReg, flog: flog)
+        if longReport.contains(id) || longReport.lowercased().contains("macbook") || longReport.contains("air-pro") || !longReport.contains("line 1600") {
+            fails.append("id or computer name left in a log over 1500 lines: \(longReport.suffix(200).debugDescription)")
+        }
         let reg = "[Software\\\\Astech\\\\FORScan] 1\n\"ExpirationDate\"=\"2026-12-18\"\n[Next]\n\"ExpirationDate\"=\"1999-01-01\"\n"
         let date = forscanRegistry(reg)["ExpirationDate"].flatMap(isoFormatter("yyyy-MM-dd").date)
         if date.map({ Calendar(identifier: .gregorian).component(.year, from: $0) }) != 2026 { fails.append("license date \(String(describing: date))") }

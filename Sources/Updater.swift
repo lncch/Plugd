@@ -119,7 +119,7 @@ struct WhatsNewSheet: View {
             ForEach(notes, id: \.self) { note in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Image(systemName: "circle.fill").font(.system(size: 6)).foregroundStyle(Color.accentColor)
-                    Text(note).fixedSize(horizontal: false, vertical: true)
+                    Text(L(note)).fixedSize(horizontal: false, vertical: true)
                 }
             }
             HStack {

@@ -16,7 +16,7 @@
 <meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Plugd","description":"Runs FORScan, the Ford diagnostic tool, on a Mac with Wine. Free and open source.","url":"https://plugd.almoayyad.dev/","downloadUrl":"https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 12 or later","softwareVersion":"0.4.0","license":"https://www.gnu.org/licenses/gpl-3.0.html","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Almoayyad Abuljdail","url":"https://almoayyad.dev"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Plugd","description":"Runs FORScan, the Ford diagnostic tool, on a Mac with Wine. Free and open source.","url":"https://plugd.almoayyad.dev/","downloadUrl":"https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 12 or later","softwareVersion":"0.4.1","license":"https://www.gnu.org/licenses/gpl-3.0.html","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Almoayyad Abuljdail","url":"https://almoayyad.dev"}}
 </script>
 <link rel="icon" href="img/icon.png?v=0.3.2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -119,8 +119,8 @@ footer p + p { margin-top: 8px; }
       <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download for Mac</a>
       <a class="btn" href="https://github.com/lncch/Plugd">★ Star on GitHub</a>
     </div>
-    <p class="req">One download for Apple Silicon and Intel · macOS 12 or later · USB, Bluetooth or Wi-Fi OBD adapter · v0.4.0</p>
-    <p class="req"><b>New in 0.4.0:</b> Compare two As-Built backups and see which settings changed. 98 Ford-only engine codes now say what they mean. Plugd warns you when the car battery is low and reminds you to back up before FORScan opens.</p>
+    <p class="req">One download for Apple Silicon and Intel · macOS 12 or later · USB, Bluetooth or Wi-Fi OBD adapter · v0.4.1</p>
+    <p class="req"><b>New in 0.4.1:</b> Downloads that get cut off now continue by themselves. Home shows how to connect the first time. Plugd finds more USB adapters and gives Bluetooth ones more time to answer.</p>
     <p class="req">With Homebrew: <code>brew trust --cask lncch/tap/plugd &amp;&amp; brew install --cask lncch/tap/plugd</code></p>
     <p class="req">Like it? A star on GitHub helps other Ford owners find it.</p>
   </header>
@@ -190,10 +190,11 @@ footer p + p { margin-top: 8px; }
       <thead><tr><th>Adapter</th><th>Status</th></tr></thead>
       <tbody>
         <tr><td>USB ELM327 with CH340 chip</td><td><span class="ok">✓</span> Tested</td></tr>
-        <tr><td>USB with FTDI, CP210x or PL2303 chip (OBDLink EX, vLinker FS USB)</td><td>Should work, not tested yet</td></tr>
-        <tr><td>Wi-Fi ELM327</td><td>New in 0.3.8: pick "Wi-Fi adapter" in Settings. Not tested with a real adapter yet.</td></tr>
-        <tr><td>Bluetooth Classic, like the OBDLink MX+</td><td>New in 0.3.5, not tested yet</td></tr>
-        <tr><td>Bluetooth LE only</td><td>No, macOS gives them no serial port</td></tr>
+        <tr><td>USB with FTDI chip, like the OBDLink EX</td><td><span class="ok">✓</span> Works for users (9 reports)</td></tr>
+        <tr><td>USB with CP210x, PL2303 or another chip</td><td>Plugd finds any USB serial port. No reports yet.</td></tr>
+        <tr><td>Wi-Fi ELM327</td><td>New in 0.3.8: pick "Wi-Fi adapter" in Settings. Not confirmed with a real adapter yet.</td></tr>
+        <tr><td>Bluetooth Classic, like the OBDLink MX+</td><td>Works for some users (two reports: Escape/Kuga 2017, Fiesta 2006)</td></tr>
+        <tr><td>Bluetooth LE only</td><td>Not yet: macOS gives them no serial port</td></tr>
         <tr><td>J2534 tools (VCM II, VXDIAG)</td><td>No, they need Windows drivers</td></tr>
       </tbody>
     </table>
@@ -216,8 +217,8 @@ footer p + p { margin-top: 8px; }
     </details>
     <details id="adapters">
       <summary>Which adapters work?</summary>
-      <p>USB adapters that show up as a serial port: ELM327 clones with CH340, FTDI, CP210x or PL2303 chips, OBDLink EX, vLinker FS USB. Wi-Fi ones are untested.</p>
-      <p>Bluetooth Classic adapters, like the OBDLink MX+, are new in 0.3.5 and not tested yet. Pair it in System Settings → Bluetooth, plug it into the car, then click <b>Connect</b> on Plugd's Home. If Plugd doesn't find it, pick it in Settings → Adapter. Bluetooth LE only adapters can't work, because macOS gives them no serial port.</p>
+      <p>USB adapters that show up as a serial port: ELM327 clones with CH340, FTDI, CP210x or PL2303 chips, OBDLink EX, vLinker FS USB. Plugd finds any USB serial port, but not all have been tested. Wi-Fi ones are not confirmed yet.</p>
+      <p>Bluetooth Classic adapters, like the OBDLink MX+, work for some users. Two reports so far: Escape/Kuga 2017 and Fiesta 2006. Pair it in System Settings → Bluetooth, plug it into the car, then click <b>Connect</b> on Plugd's Home. If Plugd doesn't find it, pick it in Settings → Adapter. Bluetooth LE only adapters are not supported yet, because macOS gives them no serial port.</p>
       <p>See <a href="#tested">Works with</a>. FORScan may warn that a cheap ELM327 is "not recommended"; ours still read and wrote fine.</p>
     </details>
     <details>

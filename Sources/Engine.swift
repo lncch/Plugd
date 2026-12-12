@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import IOKit
 
 enum StepState: Equatable {
     case waiting, running(String), done, failed(String)
@@ -36,10 +37,10 @@ final class Engine: ObservableObject {
         return fails
     }
     nonisolated static let forscanPage = URL(string: "https://forscan.org/download.html")!
-    nonisolated static let usbPrefixes = ["cu.usbserial", "cu.wchusbserial", "cu.usbmodem", "cu.SLAB_USBtoUART"]
+    nonisolated static let usbPrefixes = ["cu.usbserial", "cu.wchusbserial", "cu.usbmodem", "cu.SLAB_USBtoUART", "cu.PL2303"]
     /// A paired Bluetooth device gets a /dev/cu.<its name> port (AirPods too), so Bluetooth adapters are found by name.
     /// Matched after dropping case and punctuation: "OBDLink MX+", "V-LINK", "vLinker MC+", "Vgate iCar".
-    nonisolated static let bluetoothWords = ["obd", "elm327", "vlink", "vgate", "veepeak"]
+    nonisolated static let bluetoothWords = ["obd", "elm327", "vlink", "vgate", "veepeak", "konnwei", "viecar", "bafx"]
 
     let base: URL
     var wineApp: URL { base.appendingPathComponent("wine/Wine Staging.app") }
@@ -58,6 +59,8 @@ final class Engine: ObservableObject {
     @Published var forscan: StepState = .waiting
     @Published var busy = false
     @Published var port: String?
+    /// Serial ports listed when no adapter was found, as "cu.…" names, for the Home menu.
+    @Published var otherPorts: [String] = []
     @Published var running = false { didSet { keepAwake(running) } }
     @Published var mappedPort: String?
     @Published var eulaText: String?
@@ -94,6 +97,12 @@ final class Engine: ObservableObject {
     @Published var backupCars = UserDefaults.standard.dictionary(forKey: "backupCars") as? [String: String] ?? [:] {
         didSet { UserDefaults.standard.set(backupCars, forKey: "backupCars") }
     }
+    /// A real car has been connected once: Home then hides the "How to connect" card.
+    @Published var hasConnected = UserDefaults.standard.bool(forKey: "hasConnected") {
+        didSet { UserDefaults.standard.set(hasConnected, forKey: "hasConnected") }
+    }
+    /// FORScan's log size at the last checkConnected() that read it.
+    private var logSizeChecked: UInt64?
     private var filesLoaded = false
     /// Dashboard: latest value per mode-01 PID, the PIDs the car supports, and the reading loop.
     @Published var live: [UInt8: Double] = [:]
@@ -147,6 +156,7 @@ final class Engine: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.pollInBackground() }
         }
+        checkConnected()
     }
 
     // MARK: - State
@@ -169,6 +179,7 @@ final class Engine: ObservableObject {
         var port: String?
         var running: Bool
         var portHeld: Bool
+        var otherPorts: [String] = []
     }
 
     /// `wifi` is the Wi-Fi adapter's address. `keep` is the Wi-Fi port to keep without asking the adapter again:
@@ -176,6 +187,7 @@ final class Engine: ObservableObject {
     nonisolated static func snapshot(chosen: String, wifi: String, keep: String?, forscanDir: URL) -> Snapshot {
         let running = forscanRunning(in: forscanDir)
         let port: String?
+        var others: [String] = []
         // PLUGD_PORT lets a test use a fake adapter (e.g. ELM327-emulator's pty).
         if let fake = ProcessInfo.processInfo.environment["PLUGD_PORT"] {
             port = fake
@@ -184,9 +196,11 @@ final class Engine: ObservableObject {
             port = path.flatMap { $0 == keep || running || ELM.reachable($0) ? $0 : nil }
         } else {
             let names = (try? FileManager.default.contentsOfDirectory(atPath: "/dev")) ?? []
-            port = pickPort(names, chosen: chosen)
+            let usb = usbPorts()
+            port = pickPort(names, chosen: chosen, usb: usb)
+            others = otherPorts(names, chosen: chosen, usb: usb)
         }
-        return Snapshot(port: port, running: running, portHeld: portHeld(port))
+        return Snapshot(port: port, running: running, portHeld: portHeld(port), otherPorts: others)
     }
 
     nonisolated static func isWiFi(_ port: String) -> Bool { port.hasPrefix("tcp:") }
@@ -203,9 +217,12 @@ final class Engine: ObservableObject {
         if running != s.running { running = s.running }
         // While Plugd itself has the port open, lsof reports Plugd: skip that answer.
         if !serialWasBusy, !serialBusy, portHeld != s.portHeld { portHeld = s.portHeld }
+        if otherPorts != s.otherPorts { otherPorts = s.otherPorts }
         checkDriver()
         refreshFiles()
         pollChanged(oldPort: oldPort, wasRunning: wasRunning)
+        // While FORScan runs, a real car may show up in its log: checkConnected() reads it only when the size changed.
+        if running { checkConnected() }
     }
 
     private var pollCount = 0
@@ -246,27 +263,68 @@ final class Engine: ObservableObject {
         names.filter { $0.hasPrefix("cu.") && !$0.contains("Bluetooth-Incoming-Port") && !$0.contains("debug") }.sorted()
     }
 
-    nonisolated static func isUSB(_ port: String) -> Bool {
+    /// A port with a known USB chip's name. Matched by name only, so no IOKit call.
+    nonisolated static func hasUSBPrefix(_ port: String) -> Bool {
         let name = (port as NSString).lastPathComponent
         return usbPrefixes.contains { name.hasPrefix($0) }
     }
 
-    /// The port picked in Settings if it's there, else a USB adapter, else a Bluetooth one with an adapter-like name.
-    nonisolated static func pickPort(_ names: [String], chosen: String) -> String? {
+    /// Serial ports macOS made for a USB device, by name ("cu.usbserial-120"), whatever its chip. Asks IOKit.
+    nonisolated static func usbPorts() -> Set<String> {
+        var ports = Set<String>()
+        guard let matching = IOServiceMatching("IOSerialBSDClient") else { return ports }
+        var iter: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iter) == KERN_SUCCESS else { return ports }
+        defer { IOObjectRelease(iter) }
+        while true {
+            let entry = IOIteratorNext(iter)
+            if entry == 0 { break }
+            defer { IOObjectRelease(entry) }
+            guard let callout = IORegistryEntryCreateCFProperty(entry, "IOCalloutDevice" as CFString, kCFAllocatorDefault, 0)?
+                .takeRetainedValue() as? String else { continue }
+            // A USB device has idVendor on it or on a parent: the chip is USB, whatever its name.
+            // The value comes back owned (ARC releases it), so only its presence matters.
+            if IORegistryEntrySearchCFProperty(entry, kIOServicePlane, "idVendor" as CFString, kCFAllocatorDefault,
+                                               IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents)) != nil {
+                ports.insert((callout as NSString).lastPathComponent)
+            }
+        }
+        return ports
+    }
+
+    /// A USB adapter by name or by hardware. A Wi-Fi "tcp:" path is never USB, and IOKit is asked only when no name matches.
+    nonisolated static func isUSB(_ port: String) -> Bool {
+        if isWiFi(port) { return false }
+        return hasUSBPrefix(port) || usbPorts().contains((port as NSString).lastPathComponent)
+    }
+
+    /// The port picked in Settings if it's there, else a USB adapter, else a Bluetooth one with an adapter-like name,
+    /// else any other USB port. `usb` comes from `usbPorts()`.
+    nonisolated static func pickPort(_ names: [String], chosen: String, usb: Set<String> = []) -> String? {
         if !chosen.isEmpty, names.contains(chosen) { return "/dev/" + chosen }
         let ports = serialPorts(names)
         let bluetooth = ports.first { n in
             let s = n.lowercased().filter { $0.isLetter || $0.isNumber }
             return bluetoothWords.contains { s.contains($0) }
         }
-        return (ports.first(where: isUSB) ?? bluetooth).map { "/dev/" + $0 }
+        return (ports.first(where: hasUSBPrefix) ?? bluetooth ?? ports.first { usb.contains($0) }).map { "/dev/" + $0 }
+    }
+
+    /// The ports to list for a person to pick, when no adapter is found: every serial port. Empty when one is found.
+    /// Headphones and speakers are left out: a pair of AirPods is not an adapter.
+    nonisolated static func otherPorts(_ names: [String], chosen: String = "", usb: Set<String> = []) -> [String] {
+        guard pickPort(names, chosen: chosen, usb: usb) == nil else { return [] }
+        return serialPorts(names).filter { n in
+            let s = n.lowercased()
+            return !["airpods", "beats", "headphone", "speaker"].contains { s.contains($0) }
+        }
     }
 
     nonisolated static func portSelfTest() -> [String] {
         let mac = ["cu.Bluetooth-Incoming-Port", "cu.debug-console", "cu.wlan-debug", "cu.AlmoayadsAirPodsPro", "tty.OBDLinkMXPlus"]
         var fails: [String] = []
-        func check(_ names: [String], _ chosen: String, _ want: String?) {
-            let got = pickPort(names, chosen: chosen)
+        func check(_ names: [String], _ chosen: String, _ want: String?, usb: Set<String> = []) {
+            let got = pickPort(names, chosen: chosen, usb: usb)
             if got != want { fails.append("pickPort(\(names), \"\(chosen)\") = \(got ?? "nil"), want \(want ?? "nil")") }
         }
         check(mac, "", nil)                                                      // AirPods and the Mac's own ports are not adapters
@@ -275,8 +333,14 @@ final class Engine: ObservableObject {
         check(mac + ["cu.vLinkerMC-Android"], "", "/dev/cu.vLinkerMC-Android")
         check(mac + ["cu.usbserial-120"], "cu.AlmoayadsAirPodsPro", "/dev/cu.AlmoayadsAirPodsPro") // a pick in Settings wins
         check(mac + ["cu.usbserial-120"], "cu.Gone", "/dev/cu.usbserial-120")       // a pick that's gone falls back to automatic
+        check(mac + ["cu.FTDI-Unknown"], "", "/dev/cu.FTDI-Unknown", usb: ["cu.FTDI-Unknown"])   // an unknown USB chip, found by hardware
+        check(mac + ["cu.OBDLinkMXPlus", "cu.FTDI-Unknown"], "", "/dev/cu.OBDLinkMXPlus", usb: ["cu.FTDI-Unknown"]) // Bluetooth by name beats an unknown USB port
+        check(mac + ["cu.OBDLinkMXPlus", "cu.usbserial-120"], "", "/dev/cu.usbserial-120") // a known USB prefix beats Bluetooth
+        check(mac + ["cu.Konnwei-BT"], "", "/dev/cu.Konnwei-BT")                     // a new Bluetooth word
         if serialPorts(mac) != ["cu.AlmoayadsAirPodsPro"] { fails.append("serialPorts \(serialPorts(mac))") }
-        if !isUSB("/dev/cu.wchusbserial-10") || isUSB("/dev/cu.OBDLinkMXPlus") { fails.append("isUSB") }
+        if otherPorts(mac) != [] || otherPorts(mac + ["cu.usbserial-120"]) != [] { fails.append("otherPorts \(otherPorts(mac))") }   // AirPods not offered
+        if otherPorts(mac + ["cu.CarThing"]) != ["cu.CarThing"] { fails.append("otherPorts drops an unknown port") }
+        if !isUSB("/dev/cu.wchusbserial-10") || isUSB("/dev/cu.OBDLinkMXPlus") || !isUSB("/dev/cu.PL2303G-USBtoUART110") { fails.append("isUSB") }
         return fails
     }
 
@@ -294,9 +358,28 @@ final class Engine: ObservableObject {
         if filesLoaded, running, !new.isEmpty, let log = forscanLog().flatMap({ try? Data(contentsOf: $0) }),
            let car = Self.carLabel(log: String(decoding: log, as: UTF8.self)) {
             for url in new where !copiedIn.contains(url.lastPathComponent) { backupCars[url.lastPathComponent] = car }
+            checkConnected()
         }
         filesLoaded = true
         if sorted != files { files = sorted }
+    }
+
+    /// Sets `hasConnected` once FORScan's log shows a real car, or a backup was saved from one. Reads the log off the main thread.
+    func checkConnected() {
+        if hasConnected { return }
+        // A label ending in "*" is FORScan's demo car (0.4.0 saved it): it does not count.
+        if backupCars.values.contains(where: { !$0.hasSuffix("*") }) { hasConnected = true; return }
+        guard let log = forscanLog() else { return }
+        // Read the log only when its size changed since the last look: it can be big, and polling calls this.
+        let size = fileSize(log)
+        guard size != logSizeChecked else { return }
+        logSizeChecked = size
+        Task {
+            let found = await Task.detached {
+                (try? Data(contentsOf: log)).map { Engine.carInfo(log: String(decoding: $0, as: UTF8.self)) != nil } ?? false
+            }.value
+            if found { hasConnected = true }
+        }
     }
 
     nonisolated static func rosettaInstalled() -> Bool {
@@ -331,6 +414,11 @@ final class Engine: ObservableObject {
             if forscan != .done { try await installForscan() }
         } catch {
             say("Stopped: \(error.localizedDescription)")
+            // A step still running when the error came (a file error, say) fails with a reason, not back to waiting.
+            // A declined license already set its step to waiting, so it is not touched here.
+            if case .running = rosetta { rosetta = .failed("Set Up stopped") }
+            if case .running = wine { wine = .failed("Set Up stopped") }
+            if case .running = forscan { forscan = .failed("Set Up stopped") }
         }
     }
 
@@ -360,9 +448,13 @@ final class Engine: ObservableObject {
             } catch {
                 // The file may have been renamed again; the SHA-256 check below still guards whatever comes back.
                 guard let (json, _) = try? await URLSession.shared.data(from: Self.wineRelease),
-                      let moved = Self.wineAsset(inRelease: json), moved != Self.wineURL else { throw error }
+                      let moved = Self.wineAsset(inRelease: json), moved != Self.wineURL else { wine = .failed("Download failed"); throw error }
                 say("Wine moved to \(moved.lastPathComponent)")
-                try await download(moved, to: tarball, label: "Downloading Wine") { self.wine = .running($0) }
+                do {
+                    try await download(moved, to: tarball, label: "Downloading Wine") { self.wine = .running($0) }
+                } catch {
+                    wine = .failed("Download failed"); throw error   // red text and "Report This Problem", not back to waiting
+                }
             }
             wine = .running("Checking Wine…")
             let sum = await Self.run("/usr/bin/shasum", ["-a", "256", tarball.path])
@@ -399,14 +491,23 @@ final class Engine: ObservableObject {
     func installForscan() async throws {
         let fm = FileManager.default
         forscan = .running("Finding the latest FORScan…")
-        let (html, _) = try await URLSession.shared.data(from: Self.forscanPage)
+        let html: Data
+        do {
+            html = try await URLSession.shared.data(from: Self.forscanPage).0
+        } catch {
+            forscan = .failed("Download failed"); throw error
+        }
         guard let installerURL = Self.installerLink(String(decoding: html, as: UTF8.self)) else {
             forscan = .failed("Download link not found")
             throw Fail("No installer link on forscan.org")
         }
         let installer = downloads.appendingPathComponent(installerURL.lastPathComponent)
         if !fm.fileExists(atPath: installer.path) {
-            try await download(installerURL, to: installer, label: "Downloading FORScan") { self.forscan = .running($0) }
+            do {
+                try await download(installerURL, to: installer, label: "Downloading FORScan") { self.forscan = .running($0) }
+            } catch {
+                forscan = .failed("Download failed"); throw error   // an update keeps the installed FORScan: refreshSteps() puts it back to done
+            }
         }
         say("Installer: \(installer.lastPathComponent)")
 
@@ -554,7 +655,11 @@ final class Engine: ObservableObject {
         // The first start under Rosetta can take 20 s or more.
         for _ in 0..<240 {
             try? await Task.sleep(nanoseconds: 250_000_000)
-            poll()
+            // Off the main thread, as pollInBackground does: the lsof and port checks take a moment.
+            let chosen = Settings.adapterPort, wifi = Settings.wifiAddress, keep = wifiInUse, dir = forscanDir
+            pollCount += 1   // an older background poll still in flight must not overwrite this one
+            let s = await Task.detached { Self.snapshot(chosen: chosen, wifi: wifi, keep: keep, forscanDir: dir) }.value
+            apply(s, serialWasBusy: serialBusy)
             if running { say("FORScan is open"); return }
         }
         say("FORScan has not appeared after 60 s. Check the Dock for 'wine'.")
@@ -665,11 +770,48 @@ final class Engine: ObservableObject {
                 try? await Task.sleep(nanoseconds: 500_000_000)
             }
         }
-        let r = await Self.run("/usr/bin/curl", ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "-o", tmp.path, url.absoluteString], timeout: 3600)
-        watcher.cancel()
-        guard r.code == 0 else { throw Fail("\(label) failed: \(r.out.suffix(200))") }
+        defer { watcher.cancel() }
+        // curl often dies part way (exit 56, "Connection reset by peer"): try again, resuming the partial file.
+        var r = (code: Int32(0), out: "")
+        for attempt in 1...6 {
+            let resuming = ((try? FileManager.default.attributesOfItem(atPath: tmp.path)[.size] as? Int64) ?? 0) > 0
+            var args = ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "30",
+                        "--speed-limit", "1024", "--speed-time", "30", "-o", tmp.path, url.absoluteString]
+            if resuming { args += ["-C", "-"] }
+            r = await Self.run("/usr/bin/curl", args, timeout: 3600)
+            if r.code == 0 { break }
+            let next = Self.retryDownload(code: r.code, resuming: resuming)
+            if next.restart { try? FileManager.default.removeItem(at: tmp) }
+            guard next.retry, attempt < 6 else { break }
+            say("\(label): connection lost, trying again")
+            try await Task.sleep(nanoseconds: UInt64(2 * attempt) * 1_000_000_000)
+        }
+        guard r.code == 0 else {
+            try? FileManager.default.removeItem(at: tmp)
+            throw Fail("\(label) failed: \(r.out.suffix(200))")
+        }
         try? FileManager.default.removeItem(at: file)
         try FileManager.default.moveItem(at: tmp, to: file)
+    }
+
+    /// Whether to try curl again after exit `code`, and whether to delete the partial file first.
+    /// 33, or 22 (HTTP error) while resuming, means the server cannot resume: start over. Other codes fail at once.
+    nonisolated static func retryDownload(code: Int32, resuming: Bool) -> (retry: Bool, restart: Bool) {
+        if code == 33 || (code == 22 && resuming) { return (true, true) }
+        // Network trouble and timeouts. A 404 is exit 22 and is not retried, so installWine's fallback link check still runs at once.
+        return ([5, 6, 7, 16, 18, 28, 35, 52, 55, 56, 92] as [Int32]).contains(code) ? (true, false) : (false, false)
+    }
+
+    static func downloadSelfTest() -> [String] {
+        let cases: [(code: Int32, resuming: Bool, retry: Bool, restart: Bool)] = [
+            (56, true, true, false), (28, false, true, false), (6, false, true, false), (33, false, true, true),
+            (22, true, true, true), (22, false, false, false), (1, false, false, false)]
+        var fails: [String] = []
+        for c in cases {
+            let d = retryDownload(code: c.code, resuming: c.resuming)
+            if d.retry != c.retry || d.restart != c.restart { fails.append("retryDownload(\(c.code), resuming \(c.resuming)) \(d)") }
+        }
+        return fails
     }
 
     nonisolated static var innoextract: String {

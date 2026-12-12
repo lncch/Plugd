@@ -136,6 +136,19 @@ struct ELM {
         return fails
     }
 
+    /// A serial port opened raw at one speed. Returns the file descriptor, or -1 when macOS will not open the port.
+    private static func openSerial(_ path: String, baud: Int) -> Int32 {
+        let fd = Darwin.open(path, O_RDWR | O_NOCTTY | O_NONBLOCK)
+        guard fd >= 0 else { return fd }
+        var t = termios()
+        tcgetattr(fd, &t)
+        cfmakeraw(&t)
+        cfsetspeed(&t, speed_t(baud))
+        t.c_cflag |= tcflag_t(CLOCAL | CREAD)
+        tcsetattr(fd, TCSANOW, &t)
+        return fd
+    }
+
     /// Opens the port and resets the adapter. Finds the adapter's speed with a quick "ATI" at each one.
     /// A "tcp:host:port" path is a Wi-Fi adapter: a socket, with no speed to find.
     static func open(_ path: String) -> ELM? {
@@ -152,15 +165,25 @@ struct ELM {
             Darwin.close(fd)
             return nil
         }
+        // A Bluetooth port ignores the speed. A slow adapter fails when opened and closed 4 times fast, so: 2 tries, 1 s apart.
+        if path.hasPrefix("/dev/cu."), !Engine.isUSB(path) {
+            for attempt in 1...2 {
+                if attempt == 2 { Thread.sleep(forTimeInterval: 1) }
+                let fd = openSerial(path, baud: 38400)
+                guard fd >= 0 else { continue }
+                let elm = ELM(fd: fd)
+                _ = elm.send("AT", timeout: 0.3)
+                if elm.send("ATI", timeout: 4).contains("ELM"), elm.send("ATZ", timeout: 5).contains("ELM") {
+                    _ = elm.send("ATE0")
+                    return elm
+                }
+                Darwin.close(fd)
+            }
+            return nil
+        }
         for baud in baudOrder(remembered: memo[path]) {
-            let fd = Darwin.open(path, O_RDWR | O_NOCTTY | O_NONBLOCK)
+            let fd = openSerial(path, baud: baud)
             guard fd >= 0 else { return nil }
-            var t = termios()
-            tcgetattr(fd, &t)
-            cfmakeraw(&t)
-            cfsetspeed(&t, speed_t(baud))
-            t.c_cflag |= tcflag_t(CLOCAL | CREAD)
-            tcsetattr(fd, TCSANOW, &t)
             let elm = ELM(fd: fd)
             // A bare "AT" first: it ends whatever a try at the wrong speed left in the adapter, and answers "?".
             // Not an empty line: that makes the adapter repeat its last command, which after a clear is "04".

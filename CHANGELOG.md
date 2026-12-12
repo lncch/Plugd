@@ -3,6 +3,17 @@
 Plugd shows the newest section in its update window and in "What's New" after an update.
 Keep each line plain text, one change per "- " line.
 
+## 0.4.1
+- Set Up no longer stops when a download is cut off. It tries again and continues where it stopped.
+- Home shows how to connect to your car, step by step, until FORScan connects for the first time.
+- How to use now explains how to read and clear engine codes, and how to change a setting.
+- Plugd finds any USB adapter that shows up as a serial port, whatever its name. If it misses yours, pick it from a list on Home.
+- Bluetooth adapters get more time to answer, and a second try.
+- Plugd says an adapter is in use only when it really is.
+- Privacy: problem reports could still contain FORScan's hardware id and your computer name. Both are now removed, also from the copy saved on your Desktop.
+- FORScan's demo car no longer counts as your car.
+- When a FORScan update fails, Plugd tells you why.
+
 ## 0.4.0
 - Compare two As-Built backups and see which settings changed: Files & backups > Compare Backups.
 - Engine codes: 98 Ford-only codes (P1xxx) now say what they mean, marked "Ford:". They are hidden for a Mazda.

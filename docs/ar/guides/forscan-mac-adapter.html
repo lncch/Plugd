@@ -124,7 +124,7 @@ a.step:hover { border-color: #333; }
   <header class="hero guide">
     <span class="pill"><b>●</b> دليل · آخر تحديث ديسمبر 2026</span>
     <h1>أفضل قطعة OBD لبرنامج FORScan على الماك</h1>
-    <p class="answer">على الماك، قطعة USB السلكية هي الخيار الأكثر أمانًا لبرنامج FORScan، خاصة إذا كنت تنوي تغيير الإعدادات. يعرضها macOS كمنفذ تسلسلي، ويربطها Plugd بالمنفذ COM1 الذي ينتظره FORScan. قطع Bluetooth Classic و Wi-Fi مدعومة لكنها لم تُجرَّب على قطعة حقيقية بعد. أما قطع Bluetooth LE فقط وأجهزة J2534 فلا تعمل مع Plugd.</p>
+    <p class="answer">على الماك، قطعة USB السلكية هي الخيار الأكثر أمانًا لبرنامج FORScan، خاصة إذا كنت تنوي تغيير الإعدادات. يعرضها macOS كمنفذ تسلسلي، ويربطها Plugd بالمنفذ COM1 الذي ينتظره FORScan. قطع Bluetooth Classic تعمل مع بعض المستخدمين، وقطع Wi-Fi مدعومة لكنها لم تُؤكَّد بعد. أما قطع Bluetooth LE فقط وأجهزة J2534 فلا تعمل مع Plugd.</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a>
       <a class="btn" href="./">كل الأدلة</a>
@@ -138,7 +138,7 @@ a.step:hover { border-color: #333; }
 <section>
   <div class="wrap prose">
     <h2>ما الذي يعمل</h2>
-    <div class="table-wrap"><table><thead><tr><th>القطعة</th><th>مع Plugd</th></tr></thead><tbody><tr><td>ELM327 عبر USB بشريحة CH340</td><td><span class="ok">✓</span> مجرّبة: قراءة وكتابة As-Built على فورد توروس 2023</td></tr><tr><td>USB بشريحة FTDI أو CP210x أو PL2303 (مثل OBDLink EX و vLinker FS USB)</td><td>يُتوقع أن تعمل، ولم تُجرَّب بعد</td></tr><tr><td>Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi></td><td>مدعومة منذ 0.3.5، ولم تُجرَّب بعد</td></tr><tr><td>ELM327 عبر Wi-Fi</td><td>مدعومة منذ 0.3.8، ولم تُجرَّب بعد</td></tr><tr><td>Bluetooth LE فقط</td><td>لا تعمل، لأن macOS لا يعطيها منفذًا تسلسليًا</td></tr><tr><td>أجهزة J2534 (مثل VCM II و VXDIAG)</td><td>لا تعمل، لأنها تحتاج تعريفات ويندوز</td></tr></tbody></table></div><p>جرّبت قطعة لم تُجرَّب بعد؟ يسألك Plugd مرة واحدة بعد اتصال FORScan، أو <a href="https://github.com/lncch/Plugd/issues">افتح Issue في GitHub</a>.</p>
+    <div class="table-wrap"><table><thead><tr><th>القطعة</th><th>مع Plugd</th></tr></thead><tbody><tr><td>ELM327 عبر USB بشريحة CH340</td><td><span class="ok">✓</span> مجرّبة: قراءة وكتابة As-Built على فورد توروس 2023</td></tr><tr><td>USB بشريحة FTDI، مثل <bdi>OBDLink EX</bdi></td><td><span class="ok">✓</span> تعمل مع المستخدمين (9 تقارير)</td></tr><tr><td>USB بشريحة CP210x أو PL2303 أو غيرها</td><td>يجد Plugd أي منفذ تسلسلي عبر USB. لم تصلنا تقارير عنها بعد.</td></tr><tr><td>Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi></td><td>تعمل مع بعض المستخدمين (تقريران)</td></tr><tr><td>ELM327 عبر Wi-Fi</td><td>مدعومة منذ 0.3.8، ولم تُؤكَّد بعد</td></tr><tr><td>Bluetooth LE فقط</td><td>لا تعمل بعد، لأن macOS لا يعطيها منفذًا تسلسليًا</td></tr><tr><td>أجهزة J2534 (مثل VCM II و VXDIAG)</td><td>لا تعمل، لأنها تحتاج تعريفات ويندوز</td></tr></tbody></table></div><p>جرّبت قطعة لم تُجرَّب بعد؟ يسألك Plugd مرة واحدة بعد اتصال FORScan، أو <a href="https://github.com/lncch/Plugd/issues">افتح Issue في GitHub</a>.</p>
   </div>
 </section>
 <section>

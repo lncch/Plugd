@@ -19,7 +19,8 @@ extension Engine {
     // MARK: - Sending reports
 
     nonisolated static func payload(kind: String, text: String? = nil, email: String? = nil, log: String? = nil, car: CarInfo? = nil,
-                                    chip: String? = nil, adapterVersion: String? = nil, port: String? = nil, secrets: [String] = []) -> ReportPayload {
+                                    chip: String? = nil, adapterVersion: String? = nil, port: String? = nil, secrets: [String] = [],
+                                    names: [String] = []) -> ReportPayload {
         let info = Bundle.main.infoDictionary
         let os = ProcessInfo.processInfo.operatingSystemVersion
         #if arch(arm64)
@@ -30,7 +31,7 @@ extension Engine {
         let link = port.map { isWiFi($0) ? "wifi" : isUSB($0) ? "usb" : "bluetooth" }
         let trimmed = { (s: String?) in s?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty }
         return ReportPayload(
-            kind: kind, text: trimmed(text).map { cut(redact($0, secrets: secrets), 5000) }, email: trimmed(email),
+            kind: kind, text: trimmed(text).map { cut(redact($0, secrets: secrets, names: names), 5000) }, email: trimmed(email),
             app: .init(version: info?["CFBundleShortVersionString"] as? String ?? "?", build: info?["CFBundleVersion"] as? String ?? "?",
                        macos: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)", arch: arch),
             car: car,
@@ -42,10 +43,13 @@ extension Engine {
     nonisolated static func cut(_ s: String, _ n: Int) -> String { String(String.UnicodeScalarView(s.unicodeScalars.prefix(n))) }
 
     /// A payload with this Mac's adapter. `log` is the redacted report text from `reportText()`.
-    /// The user's text loses the license key and hardware id too: people paste FORScan's screens.
-    func payload(kind: String, text: String? = nil, email: String? = nil, log: String? = nil, car: CarInfo? = nil) -> ReportPayload {
+    /// The user's text loses the license key, the hardware ids and the computer names too: people paste FORScan's screens.
+    /// `ids` and `names` come from `loggedIdentifiers()`, read off the main thread by the caller.
+    func payload(kind: String, text: String? = nil, email: String? = nil, log: String? = nil, car: CarInfo? = nil,
+                 ids: [String] = [], names: [String] = []) -> ReportPayload {
         Self.payload(kind: kind, text: text, email: email, log: log, car: car, chip: chip, adapterVersion: adapter?.version, port: port,
-                     secrets: text == nil ? [] : Self.secrets(prefix.appendingPathComponent("user.reg")))
+                     secrets: text == nil ? [] : Self.secrets(prefix.appendingPathComponent("user.reg")) + ids,
+                     names: text == nil ? [] : names)
     }
 
     /// Posts to the report server. True only when it answers 2xx with "ok": true.
@@ -245,7 +249,7 @@ struct ReportSheet: View {
                 Text("Your email, if you want a reply").font(.headline).padding(.top, 4)
                 TextField("Optional", text: $email).textFieldStyle(.roundedBorder)
                 Toggle("Include logs", isOn: $includeLog).padding(.top, 4)
-                Text("Plugd's and FORScan's logs help me find the cause. The license key, hardware id, VIN and your Mac user name are removed first.")
+                Text("Plugd's and FORScan's logs help me find the cause. The license key, hardware id, VIN, your Mac user name and your computer name are removed first.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Spacer()
@@ -265,13 +269,16 @@ struct ReportSheet: View {
     private func send() async {
         sending = true
         let log = includeLog ? await engine.reportText() : nil
-        let ok = await engine.send(engine.payload(kind: "problem", text: text, email: email, log: log))
+        let ids = await engine.loggedIdentifiers()
+        // Built once: the fallback saves this same redacted text, never what the person typed.
+        let p = engine.payload(kind: "problem", text: text, email: email, log: log, ids: ids.ids, names: ids.names)
+        let ok = await engine.send(p)
         sending = false
         if ok { sent = true; return }
         engine.prompt = nil
-        let text = text
+        let saved = p.text ?? ""
         // The fallback shows an alert: wait for the sheet to finish closing first.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { engine.saveReport(text: text, log: log) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { engine.saveReport(text: saved, log: log) }
     }
 }
 

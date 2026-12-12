@@ -55,7 +55,7 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + AsBuilt.selfTest()
+            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest()
             if !Engine.remindBackup(backups: 0, on: true, reminded: false) || Engine.remindBackup(backups: 1, on: true, reminded: false)
                 || Engine.remindBackup(backups: 0, on: false, reminded: false) || Engine.remindBackup(backups: 0, on: true, reminded: true) { fails.append("remindBackup") }
             if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400] { fails.append("baudOrder default") }
@@ -602,6 +602,8 @@ struct HomePage: View {
     @ObservedObject private var updater = Updater.shared
     @Binding var page: Page?
     @State private var showLog = false
+    @AppStorage("hideHowTo") private var hideHowTo = false
+    @State private var showAdapterHelp = false
 
     var body: some View {
         if let latest = updater.latest {
@@ -620,6 +622,23 @@ struct HomePage: View {
             .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
         }
         ForscanCard()
+        if !engine.hasConnected && !hideHowTo {
+            GuideCard(title: "How to connect", icon: "car.fill", steps: [
+                "Plug the adapter into the car, under the dashboard, then connect it to your Mac.",
+                "Turn the ignition on. The engine can stay off. If the adapter has a switch, set it to HS.",
+                "Click Open FORScan above.",
+                "In the FORScan window, click Connect at the bottom.",
+            ], onClose: { hideHowTo = true })
+            HStack(spacing: 16) {
+                Button("Adapter not found?") { showAdapterHelp.toggle() }
+                Button("More help") { page = .guide }
+            }
+            .buttonStyle(.link)
+            .font(.callout)
+            if showAdapterHelp {
+                GuideCard(title: "Adapter not found?", icon: "cable.connector", steps: adapterHelpSteps)
+            }
+        }
         HStack(spacing: 12) {
             SummaryTile(title: "Engine codes", value: codesValue, icon: OS.engineSymbol, warn: codesWarn) { page = .codes }
             SummaryTile(title: "Backups", value: engine.backups.isEmpty ? L("None yet") : String(format: L("%lld saved"), engine.backups.count),
@@ -741,7 +760,7 @@ struct WelcomeView: View {
     private var needs: some View {
         VStack(alignment: .leading, spacing: 22) {
             Text("What you need").font(.largeTitle.weight(.bold))
-            WelcomeRow(icon: "cable.connector", title: "A USB or Bluetooth OBD adapter",
+            WelcomeRow(icon: "cable.connector", title: "A USB, Bluetooth or Wi-Fi OBD adapter",
                        detail: "An ELM327 with an HS/MS switch works. It plugs in under the dashboard.")
             WelcomeRow(icon: "car.fill", title: "A Ford, Lincoln or Mazda",
                        detail: "Turn the ignition on. The engine can stay off.")
@@ -779,6 +798,14 @@ struct WelcomeRow: View {
 
 // MARK: - How to use
 
+/// Shared by the "Adapter not found?" card on Guide and the one Home shows on request.
+let adapterHelpSteps = [
+    "Unplug the adapter and plug it in again. Try another USB port or a different USB-C converter.",
+    "If Plugd says the adapter needs a driver, click the link on Home to get it.",
+    "Bluetooth: pair it in System Settings > Bluetooth first. Wi-Fi: join its network, then pick Wi-Fi adapter under Adapter in Plugd's Settings.",
+    "Still not found? Click Help > Report a Problem and write which adapter you have.",
+]
+
 struct GuidePage: View {
     var body: some View {
         GuideCard(title: "Connect to your car", icon: "car.fill", steps: [
@@ -786,6 +813,13 @@ struct GuidePage: View {
             "Turn the ignition on. Set the adapter switch to HS.",
             "On Home, click Open FORScan. In FORScan, click Connect at the bottom.",
             "If FORScan asks you to switch to MS or HS, flip the switch and click OK.",
+        ])
+        GuideCard(title: "Adapter not found?", icon: "cable.connector", steps: adapterHelpSteps)
+        GuideCard(title: "Read and clear engine codes", icon: OS.engineSymbol, steps: [
+            "Connect the adapter and turn the ignition on. Keep FORScan closed.",
+            "Open Engine codes in the sidebar and click Check.",
+            "To clear codes, click Clear… on the same page. Fix the cause first, or the codes come back.",
+            "For codes from other modules, like the airbag or ABS, open FORScan and connect.",
         ])
         GuideCard(title: "Load a license key", icon: "key.fill", steps: [
             "Drop the .key file on the Plugd window.",
@@ -796,6 +830,12 @@ struct GuidePage: View {
             "Connect, then open Configuration and programming.",
             "Pick the module you will change (for example BCM) and start its As-Built format.",
             "Click Save and choose drive O:. The backup shows up under Files & backups.",
+        ])
+        GuideCard(title: "Change a setting", icon: "slider.horizontal.3", steps: [
+            "You need FORScan's Extended license. Back up the module first.",
+            "In FORScan, connect, then open Configuration and programming.",
+            "Pick the module and change one setting at a time. Don't change values you don't understand.",
+            "Click Write and follow FORScan's steps. Then check it in the car.",
         ])
         GuideCard(title: "Undo a change", icon: "arrow.uturn.backward", steps: [
             "Open the same module's As-Built format.",
@@ -812,10 +852,22 @@ struct GuideCard: View {
     let title: String
     let icon: String
     let steps: [String]
+    /// Shows a close button in the corner when set (Home's "How to connect" card).
+    var onClose: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(LocalizedStringKey(title), systemImage: icon).font(.headline)
+            HStack(spacing: 6) {
+                // A fixed icon width, so the titles line up whatever the symbol's width.
+                Image(systemName: icon).frame(width: 22, alignment: .center)
+                Text(LocalizedStringKey(title)).font(.headline)
+                Spacer()
+                if let onClose {
+                    Button(action: onClose) { Image(systemName: "xmark").font(.caption.weight(.semibold)) }
+                        .buttonStyle(.plain).foregroundStyle(.secondary)
+                        .accessibilityLabel(L("Hide"))
+                }
+            }
             ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text("\(i + 1)").font(.callout.monospacedDigit().weight(.semibold)).foregroundStyle(.secondary).frame(width: 14)
@@ -959,9 +1011,27 @@ struct ForscanCard: View {
                     Link("Which one do I need?", destination: Links.adapters)
                 }
                 .font(.caption)
+                // No adapter by name or by hardware: let the person pick the port that is theirs.
+                if !engine.otherPorts.isEmpty {
+                    Menu("Is your adapter in this list?") {
+                        ForEach(engine.otherPorts, id: \.self) { name in
+                            Button(String(name.dropFirst(3))) {
+                                UserDefaults.standard.set(name, forKey: "adapterPort")
+                                engine.poll()
+                            }
+                        }
+                    }
+                    .controlSize(.small)
+                }
             }
-            if engine.running, let port = engine.port, !Engine.isWiFi(port), let mapped = engine.mappedPort, mapped != port {
+            if engine.running, let port = engine.port, !Engine.isWiFi(port), engine.mappedPort != port {
                 Text("Adapter changed. Quit and reopen FORScan to use it.").font(.caption).foregroundStyle(.orange)
+            }
+            if engine.running, let port = engine.port, !Engine.isWiFi(port), !Engine.isUSB(port), !engine.portHeld {
+                Text("Bluetooth adapter: in FORScan's connection settings choose Auto, not Bluetooth.").font(.caption).foregroundStyle(.secondary)
+            }
+            if engine.running, let port = engine.port, Engine.isWiFi(port) {
+                Text("Wi-Fi adapter: in FORScan's connection settings choose WiFi.").font(.caption).foregroundStyle(.secondary)
             }
 
             if engine.running {
@@ -970,6 +1040,9 @@ struct ForscanCard: View {
                 }
                 .controlSize(.large)
                 .disabled(engine.busy)
+                if !engine.hasConnected {
+                    Text("Now click Connect at the bottom of the FORScan window.").font(.callout.weight(.semibold))
+                }
                 Text("Your Mac stays awake while FORScan is open. Keep the lid open.").font(.caption).foregroundStyle(.secondary)
             } else {
                 Button { engine.openForscanOrRemind() } label: {
@@ -984,7 +1057,10 @@ struct ForscanCard: View {
 
             HStack(spacing: 4) {
                 licenseText
-                if let v = engine.installedVersion { Text("·  FORScan \(v)").foregroundStyle(.secondary) }
+                if let v = engine.installedVersion {
+                    Text("·").foregroundStyle(.secondary)   // its own Text: in Arabic the dot must stay next to the license text
+                    Text("FORScan \(v)").foregroundStyle(.secondary)
+                }
                 Spacer()
                 if engine.updateAvailable, let latest = engine.latestVersion {
                     Button("Update to \(latest)") { Task { await engine.updateForscan() } }
@@ -1002,7 +1078,8 @@ struct ForscanCard: View {
     private var adapterTitle: String {
         if engine.driverMissing != nil { return L("Adapter needs a driver") }
         guard engine.port != nil else { return L(Settings.adapterPort == Settings.wifiChoice ? "Wi-Fi adapter not found" : "No adapter plugged in") }
-        if engine.running { return L("Adapter in use by FORScan") }
+        // FORScan being open doesn't mean it found the adapter: only say so when something holds the port (Wi-Fi has none to check).
+        if engine.running { return L(engine.portHeld || engine.port.map(Engine.isWiFi) == true ? "Adapter in use by FORScan" : "FORScan is open") }
         if engine.bluetoothWaiting { return L(engine.serialBusy ? "Connecting to the Bluetooth adapter…" : "Bluetooth adapter paired") }
         let wifi = engine.port.map(Engine.isWiFi) == true ? "Wi-Fi" : nil
         let name = [engine.chip ?? wifi, engine.adapter?.version].compactMap { $0 }.joined(separator: " · ")
@@ -1138,7 +1215,11 @@ struct CodesCard: View {
     /// Why Check is greyed out, or what it does before the first check.
     private var hint: String? {
         if engine.port == nil { return "Plug in an adapter first." }
-        if engine.running { return "FORScan is using the adapter. Quit it to check here." }
+        if engine.running {
+            // Only say FORScan holds the adapter when something does: a Wi-Fi port is never checked by lsof.
+            if engine.portHeld || engine.port.map(Engine.isWiFi) == true { return "FORScan is using the adapter. Quit it to check here." }
+            return "FORScan is open. Quit it to read codes."
+        }
         if engine.portHeld { return "Another program is using the adapter. Close it to check here." }
         if engine.codes == nil { return "Reads the engine's stored and pending codes in a few seconds, with the ignition on." }
         return nil

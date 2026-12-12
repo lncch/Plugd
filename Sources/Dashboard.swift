@@ -6,6 +6,7 @@ extension Engine {
         guard liveTask == nil, let port, canUseAdapter else { return }
         serialBusy = true
         liveError = nil
+        liveSupported = nil   // back to "Finding the car…" until this session's car answers
         live = [:]
         history = [:]
         liveTask = Task {
@@ -148,7 +149,11 @@ struct DashboardPage: View {
     private var hint: String {
         if let e = engine.liveError { return e }
         if engine.port == nil { return "Plug in an adapter first." }
-        if engine.running { return "FORScan is using the adapter. Quit it to see live data." }
+        if engine.running {
+            // Only say FORScan holds the adapter when something does: a Wi-Fi port is never checked by lsof.
+            if engine.portHeld || engine.port.map(Engine.isWiFi) == true { return "FORScan is using the adapter. Quit it to see live data." }
+            return "FORScan is open. Quit it to see live data."
+        }
         if engine.portHeld { return "Another program is using the adapter." }
         return "Ignition on, adapter switch on HS. Reads live values about once a second."
     }

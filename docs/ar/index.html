@@ -117,8 +117,8 @@ footer p + p { margin-top: 8px; }
       <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a>
       <a class="btn" href="https://github.com/lncch/Plugd">★ نجمة على GitHub</a>
     </div>
-    <p class="req">تنزيل واحد لأجهزة Apple Silicon و Intel · نظام macOS 12 أو أحدث · قطعة OBD عبر USB أو Bluetooth أو Wi-Fi · الإصدار 0.4.0</p>
-    <p class="req"><b>الجديد في 0.4.0:</b> قارن بين نسختين احتياطيتين من As-Built واعرف الإعدادات التي تغيّرت. ويشرح Plugd الآن 98 عطلًا خاصًا بفورد. وينبّهك عندما تكون بطارية السيارة منخفضة، ويذكّرك بحفظ نسخة احتياطية قبل فتح FORScan.</p>
+    <p class="req">تنزيل واحد لأجهزة Apple Silicon و Intel · نظام macOS 12 أو أحدث · قطعة OBD عبر USB أو Bluetooth أو Wi-Fi · الإصدار 0.4.1</p>
+    <p class="req"><b>الجديد في 0.4.1:</b> إذا انقطع التنزيل يكمل من حيث توقف. وتعرض الرئيسية طريقة الاتصال بالسيارة أول مرة. ويجد Plugd قطع USB أكثر، ويمهل قطع Bluetooth وقتًا أطول للرد.</p>
     <p class="req">عبر Homebrew: <code dir="ltr">brew trust --cask lncch/tap/plugd &amp;&amp; brew install --cask lncch/tap/plugd</code></p>
     <p class="req">أعجبك؟ نجمة على GitHub تساعد ملّاك فورد الآخرين في الوصول إليه.</p>
   </header>
@@ -188,10 +188,11 @@ footer p + p { margin-top: 8px; }
       <thead><tr><th>القطعة</th><th>الحالة</th></tr></thead>
       <tbody>
         <tr><td>ELM327 عبر USB بشريحة CH340</td><td><span class="ok">✓</span> مجرّبة</td></tr>
-        <tr><td>USB بشريحة FTDI أو CP210x أو PL2303 (مثل OBDLink EX و vLinker FS USB)</td><td>يُتوقع أن تعمل، ولم تُجرَّب بعد</td></tr>
-        <tr><td>ELM327 عبر Wi-Fi</td><td>جديد في 0.3.8: اختر «قطعة Wi-Fi» من الإعدادات. لم تُجرَّب على قطعة حقيقية بعد.</td></tr>
-        <tr><td>Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi></td><td>جديد منذ 0.3.5، ولم تُجرَّب بعد</td></tr>
-        <tr><td>Bluetooth LE فقط</td><td>لا تعمل، لأن macOS لا يعطيها منفذًا تسلسليًا</td></tr>
+        <tr><td>USB بشريحة FTDI، مثل <bdi>OBDLink EX</bdi></td><td><span class="ok">✓</span> تعمل مع المستخدمين (9 تقارير)</td></tr>
+        <tr><td>USB بشريحة CP210x أو PL2303 أو غيرها</td><td>يجد Plugd أي منفذ تسلسلي عبر USB. لم تصلنا تقارير عنها بعد.</td></tr>
+        <tr><td>ELM327 عبر Wi-Fi</td><td>جديد في 0.3.8: اختر «قطعة Wi-Fi» من الإعدادات. لم تُؤكَّد على قطعة حقيقية بعد.</td></tr>
+        <tr><td>Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi></td><td>تعمل مع بعض المستخدمين، وقد وصلنا تقريران (Escape/Kuga 2017 و Fiesta 2006)</td></tr>
+        <tr><td>Bluetooth LE فقط</td><td>لا تعمل بعد، لأن macOS لا يعطيها منفذًا تسلسليًا</td></tr>
         <tr><td>أجهزة J2534 (مثل VCM II و VXDIAG)</td><td>لا تعمل، لأنها تحتاج تعريفات ويندوز</td></tr>
       </tbody>
     </table>
@@ -222,9 +223,9 @@ footer p + p { margin-top: 8px; }
     </details>
     <details id="adapters">
       <summary>ما القطع التي تعمل؟</summary>
-      <p>قطع USB التي تظهر كمنفذ تسلسلي: ELM327 بشرائح CH340 أو FTDI أو CP210x أو PL2303، و OBDLink EX، و vLinker FS USB. إذا احتاجت القطعة تعريفًا غير موجود في macOS، يخبرك Plugd ويعطيك رابطه.</p>
-      <p>قطع Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi>، جديدة منذ 0.3.5 ولم تُجرَّب بعد. اقرنها من إعدادات النظام ← Bluetooth، وركّبها في السيارة، ثم اضغط <b>اتصال</b> في الرئيسية. إن لم يجدها Plugd فاخترها من الإعدادات ← القطعة. قطع Bluetooth LE فقط لا تعمل، لأن macOS لا يعطيها منفذًا تسلسليًا.</p>
-      <p>قطع Wi-Fi جديدة في 0.3.8: اتصل بشبكة القطعة أولًا، ثم اختر «قطعة Wi-Fi» من الإعدادات ← القطعة. لم تُجرَّب على قطعة حقيقية بعد.</p>
+      <p>قطع USB التي تظهر كمنفذ تسلسلي: ELM327 بشرائح CH340 أو FTDI أو CP210x أو PL2303، و OBDLink EX، و vLinker FS USB. إذا احتاجت القطعة تعريفًا غير موجود في macOS، يخبرك Plugd ويعطيك رابطه. يجد Plugd أي منفذ تسلسلي عبر USB، ولم نجرّب كلها.</p>
+      <p>قطع Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi>، تعمل مع بعض المستخدمين، وقد وصلنا تقريران حتى الآن (Escape/Kuga 2017 و Fiesta 2006). اقرنها من إعدادات النظام ← Bluetooth، وركّبها في السيارة، ثم اضغط <b>اتصال</b> في الرئيسية. إن لم يجدها Plugd فاخترها من الإعدادات ← القطعة. قطع Bluetooth LE فقط لا تعمل بعد، لأن macOS لا يعطيها منفذًا تسلسليًا.</p>
+      <p>قطع Wi-Fi جديدة في 0.3.8: اتصل بشبكة القطعة أولًا، ثم اختر «قطعة Wi-Fi» من الإعدادات ← القطعة. لم تُؤكَّد على قطعة حقيقية بعد.</p>
       <p>انظر <a href="#tested">التوافق</a>. قد ينبّهك FORScan أن قطعة ELM327 الرخيصة «غير موصى بها»، وقطعتنا قرأت وكتبت بلا مشاكل.</p>
     </details>
     <details>
