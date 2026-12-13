@@ -6,6 +6,11 @@ cd "$(dirname "$0")"
 APP=Plugd.app
 VERSION=0.4.1
 BUILD=16   # Sparkle compares this number, so it goes up by one every release
+# Owner's rule: every release opens with What's New slides made for it (WhatsNew in Sources/Updater.swift), never the plain list.
+if ! grep -q "static let version = \"$VERSION\"" Sources/Updater.swift; then
+  echo "No What's New slides for $VERSION: update WhatsNew in Sources/Updater.swift." >&2
+  [ "${NOTARIZE:-1}" = 0 ] || exit 1   # a local test build only warns
+fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/bin" "$APP/Contents/Frameworks"
 
