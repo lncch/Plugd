@@ -4,26 +4,21 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 <channel>
 <title>Plugd</title>
 <item>
-<title>Plugd 0.4.1</title>
-<pubDate>Sat, 12 Dec 2026 21:27:31 +0000</pubDate>
-<sparkle:version>16</sparkle:version>
-<sparkle:shortVersionString>0.4.1</sparkle:shortVersionString>
+<title>Plugd 0.4.2</title>
+<pubDate>Sun, 13 Dec 2026 13:43:57 +0000</pubDate>
+<sparkle:version>17</sparkle:version>
+<sparkle:shortVersionString>0.4.2</sparkle:shortVersionString>
 <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
-<sparkle:fullReleaseNotesLink>https://github.com/lncch/Plugd/releases/tag/v0.4.1</sparkle:fullReleaseNotesLink>
-<description><![CDATA[<h3>What's new in Plugd 0.4.1</h3><ul><li>Set Up no longer stops when a download is cut off. It tries again and continues where it stopped.</li>
-<li>Home shows how to connect to your car, step by step, until FORScan connects for the first time.</li>
-<li>Set Up, Home and the guide now use simpler words and say what to do next. The Arabic text is clearer too.</li>
-<li>How to use now explains how to read and clear engine codes, and how to change a setting.</li>
-<li>Plugd finds any USB adapter that shows up as a serial port, whatever its name. If it misses yours, pick it from a list on Home.</li>
-<li>Bluetooth adapters get more time to answer, and a second try.</li>
-<li>Plugd says an adapter is in use only when it really is.</li>
-<li>Privacy: problem reports could still contain FORScan's hardware id and your computer name. Both are now removed, also from the copy saved on your Desktop.</li>
-<li>FORScan's demo car no longer counts as your car.</li>
-<li>When a FORScan update fails, Plugd tells you why.</li></ul>]]></description>
-<enclosure url="https://github.com/lncch/Plugd/releases/download/v0.4.1/Plugd.zip" sparkle:edSignature="kyXT6o1kBkobZ8QeFgeqArZyR7Qem5BTryojtgD1plHi7AumdcA46ox3D3CXtTLK3goM+g0C3Hy5XYgydAGJBA==" length="5573634" type="application/octet-stream"></enclosure>
+<sparkle:fullReleaseNotesLink>https://github.com/lncch/Plugd/releases/tag/v0.4.2</sparkle:fullReleaseNotesLink>
+<description><![CDATA[<h3>What's new in Plugd 0.4.2</h3><ul><li>The connect steps on Home and in the guide now say what to do when FORScan asks about demo mode: click Yes.</li>
+<li>Settings are in groups: Adapter, General, Reminders and updates, Storage.</li>
+<li>The ? menu is shorter. The other links moved to the bottom of Settings.</li>
+<li>Support Plugd is now at the bottom of the sidebar.</li>
+<li>What's New shows pictures again.</li></ul>]]></description>
+<enclosure url="https://github.com/lncch/Plugd/releases/download/v0.4.2/Plugd.zip" sparkle:edSignature="SwIbt+glfxCuBLnH5ESswEkAPpN4MXwz3zHR5v2CBjtPJc4OKnKiiQmw3d9OWF0K4h/BEXmHfDEOwl1Fx6k3Dw==" length="5600569" type="application/octet-stream"></enclosure>
 </item>
 </channel>
 </rss><!-- sparkle-signatures:
-edSignature: QTuhxdJemwRXRnre4sIowRl2EM+HLrTQttoAOMlebh2gkVbL9SY0I1SRm2oPLdD3w5o6xZui+9giw84LxqcXDA==
-length: 2116
+edSignature: oIFeqxoJyPEFwybIK+ZKYV/PQQ4e9/yOjMdRJfYfsOn8yGOdmqJlE89a0Hbu48HDQQdETJE60yT/MxLMXoMgDQ==
+length: 1520
 -->
