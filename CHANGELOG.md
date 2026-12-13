@@ -3,6 +3,13 @@
 Plugd shows the newest section in its update window and in "What's New" after an update.
 Keep each line plain text, one change per "- " line.
 
+## 0.4.2
+- The connect steps on Home and in the guide now say what to do when FORScan asks about demo mode: click Yes.
+- Settings are in groups: Adapter, General, Reminders and updates, Storage.
+- The ? menu is shorter. The other links moved to the bottom of Settings.
+- Support Plugd is now at the bottom of the sidebar.
+- What's New shows pictures again.
+
 ## 0.4.1
 - Set Up no longer stops when a download is cut off. It tries again and continues where it stopped.
 - Home shows how to connect to your car, step by step, until FORScan connects for the first time.

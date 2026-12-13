@@ -624,6 +624,7 @@ struct HomePage: View {
             GuideCard(title: "How to connect", icon: "car.fill", steps: connectFirstSteps + [
                 "Click Open FORScan above.",
                 "In the FORScan window, click Connect at the bottom.",
+                "If FORScan asks about demo mode, click Yes.",
             ], onClose: { hideHowTo = true })
             HStack(spacing: 16) {
                 Button("Adapter not found?") { showAdapterHelp.toggle() }
@@ -813,6 +814,7 @@ struct GuidePage: View {
     var body: some View {
         GuideCard(title: "Connect to your car", icon: "car.fill", steps: connectFirstSteps + [
             "On Home, click Open FORScan. In FORScan, click Connect at the bottom.",
+            "If FORScan asks about demo mode, click Yes.",
             "If FORScan asks you to switch to MS or HS, flip the switch and click OK.",
         ])
         GuideCard(title: "Adapter not found?", icon: "cable.connector", steps: adapterHelpSteps)

@@ -135,8 +135,8 @@ struct WhatsNewSheet: View {
 
 /// The What's New pages. Change `version` and the pages together with each update that has something to show.
 enum WhatsNew {
-    static let version = "0.4.0"
-    enum Page: CaseIterable { case compare, codes, safety }
+    static let version = "0.4.2"
+    enum Page: CaseIterable { case connect, downloads, adapters, tidy }
 }
 
 /// One page: a picture drawn by Plugd's own views, a title and one line.
@@ -161,59 +161,67 @@ private struct WhatsNewPage: View {
 
     private var title: String {
         switch page {
-        case .compare: "Compare two backups"
-        case .codes: "Ford code meanings"
-        case .safety: "Safer changes"
+        case .connect: "Connect step by step"
+        case .downloads: "Downloads that continue"
+        case .adapters: "More adapters found"
+        case .tidy: "Easier to find things"
         }
     }
 
     private var detail: String {
         switch page {
-        case .compare: "See which settings changed between two As-Built backups. Open Files & backups and click Compare Backups."
-        case .codes: "Plugd now explains 98 Ford-only codes, and shows when it first saw each code on your car."
-        case .safety: "Plugd warns you when the car battery is low, and reminds you to save a backup before FORScan opens."
+        case .connect: "Home shows how to connect to your car the first time. The steps go away once FORScan has connected."
+        case .downloads: "If the internet drops during Set Up, Plugd tries again and continues where it stopped."
+        case .adapters: "Plugd finds more USB adapters and gives Bluetooth ones more time to answer. If it misses yours, pick it from the list on Home."
+        case .tidy: "Settings are now in groups, and the ? menu is shorter. You can support Plugd from the bottom of the sidebar."
         }
     }
 
-    private func chip(_ text: String) -> some View {
-        Text(LocalizedStringKey(text)).font(.caption).padding(.horizontal, 10).padding(.vertical, 4)
-            .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
+    private func iconRow(_ text: String, _ icon: String, checked: Bool = false) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).frame(width: 22)
+            Text(LocalizedStringKey(text))
+            if checked {
+                Spacer()
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+            }
+        }
     }
 
     @ViewBuilder private var picture: some View {
         switch page {
-        case .compare:
-            VStack(alignment: .leading, spacing: 8) {
-                Text(String(format: L("Module %@"), "726")).font(.callout.weight(.medium))
-                HStack(spacing: 10) {
-                    Text(verbatim: "726-01-01").font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
-                    Text("Before").font(.caption).foregroundStyle(.secondary)
-                    Text(verbatim: "2A04 0D40").font(.system(.callout, design: .monospaced))
-                }
-                HStack(spacing: 10) {
-                    Text(verbatim: "726-01-01").font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
-                    Text("After").font(.caption).foregroundStyle(.secondary)
-                    Text(verbatim: "2A04 4D40").font(.system(.callout, design: .monospaced)).foregroundStyle(Color.accentColor)
+        case .connect:
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(["Plug the adapter into the car", "Turn the ignition on", "Open FORScan and click Connect"].enumerated()), id: \.offset) { i, step in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text("\(i + 1)").font(.callout.monospacedDigit().weight(.semibold)).foregroundStyle(.secondary).frame(width: 14)
+                        Text(LocalizedStringKey(step)).font(.callout)
+                    }
                 }
             }
             .frame(maxWidth: 300, alignment: .leading)
-        case .codes:
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    Text(verbatim: "P1131").font(.system(.body, design: .monospaced).weight(.semibold))
-                    chip("New")
-                }
-                Text(String(format: L("Ford: %@"), L(DTC.fordMeanings["P1131"] ?? ""))).font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: 300, alignment: .leading)
-        case .safety:
+        case .downloads:
             VStack(alignment: .leading, spacing: 12) {
-                Label("Car battery is low. Put a charger on before you change any settings.", systemImage: "bolt.fill")
-                Label("No As-Built backup yet. Save one before you change any setting.", systemImage: "exclamationmark.triangle.fill")
+                Text("Downloading FORScan").font(.callout.weight(.medium))
+                ProgressView(value: 0.6)
+                Label(LocalizedStringKey("Connection lost, trying again"), systemImage: "arrow.clockwise")
+                    .font(.caption).foregroundStyle(.secondary)
             }
-            .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: 300, alignment: .leading)
+        case .adapters:
+            VStack(alignment: .leading, spacing: 12) {
+                iconRow("USB adapter", "cable.connector", checked: true)
+                iconRow("Bluetooth adapter", "antenna.radiowaves.left.and.right", checked: true)
+            }
+            .font(.callout).frame(maxWidth: 300, alignment: .leading)
+        case .tidy:
+            VStack(alignment: .leading, spacing: 12) {
+                iconRow("Adapter", "cable.connector")
+                iconRow("General", "gearshape")
+                iconRow("Reminders and updates", "bell")
+                iconRow("Storage", "internaldrive")
+            }
+            .font(.callout).frame(maxWidth: 300, alignment: .leading)
         }
     }
 }
