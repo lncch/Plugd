@@ -815,7 +815,7 @@ struct GuidePage: View {
         GuideCard(title: "Connect to your car", icon: "car.fill", steps: connectFirstSteps + [
             "On Home, click Open FORScan. In FORScan, click Connect at the bottom.",
             "If FORScan asks about demo mode, click Yes.",
-            "If FORScan asks you to switch to MS or HS, flip the switch and click OK.",
+            "Only for adapters with an HS/MS switch: when FORScan asks for MS or HS, flip the switch and click OK.",
         ])
         GuideCard(title: "Adapter not found?", icon: "cable.connector", steps: adapterHelpSteps)
         GuideCard(title: "Read and clear engine codes", icon: OS.engineSymbol, steps: [

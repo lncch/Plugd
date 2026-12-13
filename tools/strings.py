@@ -120,7 +120,7 @@ AR = {
 # guide
 "Connect to your car": "الاتصال بالسيارة",
 "On Home, click Open FORScan. In FORScan, click Connect at the bottom.": "في الرئيسية، اضغط «افتح FORScan». وفي FORScan اضغط Connect في الأسفل.",
-"If FORScan asks you to switch to MS or HS, flip the switch and click OK.": "إذا طلب FORScan التحويل إلى MS أو HS، حوّل المفتاح واضغط OK.",
+"Only for adapters with an HS/MS switch: when FORScan asks for MS or HS, flip the switch and click OK.": "للقطع التي فيها مفتاح HS/MS فقط: إذا طلب FORScan التحويل إلى MS أو HS، حوّل المفتاح واضغط OK.",
 "Load a license key": "إضافة مفتاح الترخيص",
 "Drop the .key file on the Plugd window.": "أفلت ملف ‎.key على نافذة Plugd.",
 "In FORScan, open About (the i button) and click Load key.": "في FORScan افتح About (زر i) واضغط Load key.",
