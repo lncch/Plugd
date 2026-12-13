@@ -267,7 +267,7 @@ AR = {
 "Could not send the report. It is saved on your Desktop, with the license key and hardware id removed.\n\nAttach it to the email that just opened.": "تعذّر إرسال التقرير. حُفظ على سطح المكتب بعد حذف مفتاح الترخيص ورقم الجهاز منه.\n\nأرفقه مع البريد الذي فُتح للتو.",
 # reports, "Did it work?", support (Sources/Report.swift)
 "Support Plugd": "ادعم Plugd",
-"Follow dev on X": "تابع المطوّر على X",
+"Follow the developer on X": "تابع المطوّر على X",
 "Ask if FORScan worked": "السؤال عن نجاح FORScan",
 "After FORScan first connects to your car, Plugd asks once whether it worked. Nothing is sent unless you answer Yes.": "بعد أول اتصال لـ FORScan بسيارتك، يسألك Plugd مرة واحدة هل نجح. لا يُرسل شيء إلا إذا أجبت بنعم.",
 "Report a Problem": "الإبلاغ عن مشكلة",

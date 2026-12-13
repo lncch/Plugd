@@ -141,7 +141,7 @@ struct SettingsPage: View {
                 Group {
                     Button("About Plugd") { PlugdCommands.showAbout() }
                     Link("Star on GitHub", destination: Links.github)
-                    Link("Follow dev on X", destination: Links.x)
+                    Link("Follow the developer on X", destination: Links.x)
                 }
                 .buttonStyle(.link)
             }
