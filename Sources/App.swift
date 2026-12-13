@@ -271,10 +271,7 @@ struct PlugdCommands: Commands {
             SettingsButton()
         }
         CommandGroup(replacing: .help) {
-            Link("Plugd on GitHub", destination: Links.github)
-            Link("Like Plugd? Star It on GitHub", destination: Links.github)
-            if let donate = Links.donate { Link("Support Plugd…", destination: donate) }
-            Link("Follow @1lnch on X", destination: Links.x)
+            Link("Which adapter do I need?", destination: Links.adapters)
             ReportButton(engine: engine)
             Divider()
             Link("FORScan Website", destination: URL(string: "https://forscan.org")!)
@@ -548,16 +545,11 @@ struct ContentView: View {
 
     private var helpMenu: some View {
         Menu {
-            if engine.ready { Button("How to Use Plugd") { seenWelcome = true; page = .guide } }
-            Button("Show Welcome") { seenWelcome = false }
+            // Before Set Up there is no Guide or Settings page yet, so the welcome is the help.
+            if engine.ready { Button("How to Use Plugd") { seenWelcome = true; page = .guide } } else { Button("Show Welcome") { seenWelcome = false } }
             Link("Which adapter do I need?", destination: Links.adapters)
             Divider()
             Button("Report a Problem…") { engine.prompt = .report("") }
-            Link("Plugd on GitHub", destination: Links.github)
-            Link("Like Plugd? Star It on GitHub", destination: Links.github)
-            if let donate = Links.donate { Link("Support Plugd…", destination: donate) }
-            Link("Follow @1lnch on X", destination: Links.x)
-            Button("About Plugd") { PlugdCommands.showAbout() }
         } label: {
             Label("Help", systemImage: "questionmark.circle")
         }

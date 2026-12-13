@@ -7,8 +7,6 @@ AR = {
 # menus and window
 "About Plugd": "عن Plugd",
 "Check for Updates…": "التحقق من التحديثات…",
-"Plugd on GitHub": "Plugd على GitHub",
-"Like Plugd? Star It on GitHub": "أعجبك Plugd؟ امنحه نجمة على GitHub",
 "Report a Problem…": "الإبلاغ عن مشكلة…",
 "FORScan Website": "موقع FORScan",
 "Settings…": "الإعدادات…",
@@ -268,7 +266,6 @@ AR = {
 "Could not save the report: %@": "تعذّر حفظ التقرير: %@",
 "Could not send the report. It is saved on your Desktop, with the license key and hardware id removed.\n\nAttach it to the email that just opened.": "تعذّر إرسال التقرير. حُفظ على سطح المكتب بعد حذف مفتاح الترخيص ورقم الجهاز منه.\n\nأرفقه مع البريد الذي فُتح للتو.",
 # reports, "Did it work?", support (Sources/Report.swift)
-"Support Plugd…": "ادعم Plugd…",
 "Support Plugd": "ادعم Plugd",
 "Follow @1lnch on X": "تابع ‎@1lnch على X",
 "Ask if FORScan worked": "السؤال عن نجاح FORScan",
@@ -336,6 +333,10 @@ AR = {
 "Needed while the menu bar icon is off, so you can reach Plugd.": "مطلوب عند إخفاء أيقونة شريط القوائم، لتتمكن من الوصول إلى Plugd.",
 "Check for updates": "التحقق من التحديثات",
 "When Plugd starts, it looks at forscan.org and GitHub and tells you when a new FORScan or Plugd is out.": "عند فتح Plugd، يتحقق من forscan.org و GitHub ويخبرك بصدور إصدار جديد من FORScan أو Plugd.",
+"Adapter to use": "القطعة المستخدمة",
+"General": "عام",
+"Reminders and updates": "التذكيرات والتحديثات",
+"Storage": "التخزين",
 "Adapter": "القطعة",
 "Automatic finds USB adapters, and paired Bluetooth ones with OBD in the name. Pick yours if Plugd misses it.": "«تلقائي» يكتشف قطع USB، وقطع Bluetooth المقترنة التي يحتوي اسمها على OBD. اختر قطعتك يدويًا إذا لم يكتشفها Plugd.",
 "Automatic": "تلقائي",

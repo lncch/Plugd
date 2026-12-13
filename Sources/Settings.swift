@@ -73,72 +73,85 @@ struct SettingsPage: View {
     private let languageAtStart = Settings.languageAtStart
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // The menu bar item and Open at login need macOS 13.
-            if OS.modern {
-                row("Open at login", "Plugd starts in the menu bar when you log in, without opening its window.", isOn: Binding(
-                    get: { openAtLogin },
-                    set: { setOpenAtLogin($0) }))
-                if let loginError {
-                    Text(loginError).font(.caption).foregroundStyle(.orange).padding(.bottom, 10)
+        VStack(alignment: .leading, spacing: 20) {
+            group("Adapter") {
+                row("Adapter to use", "Automatic finds USB adapters, and paired Bluetooth ones with OBD in the name. Pick yours if Plugd misses it.") {
+                    Picker("Adapter", selection: $adapterPort) {
+                        Text("Automatic").tag("")
+                        ForEach(portChoices, id: \.self) { Text($0.dropFirst(3)).tag($0) }
+                        Divider()
+                        Text("Wi-Fi adapter").tag(Settings.wifiChoice)
+                    }
+                    .labelsHidden()
+                    .fixedSize()
                 }
-                Divider()
-                row("Show in menu bar", "Adapter status, Open FORScan and engine codes from the menu bar. Closing the window keeps Plugd running there.", isOn: $showMenuBar)
-                Divider()
-                row("Show in Dock", showMenuBar ? "Turn off to keep Plugd only in the menu bar." : "Needed while the menu bar icon is off, so you can reach Plugd.", isOn: $showDock)
-                    .disabled(!showMenuBar)
-                Divider()
-            }
-            row("Language", language == languageAtStart ? "Plugd follows your Mac's language unless you pick one here." : "Reopen Plugd to change the language.") {
-                if language != languageAtStart { Button("Reopen Plugd") { Settings.reopen() } }
-                Picker("Language", selection: $language) {
-                    Text("Same as the Mac").tag("")
-                    Text(verbatim: "English").tag("en")
-                    Text(verbatim: "العربية").tag("ar")
+                if adapterPort == Settings.wifiChoice {
+                    row("Wi-Fi adapter address", ELM.tcpAddress(wifiAddress) == nil
+                        ? "That is not an address. It looks like 192.168.0.10:35000."
+                        : "Join the adapter's Wi-Fi network first. Most adapters use 192.168.0.10:35000. In FORScan, set the connection type to WiFi yourself.") {
+                        TextField(Settings.wifiDefault, text: $wifiAddress)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 190)
+                    }
                 }
-                .labelsHidden()
-                .fixedSize()
             }
-            Divider()
-            row("Check for updates", "When Plugd starts, it looks at forscan.org and GitHub and tells you when a new FORScan or Plugd is out.", isOn: $checkUpdates)
-            Divider()
-            row("Ask if FORScan worked", "After FORScan first connects to your car, Plugd asks once whether it worked. Nothing is sent unless you answer Yes.", isOn: $askWorked)
-            Divider()
-            row("Remind me to back up", "Before FORScan opens, Plugd reminds you once to save an As-Built backup, until you have one.", isOn: $remindBackup)
-            Divider()
-            row("Adapter", "Automatic finds USB adapters, and paired Bluetooth ones with OBD in the name. Pick yours if Plugd misses it.") {
-                Picker("Adapter", selection: $adapterPort) {
-                    Text("Automatic").tag("")
-                    ForEach(portChoices, id: \.self) { Text($0.dropFirst(3)).tag($0) }
+            group("General") {
+                row("Language", language == languageAtStart ? "Plugd follows your Mac's language unless you pick one here." : "Reopen Plugd to change the language.") {
+                    if language != languageAtStart { Button("Reopen Plugd") { Settings.reopen() } }
+                    Picker("Language", selection: $language) {
+                        Text("Same as the Mac").tag("")
+                        Text(verbatim: "English").tag("en")
+                        Text(verbatim: "العربية").tag("ar")
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                }
+                // The menu bar item and Open at login need macOS 13.
+                if OS.modern {
                     Divider()
-                    Text("Wi-Fi adapter").tag(Settings.wifiChoice)
+                    row("Open at login", "Plugd starts in the menu bar when you log in, without opening its window.", isOn: Binding(
+                        get: { openAtLogin },
+                        set: { setOpenAtLogin($0) }))
+                    if let loginError {
+                        Text(loginError).font(.caption).foregroundStyle(.orange).padding(.bottom, 10)
+                    }
+                    Divider()
+                    row("Show in menu bar", "Adapter status, Open FORScan and engine codes from the menu bar. Closing the window keeps Plugd running there.", isOn: $showMenuBar)
+                    Divider()
+                    row("Show in Dock", showMenuBar ? "Turn off to keep Plugd only in the menu bar." : "Needed while the menu bar icon is off, so you can reach Plugd.", isOn: $showDock)
+                        .disabled(!showMenuBar)
                 }
-                .labelsHidden()
-                .fixedSize()
             }
-            if adapterPort == Settings.wifiChoice {
-                row("Wi-Fi adapter address", ELM.tcpAddress(wifiAddress) == nil
-                    ? "That is not an address. It looks like 192.168.0.10:35000."
-                    : "Join the adapter's Wi-Fi network first. Most adapters use 192.168.0.10:35000. In FORScan, set the connection type to WiFi yourself.") {
-                    TextField(Settings.wifiDefault, text: $wifiAddress)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 190)
+            group("Reminders and updates") {
+                row("Remind me to back up", "Before FORScan opens, Plugd reminds you once to save an As-Built backup, until you have one.", isOn: $remindBackup)
+                Divider()
+                row("Ask if FORScan worked", "After FORScan first connects to your car, Plugd asks once whether it worked. Nothing is sent unless you answer Yes.", isOn: $askWorked)
+                Divider()
+                row("Check for updates", "When Plugd starts, it looks at forscan.org and GitHub and tells you when a new FORScan or Plugd is out.", isOn: $checkUpdates)
+            }
+            group("Storage") {
+                row("Remove Wine and FORScan", "Frees about 1 GB. Do this before you delete Plugd. Your files and backups in Documents/Plugd stay.") {
+                    Button("Remove…") { confirmRemove = true }
+                        .disabled(engine.busy || engine.serialBusy || engine.running || !FileManager.default.fileExists(atPath: engine.base.path))
                 }
             }
-            Divider()
-            row("Remove Wine and FORScan", "Frees about 1 GB. Do this before you delete Plugd. Your files and backups in Documents/Plugd stay.") {
-                Button("Remove…") { confirmRemove = true }
-                    .disabled(engine.busy || engine.serialBusy || engine.running || !FileManager.default.fileExists(atPath: engine.base.path))
+            HStack(spacing: 16) {
+                Button("Show the Welcome Again") { seenWelcome = false }
+                Spacer()
+                Group {
+                    Button("About Plugd") { PlugdCommands.showAbout() }
+                    Link("Star on GitHub", destination: Links.github)
+                    Link("Follow @1lnch on X", destination: Links.x)
+                }
+                .buttonStyle(.link)
             }
         }
-        .padding(.horizontal, 16)
         .alert("Move Wine and FORScan to the Trash?", isPresented: $confirmRemove) {
             Button("Move to Trash", role: .destructive) { Task { await engine.removeSetup() } }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("FORScan's license, settings and saved car profiles go with it. Your files and backups in Documents/Plugd stay. Setting up again can need a new license key from forscan.org. To undo, put the Plugd folder back from the Trash.")
         }
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
         .onChange(of: showMenuBar) { on in
             if !on { showDock = true }
             Settings.applyDock()
@@ -150,8 +163,16 @@ struct SettingsPage: View {
             // Leaving the Dock moves the window behind other apps; bring it back.
             NSApp.activate(ignoringOtherApps: true)
         }
+    }
 
-        Button("Show the Welcome Again") { seenWelcome = false }
+    /// A titled card of rows.
+    private func group<Rows: View>(_ title: String, @ViewBuilder rows: () -> Rows) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(LocalizedStringKey(title)).font(.headline).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 0) { rows() }
+                .padding(.horizontal, 16)
+                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+        }
     }
 
     /// Ports on this Mac now, plus the saved choice if its adapter isn't paired at the moment.
