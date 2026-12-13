@@ -507,12 +507,18 @@ struct ContentView: View {
             Label(LocalizedStringKey(p.title), systemImage: p.icon).tag(p)
         }
         .safeAreaInset(edge: .bottom) {
-            Button("Plugd \(Updater.current) · What's New") { showWhatsNew = true }
-                .buttonStyle(.plain)
-                .font(.caption).foregroundStyle(.tertiary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
-                .disabled(Updater.currentNotes.isEmpty)
+            VStack(alignment: .leading, spacing: 10) {
+                if let donate = Links.donate {
+                    Link(destination: donate) { Label("Support Plugd", systemImage: "heart.fill") }
+                        .font(.callout)
+                }
+                Button("Plugd \(Updater.current) · What's New") { showWhatsNew = true }
+                    .buttonStyle(.plain)
+                    .font(.caption).foregroundStyle(.tertiary)
+                    .disabled(Updater.currentNotes.isEmpty)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
         }
     }
 
