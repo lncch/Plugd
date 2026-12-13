@@ -66,7 +66,7 @@ AR = {
 "How to connect": "طريقة الاتصال بالسيارة",
 "Click Open FORScan above.": "اضغط «افتح FORScan» بالأعلى.",
 "In the FORScan window, click Connect at the bottom.": "في نافذة FORScan اضغط Connect في الأسفل.",
-"If FORScan asks about demo mode, click Yes.": "إذا سألك FORScan عن وضع العرض التجريبي، فاضغط «نعم».",
+"If FORScan asks about demo mode, click Yes.": "إذا سألك FORScan عن وضع العرض التجريبي، فاضغط Yes («نعم»).",
 "Now click Connect at the bottom of the FORScan window.": "الآن اضغط Connect في أسفل نافذة FORScan.",
 "Hide": "إخفاء",
 # plain copy: setup, welcome, connect steps, guide
@@ -397,7 +397,7 @@ AR = {
 "Bluetooth adapter": "قطعة Bluetooth",
 "Easier to find things": "كل شيء أسهل في الوصول",
 "Settings are now in groups, and the ? menu is shorter. You can support Plugd from the bottom of the sidebar.": "صارت الإعدادات في مجموعات، وأصبحت قائمة المساعدة (؟) أقصر. ويمكنك دعم Plugd من أسفل الشريط الجانبي.",
-"The connect steps on Home and in the guide now say what to do when FORScan asks about demo mode: click Yes.": "تشرح خطوات الاتصال في الرئيسية وطريقة الاستخدام ما تفعله إذا سألك FORScan عن وضع العرض التجريبي: اضغط «نعم».",
+"The connect steps on Home and in the guide now say what to do when FORScan asks about demo mode: click Yes.": "تشرح خطوات الاتصال في الرئيسية وطريقة الاستخدام ما تفعله إذا سألك FORScan عن وضع العرض التجريبي: اضغط Yes («نعم»).",
 "Settings are in groups: Adapter, General, Reminders and updates, Storage.": "صارت الإعدادات في مجموعات: القطعة، وعام، والتذكيرات والتحديثات، والتخزين.",
 "The ? menu is shorter. The other links moved to the bottom of Settings.": "أصبحت قائمة المساعدة (؟) أقصر، وانتقلت الروابط الأخرى إلى أسفل الإعدادات.",
 "Support Plugd is now at the bottom of the sidebar.": "صار رابط «ادعم Plugd» في أسفل الشريط الجانبي.",
