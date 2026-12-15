@@ -78,6 +78,8 @@ final class Engine: ObservableObject {
     var warmed = false
     var warmTaskRunning: Bool { warmTask != nil }
     @Published var serialBusy = false
+    /// The last Connect got no answer from a Bluetooth adapter: Home shows what to try.
+    @Published var noAnswer = false
     @Published var portHeld = false
     @Published var codes: ELM.Codes?
     @Published var codesCheckedAt: Date?

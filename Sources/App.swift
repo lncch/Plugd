@@ -887,6 +887,9 @@ struct GuideCard: View {
 enum Links {
     static let github = URL(string: "https://github.com/lncch/Plugd")!
     static let adapters = URL(string: "https://plugd.almoayyad.dev/#adapters")!
+    static var bluetoothHelp: URL {
+        URL(string: "https://plugd.almoayyad.dev/\(Settings.rightToLeft ? "ar/" : "")guides/forscan-mac-adapter.html#bluetooth-no-answer")!
+    }
     static let x = URL(string: "https://x.com/1lnch")!
     /// The Support items hide when this is nil.
     static let donate: URL? = URL(string: "https://github.com/sponsors/lncch")
@@ -1003,6 +1006,15 @@ struct ForscanCard: View {
             if engine.adapter?.lowBattery == true {
                 Label("Car battery is low. Put a charger on before you change any settings.", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
+            if engine.bluetoothWaiting && engine.noAnswer && !engine.running && !engine.serialBusy {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("The adapter didn't answer. Try this:").fontWeight(.semibold)
+                    Text("1. Plug it into the car and turn the ignition on. Its light should come on.")
+                    Text("2. Turn Bluetooth off and on, then click Connect within a minute.")
+                    Link("More fixes", destination: Links.bluetoothHelp)
+                }
+                .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
             if let chip = engine.driverMissing {
                 Text("Your Mac needs a small free program, called a driver, to use this adapter (\(chip) chip). Install it, then unplug the adapter and plug it in again.")

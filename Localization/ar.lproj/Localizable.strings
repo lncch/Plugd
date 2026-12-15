@@ -166,6 +166,10 @@
 "Adapter in use by FORScan" = "‏FORScan يستخدم القطعة";
 "Connecting to the Bluetooth adapter…" = "جاري الاتصال بقطعة Bluetooth…";
 "Bluetooth adapter paired" = "قطعة Bluetooth مقترنة";
+"The adapter didn't answer. Try this:" = "لم تستجب القطعة. جرّب هذا:";
+"1. Plug it into the car and turn the ignition on. Its light should come on." = "1. ركّبها في السيارة وأدر المفتاح إلى وضع التشغيل (ON). يجب أن يضيء ضوء القطعة.";
+"2. Turn Bluetooth off and on, then click Connect within a minute." = "2. أطفئ Bluetooth وشغّله، ثم اضغط اتصال خلال دقيقة.";
+"More fixes" = "حلول أخرى";
 "Adapter connected" = "القطعة متصلة";
 "%@ connected" = "القطعة متصلة: %@";
 "Extended license expired" = "انتهى ترخيص Extended";
@@ -367,9 +371,9 @@
 "Exhaust gas sensor" = "حساس غاز العادم";
 "Particulate filter" = "مرشّح الجسيمات";
 "Language" = "اللغة";
-"Plugd follows your Mac's language unless you pick one here." = "يتبع Plugd لغة الماك ما لم تختر لغة هنا.";
+"Plugd uses your Mac's language when it has it, and English otherwise." = "يستخدم Plugd لغة الماك إذا كانت متوفرة فيه، وإلا فالإنجليزية.";
 "Reopen Plugd to change the language." = "أعد فتح Plugd لتطبيق اللغة.";
-"Same as the Mac" = "لغة الماك";
+"Automatic (%@)" = "تلقائي (%@)";
 "Reopen Plugd" = "أعد فتح Plugd";
 "Next" = "التالي";
 "Connect step by step" = "الاتصال خطوة بخطوة";

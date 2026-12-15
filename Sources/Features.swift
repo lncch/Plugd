@@ -57,6 +57,7 @@ extension Engine {
         let info = await Task.detached { ELM.probe(port) }.value
         guard self.port == port else { return }   // the adapter changed while it answered
         adapter = info
+        noAnswer = info == nil && !Self.isUSB(port) && !Self.isWiFi(port)
         say(info.map { "Adapter: \($0.version), battery \($0.volts ?? "?")" } ?? "Adapter at \(port) did not answer")
     }
 

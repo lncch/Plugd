@@ -26,6 +26,13 @@ enum Settings {
         }
     }
 
+    /// What "Automatic" gives: the first of the Mac's languages that Plugd has, else English.
+    /// Reads the Mac-wide list, so a language picked in Plugd doesn't change the answer.
+    static var automaticLanguage: String {
+        let mac = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLanguages"] as? [String] ?? Locale.preferredLanguages
+        return Bundle.preferredLocalizations(from: ["en", "ar"], forPreferences: mac).first ?? "en"
+    }
+
     /// The language Plugd started in. Read once: the picker saves at once, but the window changes only after a reopen.
     static let languageAtStart = language
 
@@ -96,10 +103,10 @@ struct SettingsPage: View {
                 }
             }
             group("General") {
-                row("Language", language == languageAtStart ? "Plugd follows your Mac's language unless you pick one here." : "Reopen Plugd to change the language.") {
+                row("Language", language == languageAtStart ? "Plugd uses your Mac's language when it has it, and English otherwise." : "Reopen Plugd to change the language.") {
                     if language != languageAtStart { Button("Reopen Plugd") { Settings.reopen() } }
                     Picker("Language", selection: $language) {
-                        Text("Same as the Mac").tag("")
+                        Text("Automatic (\(Settings.automaticLanguage == "ar" ? "العربية" : "English"))").tag("")
                         Text(verbatim: "English").tag("en")
                         Text(verbatim: "العربية").tag("ar")
                     }
