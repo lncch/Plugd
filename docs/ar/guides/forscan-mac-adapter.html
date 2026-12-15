@@ -17,7 +17,7 @@
 <meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "هل تعمل OBDLink MX+ على الماك؟", "acceptedAnswer": {"@type": "Answer", "text": "قطعة MX+ تعمل عبر Bluetooth Classic، فيعطيها macOS منفذًا تسلسليًا بعد الاقتران. يدعمها Plugd منذ 0.3.5، لكنها لم تُجرَّب على قطعة حقيقية بعد."}}, {"@type": "Question", "name": "لماذا لا تعمل قطع Bluetooth LE؟", "acceptedAnswer": {"@type": "Answer", "text": "كثير من القطع المبيعة للآيفون تستخدم Bluetooth LE فقط. ولا يعطيها macOS منفذًا تسلسليًا، فلا يجد Wine و FORScan شيئًا يتصلان به."}}, {"@type": "Question", "name": "يقول FORScan إن قطعتي «غير موصى بها»", "acceptedAnswer": {"@type": "Answer", "text": "ينبّه FORScan على كثير من نسخ ELM327 الرخيصة. يمكنك المتابعة. قطعتنا بشريحة CH340 قرأت وكتبت بلا مشاكل، لكن لكتابة الإعدادات تبقى القطعة المعروفة أكثر أمانًا."}}, {"@type": "Question", "name": "يطلب FORScan تحويل مفتاح HS/MS", "acceptedAnswer": {"@type": "Answer", "text": "هذا طبيعي في القطع ذات المفتاح اليدوي. حوّل المفتاح واضغط OK في FORScan. قطع مثل OBDLink EX تحوّل بنفسها."}}, {"@type": "Question", "name": "هل أستطيع استخدام جهاز J2534 مثل VCM II؟", "acceptedAnswer": {"@type": "Answer", "text": "ليس مع Plugd. أجهزة J2534 تحتاج تعريفات ويندوز. لها استخدم جهاز ويندوز أو نظام ويندوز وهميًا."}}, {"@type": "Question", "name": "هل يعمل مع سيارتي؟", "acceptedAnswer": {"@type": "Answer", "text": "يعمل FORScan نفسه مع فورد ولينكولن وميركوري ومازدا. أما أعطال المحرك والعدادات في Plugd فتعمل مع أي سيارة فيها OBD-II، للمحرك فقط."}}]}
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "هل تعمل OBDLink MX+ على الماك؟", "acceptedAnswer": {"@type": "Answer", "text": "قطعة MX+ تعمل عبر Bluetooth Classic، فيعطيها macOS منفذًا تسلسليًا بعد الاقتران. يدعمها Plugd منذ 0.3.5."}}, {"@type": "Question", "name": "لماذا لا تعمل قطع Bluetooth LE؟", "acceptedAnswer": {"@type": "Answer", "text": "كثير من القطع المبيعة للآيفون تستخدم Bluetooth LE فقط. ولا يعطيها macOS منفذًا تسلسليًا، فلا يجد Wine و FORScan شيئًا يتصلان به."}}, {"@type": "Question", "name": "يقول FORScan إن قطعتي «غير موصى بها»", "acceptedAnswer": {"@type": "Answer", "text": "ينبّه FORScan على كثير من نسخ ELM327 الرخيصة. يمكنك المتابعة. قطعتنا بشريحة CH340 قرأت وكتبت بلا مشاكل، لكن لكتابة الإعدادات تبقى القطعة المعروفة أكثر أمانًا."}}, {"@type": "Question", "name": "يطلب FORScan تحويل مفتاح HS/MS", "acceptedAnswer": {"@type": "Answer", "text": "هذا طبيعي في القطع ذات المفتاح اليدوي. حوّل المفتاح واضغط OK في FORScan. قطع مثل OBDLink EX تحوّل بنفسها."}}, {"@type": "Question", "name": "هل أستطيع استخدام جهاز J2534 مثل VCM II؟", "acceptedAnswer": {"@type": "Answer", "text": "ليس مع Plugd. أجهزة J2534 تحتاج تعريفات ويندوز. لها استخدم جهاز ويندوز أو نظام ويندوز وهميًا."}}, {"@type": "Question", "name": "هل يعمل مع سيارتي؟", "acceptedAnswer": {"@type": "Answer", "text": "يعمل FORScan نفسه مع فورد ولينكولن وميركوري ومازدا. أما أعطال المحرك والعدادات في Plugd فتعمل مع أي سيارة فيها OBD-II، للمحرك فقط."}}]}
 </script>
 <link rel="icon" href="../../img/icon.png?v=0.3.2">
 <style>
@@ -124,7 +124,7 @@ a.step:hover { border-color: #333; }
   <header class="hero guide">
     <span class="pill"><b>●</b> دليل · آخر تحديث ديسمبر 2026</span>
     <h1>أفضل قطعة OBD لبرنامج FORScan على الماك</h1>
-    <p class="answer">على الماك، قطعة USB السلكية هي الخيار الأكثر أمانًا لبرنامج FORScan، خاصة إذا كنت تنوي تغيير الإعدادات. يعرضها macOS كمنفذ تسلسلي، ويربطها Plugd بالمنفذ COM1 الذي ينتظره FORScan. قطع Bluetooth Classic تعمل مع بعض المستخدمين، وقطع Wi-Fi مدعومة لكنها لم تُؤكَّد بعد. أما قطع Bluetooth LE فقط وأجهزة J2534 فلا تعمل مع Plugd.</p>
+    <p class="answer">على الماك، قطعة USB السلكية هي الخيار الأكثر أمانًا لبرنامج FORScan، خاصة إذا كنت تنوي تغيير الإعدادات. يعرضها macOS كمنفذ تسلسلي، ويربطها Plugd بالمنفذ COM1 الذي ينتظره FORScan. قطع Bluetooth Classic تعمل مع بعض المستخدمين، وقطع Wi-Fi مدعومة أيضًا. أما قطع Bluetooth LE فقط وأجهزة J2534 فلا تعمل مع Plugd.</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a>
       <a class="btn" href="./">كل الأدلة</a>
@@ -138,7 +138,7 @@ a.step:hover { border-color: #333; }
 <section>
   <div class="wrap prose">
     <h2>ما الذي يعمل</h2>
-    <div class="table-wrap"><table><thead><tr><th>القطعة</th><th>مع Plugd</th></tr></thead><tbody><tr><td>ELM327 عبر USB بشريحة CH340</td><td><span class="ok">✓</span> مجرّبة: قراءة وكتابة As-Built على فورد توروس 2023</td></tr><tr><td>USB بشريحة FTDI، مثل <bdi>OBDLink EX</bdi></td><td><span class="ok">✓</span> تعمل مع المستخدمين (9 تقارير)</td></tr><tr><td>USB بشريحة CP210x أو PL2303 أو غيرها</td><td>يجد Plugd أي منفذ تسلسلي عبر USB. لم تصلنا تقارير عنها بعد.</td></tr><tr><td>Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi></td><td>تعمل مع بعض المستخدمين (تقريران)</td></tr><tr><td>ELM327 عبر Wi-Fi</td><td>مدعومة منذ 0.3.8، ولم تُؤكَّد بعد</td></tr><tr><td>Bluetooth LE فقط</td><td>لا تعمل بعد، لأن macOS لا يعطيها منفذًا تسلسليًا</td></tr><tr><td>أجهزة J2534 (مثل VCM II و VXDIAG)</td><td>لا تعمل، لأنها تحتاج تعريفات ويندوز</td></tr></tbody></table></div><p>جرّبت قطعة لم تُجرَّب بعد؟ يسألك Plugd مرة واحدة بعد اتصال FORScan، أو <a href="https://github.com/lncch/Plugd/issues">افتح Issue في GitHub</a>.</p>
+    <div class="table-wrap"><table><thead><tr><th>القطعة</th><th>مع Plugd</th></tr></thead><tbody><tr><td>ELM327 عبر USB بشريحة CH340</td><td><span class="ok">✓</span> مجرّبة: قراءة وكتابة As-Built على فورد توروس 2023</td></tr><tr><td>USB بشريحة FTDI، مثل <bdi>OBDLink EX</bdi></td><td><span class="ok">✓</span> تعمل مع المستخدمين (9 تقارير)</td></tr><tr><td>USB بشريحة CP210x أو PL2303 أو غيرها</td><td>يجد Plugd أي منفذ تسلسلي عبر USB.</td></tr><tr><td>Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi></td><td>تعمل مع بعض المستخدمين (تقريران)</td></tr><tr><td>ELM327 عبر Wi-Fi</td><td>مدعومة منذ 0.3.8</td></tr><tr><td>Bluetooth LE فقط</td><td>لا تعمل بعد، لأن macOS لا يعطيها منفذًا تسلسليًا</td></tr><tr><td>أجهزة J2534 (مثل VCM II و VXDIAG)</td><td>لا تعمل، لأنها تحتاج تعريفات ويندوز</td></tr></tbody></table></div><p>جرّبت قطعة ليست في هذه القائمة؟ يسألك Plugd مرة واحدة بعد اتصال FORScan، أو <a href="https://github.com/lncch/Plugd/issues">افتح Issue في GitHub</a>.</p>
   </div>
 </section>
 <section>
@@ -158,12 +158,20 @@ a.step:hover { border-color: #333; }
     <div class="steps"><div class="step"><h3>USB</h3><p>وصّل القطعة بالماك وبالسيارة. يجدها Plugd ويربطها بالمنفذ COM1. إذا نقلتها إلى منفذ USB آخر، يعيد Plugd الربط.</p></div><div class="step"><h3>Bluetooth Classic</h3><p>اقرنها من إعدادات النظام ← Bluetooth، وركّبها في السيارة. اضغط اتصال في الرئيسية في Plugd. إن لم يجدها Plugd فاخترها من الإعدادات ← القطعة.</p></div><div class="step"><h3>Wi-Fi</h3><p>اتصل بشبكة Wi-Fi الخاصة بالقطعة. اختر «قطعة Wi-Fi» من الإعدادات ← القطعة في Plugd. وفي FORScan اجعل نوع الاتصال WiFi.</p></div></div>
   </div>
 </section>
+<section id="bluetooth-no-answer">
+  <div class="wrap prose">
+    <h2>قطعة Bluetooth مقترنة لكنها لا تستجيب</h2>
+    <p>يقول Plugd إن القطعة لم تستجب، أو يعود زر اتصال إلى «قطعة Bluetooth مقترنة». جرّب هذه الخطوات بالترتيب.</p>
+    <div class="steps"><div class="step"><h3>1. أيقظ القطعة</h3><p>ركّبها في السيارة وأدر المفتاح إلى وضع التشغيل (ON). يجب أن يضيء ضوء القطعة. كثير من القطع تنام بعد دقائق، حتى وهي مقترنة.</p></div><div class="step"><h3>2. أعد تشغيل Bluetooth</h3><p>أطفئ Bluetooth وشغّله من شريط القوائم. ثم اضغط اتصال في Plugd خلال دقيقة.</p></div><div class="step"><h3>3. ابحث عن اسمين</h3><p>بعض القطع تظهر مرتين، مثل <bdi>IOS-Vlink</bdi> و<bdi>Android-Vlink</bdi>. احذف الاثنين من إعدادات النظام ← Bluetooth. ثم اقرن اسم Android. الرمز غالبًا 1234 أو 0000.</p></div><div class="step"><h3>4. اقرنها من جديد</h3><p>احذف القطعة من إعدادات النظام ← Bluetooth. افصلها عن السيارة 10 ثوانٍ، ثم أعد تركيبها واقرنها من جديد.</p></div></div>
+    <p>ما زالت لا تستجيب؟ <a href="https://github.com/lncch/Plugd/issues">أخبرنا على GitHub</a>. أرفق صورة لشاشة التفاصيل في Plugd، واذكر ما يفعله ضوء القطعة.</p>
+  </div>
+</section>
 <section id="faq">
   <div class="wrap">
     <h2>أسئلة</h2>
     <details>
       <summary>هل تعمل <bdi>OBDLink MX+</bdi> على الماك؟</summary>
-      <p>قطعة <bdi>MX+</bdi> تعمل عبر Bluetooth Classic، فيعطيها macOS منفذًا تسلسليًا بعد الاقتران. يدعمها Plugd منذ 0.3.5، لكنها لم تُجرَّب على قطعة حقيقية بعد.</p>
+      <p>قطعة <bdi>MX+</bdi> تعمل عبر Bluetooth Classic، فيعطيها macOS منفذًا تسلسليًا بعد الاقتران. يدعمها Plugd منذ 0.3.5.</p>
     </details>
     <details>
       <summary>لماذا لا تعمل قطع Bluetooth LE؟</summary>
