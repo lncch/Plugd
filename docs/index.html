@@ -189,11 +189,11 @@ footer p + p { margin-top: 8px; }
     <table>
       <thead><tr><th>Adapter</th><th>Status</th></tr></thead>
       <tbody>
-        <tr><td>USB ELM327 with CH340 chip</td><td><span class="ok">✓</span> Tested</td></tr>
-        <tr><td>USB with FTDI chip, like the OBDLink EX</td><td><span class="ok">✓</span> Works for users (9 reports)</td></tr>
+        <tr><td>USB ELM327 with CH340 chip</td><td><span class="ok">✓</span> Tested, and works for users (10 reports)</td></tr>
+        <tr><td>USB with FTDI chip, like the OBDLink EX</td><td><span class="ok">✓</span> Works for users (29 reports)</td></tr>
         <tr><td>USB with CP210x, PL2303 or another chip</td><td>Plugd finds any USB serial port.</td></tr>
         <tr><td>Wi-Fi ELM327</td><td>New in 0.3.8: pick "Wi-Fi adapter" in Settings.</td></tr>
-        <tr><td>Bluetooth Classic, like the OBDLink MX+</td><td>Works for some users (two reports: Escape/Kuga 2017, Fiesta 2006)</td></tr>
+        <tr><td>Bluetooth Classic, like the OBDLink MX+</td><td>Works for some users (4 reports: B-Max, Escape/Kuga 2017, Fiesta 2006, Mustang 2017)</td></tr>
         <tr><td>Bluetooth LE only</td><td>Not yet: macOS gives them no serial port</td></tr>
         <tr><td>J2534 tools (VCM II, VXDIAG)</td><td>No, they need Windows drivers</td></tr>
       </tbody>
@@ -218,7 +218,7 @@ footer p + p { margin-top: 8px; }
     <details id="adapters">
       <summary>Which adapters work?</summary>
       <p>USB adapters that show up as a serial port: ELM327 clones with CH340, FTDI, CP210x or PL2303 chips, OBDLink EX, vLinker FS USB. Plugd finds any USB serial port.</p>
-      <p>Bluetooth Classic adapters, like the OBDLink MX+, work for some users. Two reports so far: Escape/Kuga 2017 and Fiesta 2006. Pair it in System Settings → Bluetooth, plug it into the car, then click <b>Connect</b> on Plugd's Home. If Plugd doesn't find it, pick it in Settings → Adapter. Bluetooth LE only adapters are not supported yet, because macOS gives them no serial port.</p>
+      <p>Bluetooth Classic adapters, like the OBDLink MX+, work for some users. Four reports so far: B-Max, Escape/Kuga 2017, Fiesta 2006 and Mustang 2017. Pair it in System Settings → Bluetooth, plug it into the car, then click <b>Connect</b> on Plugd's Home. If Plugd doesn't find it, pick it in Settings → Adapter. Bluetooth LE only adapters are not supported yet, because macOS gives them no serial port.</p>
       <p>See <a href="#tested">Works with</a>. FORScan may warn that a cheap ELM327 is "not recommended"; ours still read and wrote fine.</p>
     </details>
     <details>

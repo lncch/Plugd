@@ -187,11 +187,11 @@ footer p + p { margin-top: 8px; }
     <table>
       <thead><tr><th>القطعة</th><th>الحالة</th></tr></thead>
       <tbody>
-        <tr><td>ELM327 عبر USB بشريحة CH340</td><td><span class="ok">✓</span> مجرّبة</td></tr>
-        <tr><td>USB بشريحة FTDI، مثل <bdi>OBDLink EX</bdi></td><td><span class="ok">✓</span> تعمل مع المستخدمين (9 تقارير)</td></tr>
+        <tr><td>ELM327 عبر USB بشريحة CH340</td><td><span class="ok">✓</span> مجرّبة، وتعمل مع المستخدمين (10 تقارير)</td></tr>
+        <tr><td>USB بشريحة FTDI، مثل <bdi>OBDLink EX</bdi></td><td><span class="ok">✓</span> تعمل مع المستخدمين (29 تقريرًا)</td></tr>
         <tr><td>USB بشريحة CP210x أو PL2303 أو غيرها</td><td>يجد Plugd أي منفذ تسلسلي عبر USB.</td></tr>
         <tr><td>ELM327 عبر Wi-Fi</td><td>جديد في 0.3.8: اختر «قطعة Wi-Fi» من الإعدادات.</td></tr>
-        <tr><td>Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi></td><td>تعمل مع بعض المستخدمين، وقد وصلنا تقريران (Escape/Kuga 2017 و Fiesta 2006)</td></tr>
+        <tr><td>Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi></td><td>تعمل مع بعض المستخدمين، وقد وصلتنا 4 تقارير (B-Max و Escape/Kuga 2017 و Fiesta 2006 و Mustang 2017)</td></tr>
         <tr><td>Bluetooth LE فقط</td><td>لا تعمل بعد، لأن macOS لا يعطيها منفذًا تسلسليًا</td></tr>
         <tr><td>أجهزة J2534 (مثل VCM II و VXDIAG)</td><td>لا تعمل، لأنها تحتاج تعريفات ويندوز</td></tr>
       </tbody>
@@ -224,7 +224,7 @@ footer p + p { margin-top: 8px; }
     <details id="adapters">
       <summary>ما القطع التي تعمل؟</summary>
       <p>قطع USB التي تظهر كمنفذ تسلسلي: ELM327 بشرائح CH340 أو FTDI أو CP210x أو PL2303، و OBDLink EX، و vLinker FS USB. إذا احتاجت القطعة تعريفًا غير موجود في macOS، يخبرك Plugd ويعطيك رابطه. يجد Plugd أي منفذ تسلسلي عبر USB.</p>
-      <p>قطع Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi>، تعمل مع بعض المستخدمين، وقد وصلنا تقريران حتى الآن (Escape/Kuga 2017 و Fiesta 2006). اقرنها من إعدادات النظام ← Bluetooth، وركّبها في السيارة، ثم اضغط <b>اتصال</b> في الرئيسية. إن لم يجدها Plugd فاخترها من الإعدادات ← القطعة. قطع Bluetooth LE فقط لا تعمل بعد، لأن macOS لا يعطيها منفذًا تسلسليًا.</p>
+      <p>قطع Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi>، تعمل مع بعض المستخدمين، وقد وصلتنا 4 تقارير حتى الآن (B-Max و Escape/Kuga 2017 و Fiesta 2006 و Mustang 2017). اقرنها من إعدادات النظام ← Bluetooth، وركّبها في السيارة، ثم اضغط <b>اتصال</b> في الرئيسية. إن لم يجدها Plugd فاخترها من الإعدادات ← القطعة. قطع Bluetooth LE فقط لا تعمل بعد، لأن macOS لا يعطيها منفذًا تسلسليًا.</p>
       <p>قطع Wi-Fi جديدة في 0.3.8: اتصل بشبكة القطعة أولًا، ثم اختر «قطعة Wi-Fi» من الإعدادات ← القطعة.</p>
       <p>انظر <a href="#tested">التوافق</a>. قد ينبّهك FORScan أن قطعة ELM327 الرخيصة «غير موصى بها»، وقطعتنا قرأت وكتبت بلا مشاكل.</p>
     </details>
