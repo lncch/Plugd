@@ -30,6 +30,7 @@ extension Engine {
     func pollChanged(oldPort: String?, wasRunning: Bool) {
         if port != oldPort {
             adapter = nil
+            noAnswer = false
             codes = nil
             codesCheckedAt = nil
             freeze = nil
@@ -57,8 +58,8 @@ extension Engine {
         let info = await Task.detached { ELM.probe(port) }.value
         guard self.port == port else { return }   // the adapter changed while it answered
         adapter = info
-        noAnswer = info == nil && !Self.isUSB(port) && !Self.isWiFi(port)
-        say(info.map { "Adapter: \($0.version), battery \($0.volts ?? "?")" } ?? "Adapter at \(port) did not answer")
+        noAnswer = info == nil && !Self.isWiFi(port)
+        say(info.map { "Adapter: \($0.version), battery \($0.volts ?? "?")" } ?? "Adapter at \(port) did not answer (\(ELM.failure))")
     }
 
     func checkCodes() async {
@@ -642,7 +643,7 @@ extension Engine {
         // Split with Foundation: a CRLF log would be one giant "line" for Swift's split (see lastLines).
         t = t.components(separatedBy: "\n").map { (line: String) -> String in
             let cr = line.hasSuffix("\r") ? "\r" : ""
-            for label in ["key:", "hardware id:"] {
+            for label in ["key:", "hardware id:", "user name:"] {   // the license holder's real name, not the Mac user name
                 if let r = line.range(of: label, options: .caseInsensitive) { return String(line[..<r.upperBound]) + " [removed]" + cr }
             }
             // "Windows info: …, <COMPUTERNAME>" ends with the computer name, after the last comma.
@@ -679,6 +680,8 @@ extension Engine {
             + "[GUI Main Window] Hardware Id: KLZwFAKEid999999\r\n12:05 [GUI] Repeated KLZwFAKEid999999 here\r\nlast", secrets: [], user: "jdoe")
         if logIds != "[GUI Main Window] Windows info: Windows 10 Pro, Professional, Client, 6.3, 19045, [removed]\r\n"
             + "[GUI Main Window] Hardware Id: [removed]\r\n12:05 [GUI] Repeated [removed] here\r\nlast" { fails.append("hardware id or computer name in a CRLF log \(logIds.debugDescription)") }
+        let named = redact("[GUI Main Window] User name: Jane Q Owner\r\nnext", secrets: [], user: "jdoe")
+        if named != "[GUI Main Window] User name: [removed]\r\nnext" { fails.append("license holder's name left in report \(named.debugDescription)") }
         if lastLines("a\r\nb\r\nc\r\nd", 2) != "c\r\nd" || lastLines("a\nb", 5) != "a\nb" { fails.append("lastLines \(lastLines("a\r\nb\r\nc\r\nd", 2).debugDescription)") }
         // The whole report from files, as Send builds it: a CRLF log, the hardware id from user.reg, the last 1500 lines.
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("plugd-report-\(getpid())")

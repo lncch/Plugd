@@ -78,7 +78,7 @@ final class Engine: ObservableObject {
     var warmed = false
     var warmTaskRunning: Bool { warmTask != nil }
     @Published var serialBusy = false
-    /// The last Connect got no answer from a Bluetooth adapter: Home shows what to try.
+    /// The last check got no answer from a USB or Bluetooth adapter: Home shows what to try.
     @Published var noAnswer = false
     @Published var portHeld = false
     @Published var codes: ELM.Codes?
@@ -416,6 +416,9 @@ final class Engine: ObservableObject {
             if forscan != .done { try await installForscan() }
         } catch {
             say("Stopped: \(error.localizedDescription)")
+            if error is Blocked {
+                if wine != .done { wine = .failed(Blocked.label) } else { forscan = .failed(Blocked.label) }
+            }
             // A step still running when the error came (a file error, say) fails with a reason, not back to waiting.
             // A declined license already set its step to waiting, so it is not touched here.
             if case .running = rosetta { rosetta = .failed("Set Up stopped") }
@@ -460,6 +463,7 @@ final class Engine: ObservableObject {
             }
             wine = .running("Checking Wine…")
             let sum = await Self.run("/usr/bin/shasum", ["-a", "256", tarball.path])
+            try Blocked.check(tarball)
             guard sum.out.hasPrefix(Self.wineSHA256 + " ") else {
                 try? fm.removeItem(at: tarball)
                 wine = .failed("Wine download didn't match")
@@ -473,12 +477,14 @@ final class Engine: ObservableObject {
             let r = await Self.run("/usr/bin/tar", ["-xf", tarball.path, "-C", unpacking.path])
             guard r.code == 0 else {
                 try? fm.removeItem(at: unpacking)
+                try Blocked.check(tarball)
                 wine = .failed("Unpack failed"); throw Fail("tar: \(r.out.suffix(300))")
             }
             try? fm.removeItem(at: wineDir)
             try fm.moveItem(at: unpacking, to: wineDir)
             _ = await Self.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", wineApp.path])
             try? fm.removeItem(at: tarball)
+            try Blocked.check(wineBin.appendingPathComponent("wine"))
         }
         wine = .running("Creating Windows folder…")
         let r = await wineRun("wineboot", ["--init"])
@@ -519,6 +525,7 @@ final class Engine: ObservableObject {
         try? fm.removeItem(at: unpacked)
         let ie = await Self.run(Self.innoextract, ["-s", "--language", "eng", "-d", unpacked.path, installer.path])
         guard ie.code == 0 else {
+            try Blocked.check(installer)
             try? fm.removeItem(at: installer)   // the next try downloads it again
             forscan = .failed("Could not open the installer"); throw Fail("innoextract: \(ie.out.suffix(300))")
         }
@@ -792,6 +799,7 @@ final class Engine: ObservableObject {
             try? FileManager.default.removeItem(at: tmp)
             throw Fail("\(label) failed: \(r.out.suffix(200))")
         }
+        try Blocked.check(tmp)
         try? FileManager.default.removeItem(at: file)
         try FileManager.default.moveItem(at: tmp, to: file)
     }
@@ -845,6 +853,30 @@ final class Engine: ObservableObject {
     nonisolated static func run(_ exe: String, _ args: [String], env: [String: String]? = nil,
                                 timeout: TimeInterval = 300) async -> (code: Int32, out: String) {
         await Task.detached { shell(exe, args, env: env, timeout: timeout) }.value
+    }
+}
+
+/// A file Plugd just downloaded is gone or can't be read. An antivirus app does that to Wine (AVG, reports #83 and #84).
+struct Blocked: LocalizedError {
+    static let label = "An antivirus app blocked the download"
+    let file: String
+    var errorDescription: String? { "\(file) was removed or locked right after the download, by an antivirus app?" }
+    /// Throws when the file is gone or can't be opened for reading.
+    static func check(_ url: URL) throws {
+        guard let h = try? FileHandle(forReadingFrom: url) else { throw Blocked(file: url.lastPathComponent) }
+        try? h.close()
+    }
+
+    static func selfTest() -> [String] {
+        let f = FileManager.default.temporaryDirectory.appendingPathComponent("plugd-blocked-\(getpid())")
+        defer { try? FileManager.default.removeItem(at: f) }
+        var fails: [String] = []
+        if (try? check(f)) != nil { fails.append("Blocked: a missing file passed") }
+        try? Data("x".utf8).write(to: f)
+        if (try? check(f)) == nil { fails.append("Blocked: a normal file failed") }
+        chmod(f.path, 0)
+        if (try? check(f)) != nil { fails.append("Blocked: a locked file passed") }
+        return fails
     }
 }
 

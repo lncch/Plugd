@@ -77,6 +77,64 @@ struct ELM {
     }
     private static let memo = Memo()
 
+    /// Why the last open() gave up, for Plugd's log: "no answer" and "port did not open" need different fixes.
+    private final class Reason: @unchecked Sendable {
+        private let lock = NSLock()
+        private var text = ""
+        var value: String {
+            get { lock.lock(); defer { lock.unlock() }; return text }
+            set { lock.lock(); defer { lock.unlock() }; text = newValue }
+        }
+    }
+    private static let reason = Reason()
+    static var failure: String { reason.value }
+
+    private static func noteReply(_ reply: String) {
+        reason.value = reply.isEmpty ? "port opened, no reply" : "unexpected reply: \(reply.prefix(60).debugDescription)"
+    }
+
+    /// Asks a Bluetooth adapter who it is until it answers. Opening the port only starts the wireless link, and
+    /// an adapter that was asleep needs seconds to wake: what is sent before that is lost, so ask again on the same link.
+    private func answers(within seconds: TimeInterval, each: TimeInterval) -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        var last = ""
+        repeat {
+            let reply = send("ATI", timeout: each)
+            if reply.contains("ELM") { return true }
+            if !reply.isEmpty { last = reply }
+            Thread.sleep(forTimeInterval: 0.2)   // a dropped link answers at once: don't spin
+        } while Date() < end
+        Self.noteReply(last)
+        return false
+    }
+
+    /// An adapter that ignores the first two questions must still be found, and a silent one must be given up on.
+    static func wakeSelfTest() -> [String] {
+        var fails: [String] = []
+        for deaf in [2, Int.max] {
+            var fds: [Int32] = [0, 0]
+            guard socketpair(AF_UNIX, SOCK_STREAM, 0, &fds) == 0 else { return ["socketpair"] }
+            let far = fds[1]
+            _ = fcntl(fds[0], F_SETFL, O_NONBLOCK)
+            let done = DispatchSemaphore(value: 0)
+            Thread.detachNewThread {
+                var buf = [UInt8](repeating: 0, count: 64), asked = 0
+                while read(far, &buf, 64) > 0 {
+                    asked += 1
+                    if asked > deaf { _ = "ELM327 v2.2\r\r>".withCString { write(far, $0, strlen($0)) } }
+                }
+                Darwin.close(far)
+                done.signal()
+            }
+            let found = ELM(fd: fds[0]).answers(within: 1.5, each: 0.15)
+            Darwin.close(fds[0])
+            done.wait()
+            if found != (deaf == 2) { fails.append("wake: adapter deaf to \(deaf) questions, found \(found)") }
+        }
+        if failure != "port opened, no reply" { fails.append("wake reason \(failure)") }
+        return fails
+    }
+
     /// The speeds to try, the remembered one first.
     static func baudOrder(remembered: Int?) -> [Int] {
         guard let r = remembered, bauds.contains(r) else { return bauds }
@@ -155,6 +213,7 @@ struct ELM {
         if path.hasPrefix("tcp:") {
             guard let a = tcpAddress(path) else { return nil }
             let fd = connectTCP(a.host, a.port, timeout: 3)
+            reason.value = fd < 0 ? "could not connect" : "connected, no ELM reply"
             guard fd >= 0 else { return nil }
             let elm = ELM(fd: fd)
             _ = elm.send("AT", timeout: 0.3)
@@ -165,17 +224,21 @@ struct ELM {
             Darwin.close(fd)
             return nil
         }
-        // A Bluetooth port ignores the speed. A slow adapter fails when opened and closed 4 times fast, so: 2 tries, 1 s apart.
+        // A Bluetooth port ignores the speed. A slow adapter fails when opened and closed 4 times fast, so: 2 tries, 1 s apart, each with time to wake.
         if path.hasPrefix("/dev/cu."), !Engine.isUSB(path) {
             for attempt in 1...2 {
                 if attempt == 2 { Thread.sleep(forTimeInterval: 1) }
                 let fd = openSerial(path, baud: 38400)
-                guard fd >= 0 else { continue }
+                guard fd >= 0 else { reason.value = "port did not open: \(String(cString: strerror(errno)))"; continue }
                 let elm = ELM(fd: fd)
                 _ = elm.send("AT", timeout: 0.3)
-                if elm.send("ATI", timeout: 4).contains("ELM"), elm.send("ATZ", timeout: 5).contains("ELM") {
-                    _ = elm.send("ATE0")
-                    return elm
+                if elm.answers(within: attempt == 1 ? 10 : 5, each: 3) {
+                    let reset = elm.send("ATZ", timeout: 5)
+                    if reset.contains("ELM") {
+                        _ = elm.send("ATE0")
+                        return elm
+                    }
+                    noteReply(reset)
                 }
                 Darwin.close(fd)
             }
@@ -183,7 +246,7 @@ struct ELM {
         }
         for baud in baudOrder(remembered: memo[path]) {
             let fd = openSerial(path, baud: baud)
-            guard fd >= 0 else { return nil }
+            guard fd >= 0 else { reason.value = "port did not open: \(String(cString: strerror(errno)))"; return nil }
             let elm = ELM(fd: fd)
             // A bare "AT" first: it ends whatever a try at the wrong speed left in the adapter, and answers "?".
             // Not an empty line: that makes the adapter repeat its last command, which after a clear is "04".
@@ -195,6 +258,7 @@ struct ELM {
             }
             Darwin.close(fd)
         }
+        reason.value = "port opened, no ELM reply at any speed"
         memo[path] = nil
         return nil
     }

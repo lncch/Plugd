@@ -3,6 +3,13 @@
 Plugd shows the newest section in its update window and in "What's New" after an update.
 Keep each line plain text, one change per "- " line.
 
+## 0.4.3
+- Bluetooth adapters get up to 15 seconds to wake up and answer. When one stays silent, Home says what to try.
+- When a USB adapter doesn't answer, Home says so and tells you what to check.
+- Set Up says when an antivirus app blocked a download, and what to do about it.
+- Privacy: problem reports could still contain the name on your FORScan license. It is now removed.
+- Settings > Language shows which language Automatic picks.
+
 ## 0.4.2
 - The connect steps on Home and in the guide now say what to do when FORScan asks about demo mode: click Yes.
 - Settings are in groups: Adapter, General, Reminders and updates, Storage.

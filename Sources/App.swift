@@ -55,7 +55,7 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest()
+            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest()
             if !Engine.remindBackup(backups: 0, on: true, reminded: false) || Engine.remindBackup(backups: 1, on: true, reminded: false)
                 || Engine.remindBackup(backups: 0, on: false, reminded: false) || Engine.remindBackup(backups: 0, on: true, reminded: true) { fails.append("remindBackup") }
             if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400] { fails.append("baudOrder default") }
@@ -923,7 +923,9 @@ struct SetupPanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
             if !engine.busy, let failure = Engine.setupFailure(engine.setupSteps) {
-                Text("Check your internet connection, then click Set Up again. If it still fails, click Report This Problem and I'll look into it.")
+                Text(LocalizedStringKey(failure.hasSuffix(Blocked.label)
+                    ? "Open your antivirus app and restore the file or allow Plugd. Then click Set Up again. Plugd only uses the exact Wine file it was tested with."
+                    : "Check your internet connection, then click Set Up again. If it still fails, click Report This Problem and I'll look into it."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button("Report This Problem") { engine.prompt = .report(failure) }
             }
@@ -983,10 +985,10 @@ struct ForscanCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
-                Circle().fill(engine.port == nil || engine.bluetoothWaiting ? Color.secondary.opacity(0.5) : .green).frame(width: 9, height: 9)
+                Circle().fill(engine.port == nil || engine.bluetoothWaiting || engine.noAnswer ? Color.secondary.opacity(0.5) : .green).frame(width: 9, height: 9)
                 Text(adapterTitle).fontWeight(.medium)
                 Spacer()
-                if engine.bluetoothWaiting && !engine.running {
+                if (engine.bluetoothWaiting || engine.noAnswer) && !engine.running {
                     Button("Connect") { Task { await engine.probeAdapter() } }
                         .controlSize(.small)
                         .disabled(!engine.canUseAdapter)
@@ -1007,12 +1009,16 @@ struct ForscanCard: View {
                 Label("Car battery is low. Put a charger on before you change any settings.", systemImage: "exclamationmark.triangle.fill")
                     .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
-            if engine.bluetoothWaiting && engine.noAnswer && !engine.running && !engine.serialBusy {
+            if engine.port != nil && engine.noAnswer && !engine.running && !engine.serialBusy {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("The adapter didn't answer. Try this:").fontWeight(.semibold)
                     Text("1. Plug it into the car and turn the ignition on. Its light should come on.")
-                    Text("2. Turn Bluetooth off and on, then click Connect within a minute.")
-                    Link("More fixes", destination: Links.bluetoothHelp)
+                    if engine.bluetoothWaiting {
+                        Text("2. Turn Bluetooth off and on, then click Connect within a minute.")
+                        Link("More fixes", destination: Links.bluetoothHelp)
+                    } else {
+                        Text("2. Click Connect. Still nothing? Unplug the adapter from the car and the Mac, wait 10 seconds and plug it back in.")
+                    }
                 }
                 .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
@@ -1098,6 +1104,7 @@ struct ForscanCard: View {
         // FORScan being open doesn't mean it found the adapter: only say so when something holds the port (Wi-Fi has none to check).
         if engine.running { return L(engine.portHeld || engine.port.map(Engine.isWiFi) == true ? "Adapter in use by FORScan" : "FORScan is open") }
         if engine.bluetoothWaiting { return L(engine.serialBusy ? "Connecting to the Bluetooth adapter…" : "Bluetooth adapter paired") }
+        if engine.noAnswer { return L("Adapter not answering") }
         let wifi = engine.port.map(Engine.isWiFi) == true ? "Wi-Fi" : nil
         let name = [engine.chip ?? wifi, engine.adapter?.version].compactMap { $0 }.joined(separator: " · ")
         return name.isEmpty ? L("Adapter connected") : String(format: L("%@ connected"), name)
