@@ -135,8 +135,8 @@ struct WhatsNewSheet: View {
 
 /// The What's New pages. Change `version` and the pages together with each update that has something to show.
 enum WhatsNew {
-    static let version = "0.4.2"
-    enum Page: CaseIterable { case connect, downloads, adapters, tidy }
+    static let version = "0.4.3"
+    enum Page: CaseIterable { case silent, bluetooth, antivirus, privacy }
 }
 
 /// One page: a picture drawn by Plugd's own views, a title and one line.
@@ -161,65 +161,71 @@ private struct WhatsNewPage: View {
 
     private var title: String {
         switch page {
-        case .connect: "Connect step by step"
-        case .downloads: "Downloads that continue"
-        case .adapters: "More adapters found"
-        case .tidy: "Easier to find things"
+        case .silent: "Know what to try next"
+        case .bluetooth: "More time for Bluetooth"
+        case .antivirus: "Help when an antivirus steps in"
+        case .privacy: "Reports leave your name out"
         }
     }
 
     private var detail: String {
         switch page {
-        case .connect: "Home shows how to connect to your car the first time. The steps go away once FORScan has connected."
-        case .downloads: "If the internet drops during Set Up, Plugd tries again and continues where it stopped."
-        case .adapters: "Plugd finds more USB adapters and gives Bluetooth ones more time to answer. If it misses yours, pick it from the list on Home."
-        case .tidy: "Settings are now in groups, and the ? menu is shorter. You can support Plugd from the bottom of the sidebar."
+        case .silent: "When your adapter doesn't answer, Home says so and shows what to try."
+        case .bluetooth: "Bluetooth adapters can be asleep. Plugd now gives them up to 15 seconds to wake up and answer."
+        case .antivirus: "Some antivirus apps block a file Plugd downloads during Set Up. Plugd now tells you, and says how to continue."
+        case .privacy: "The name on your FORScan license is now removed from problem reports, like your license key and VIN."
         }
     }
 
-    private func iconRow(_ text: String, _ icon: String, checked: Bool = false) -> some View {
+    private func iconRow(_ text: String, _ icon: String, mark: String, _ color: Color) -> some View {
         HStack(spacing: 10) {
             Image(systemName: icon).frame(width: 22)
             Text(LocalizedStringKey(text))
-            if checked {
-                Spacer()
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-            }
+            Spacer()
+            Image(systemName: mark).foregroundStyle(color)
         }
     }
 
     @ViewBuilder private var picture: some View {
         switch page {
-        case .connect:
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(["Plug the adapter into the car", "Turn the ignition on", "Open FORScan and click Connect"].enumerated()), id: \.offset) { i, step in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text("\(i + 1)").font(.callout.monospacedDigit().weight(.semibold)).foregroundStyle(.secondary).frame(width: 14)
-                        Text(LocalizedStringKey(step)).font(.callout)
+        case .silent:
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    Circle().fill(Color.secondary.opacity(0.5)).frame(width: 9, height: 9)
+                    Text("Adapter not answering").fontWeight(.medium)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(["Plug the adapter into the car", "Turn the ignition on", "Click Connect"].enumerated()), id: \.offset) { i, step in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text("\(i + 1)").font(.callout.monospacedDigit().weight(.semibold)).frame(width: 14)
+                            Text(LocalizedStringKey(step)).font(.callout)
+                        }
                     }
                 }
+                .foregroundStyle(.orange)
             }
             .frame(maxWidth: 300, alignment: .leading)
-        case .downloads:
+        case .bluetooth:
             VStack(alignment: .leading, spacing: 12) {
-                Text("Downloading FORScan").font(.callout.weight(.medium))
-                ProgressView(value: 0.6)
-                Label(LocalizedStringKey("Connection lost, trying again"), systemImage: "arrow.clockwise")
+                iconRow("Bluetooth adapter", "antenna.radiowaves.left.and.right", mark: "moon.zzz.fill", .secondary)
+                ProgressView(value: 0.7)
+                Label(LocalizedStringKey("Waiting for the adapter to wake up"), systemImage: "hourglass")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            .frame(maxWidth: 300, alignment: .leading)
-        case .adapters:
+            .font(.callout).frame(maxWidth: 300, alignment: .leading)
+        case .antivirus:
             VStack(alignment: .leading, spacing: 12) {
-                iconRow("USB adapter", "cable.connector", checked: true)
-                iconRow("Bluetooth adapter", "antenna.radiowaves.left.and.right", checked: true)
+                iconRow("Wine", "xmark.shield", mark: "xmark.circle.fill", .red)
+                Text(LocalizedStringKey(Blocked.label)).font(.caption).foregroundStyle(.red)
+                Label(LocalizedStringKey("Allow Plugd, then click Set Up again"), systemImage: "arrow.clockwise").font(.callout)
             }
             .font(.callout).frame(maxWidth: 300, alignment: .leading)
-        case .tidy:
+        case .privacy:
             VStack(alignment: .leading, spacing: 12) {
-                iconRow("Adapter", "cable.connector")
-                iconRow("General", "gearshape")
-                iconRow("Reminders and updates", "bell")
-                iconRow("Storage", "internaldrive")
+                iconRow("Your name", "person", mark: "minus.circle.fill", .orange)
+                iconRow("License key", "key", mark: "minus.circle.fill", .orange)
+                iconRow("VIN", "car", mark: "minus.circle.fill", .orange)
+                Text("Removed before a report is sent").font(.caption).foregroundStyle(.secondary)
             }
             .font(.callout).frame(maxWidth: 300, alignment: .leading)
         }
