@@ -4,21 +4,21 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 <channel>
 <title>Plugd</title>
 <item>
-<title>Plugd 0.4.2</title>
-<pubDate>Sun, 13 Dec 2026 13:43:57 +0000</pubDate>
-<sparkle:version>17</sparkle:version>
-<sparkle:shortVersionString>0.4.2</sparkle:shortVersionString>
+<title>Plugd 0.4.3</title>
+<pubDate>Wed, 23 Dec 2026 23:14:53 +0000</pubDate>
+<sparkle:version>18</sparkle:version>
+<sparkle:shortVersionString>0.4.3</sparkle:shortVersionString>
 <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
-<sparkle:fullReleaseNotesLink>https://github.com/lncch/Plugd/releases/tag/v0.4.2</sparkle:fullReleaseNotesLink>
-<description><![CDATA[<h3>What's new in Plugd 0.4.2</h3><ul><li>The connect steps on Home and in the guide now say what to do when FORScan asks about demo mode: click Yes.</li>
-<li>Settings are in groups: Adapter, General, Reminders and updates, Storage.</li>
-<li>The ? menu is shorter. The other links moved to the bottom of Settings.</li>
-<li>Support Plugd is now at the bottom of the sidebar.</li>
-<li>What's New shows pictures again.</li></ul>]]></description>
-<enclosure url="https://github.com/lncch/Plugd/releases/download/v0.4.2/Plugd.zip" sparkle:edSignature="SwIbt+glfxCuBLnH5ESswEkAPpN4MXwz3zHR5v2CBjtPJc4OKnKiiQmw3d9OWF0K4h/BEXmHfDEOwl1Fx6k3Dw==" length="5600569" type="application/octet-stream"></enclosure>
+<sparkle:fullReleaseNotesLink>https://github.com/lncch/Plugd/releases/tag/v0.4.3</sparkle:fullReleaseNotesLink>
+<description><![CDATA[<h3>What's new in Plugd 0.4.3</h3><ul><li>Bluetooth adapters get up to 15 seconds to wake up and answer. When one stays silent, Home says what to try.</li>
+<li>When a USB adapter doesn't answer, Home says so and tells you what to check.</li>
+<li>Set Up says when an antivirus app blocked a download, and what to do about it.</li>
+<li>Privacy: problem reports could still contain the name on your FORScan license. It is now removed.</li>
+<li>Settings &gt; Language shows which language Automatic picks.</li></ul>]]></description>
+<enclosure url="https://github.com/lncch/Plugd/releases/download/v0.4.3/Plugd.zip" sparkle:edSignature="pFSB+YJHf3hiCKddQg1pxFHReeteX9q6SVJDE7kWMqMtDEBx4DH7SXaipouE1Zwsn3qLn5VVOaV4HV07GJgGAg==" length="5631330" type="application/octet-stream"></enclosure>
 </item>
 </channel>
 </rss><!-- sparkle-signatures:
-edSignature: oIFeqxoJyPEFwybIK+ZKYV/PQQ4e9/yOjMdRJfYfsOn8yGOdmqJlE89a0Hbu48HDQQdETJE60yT/MxLMXoMgDQ==
-length: 1520
+edSignature: 5f5fEJdQ8HCvh0IuUrt+/ryvVGH9fCPApMB64ShWQx+tSC/y6yNzVNpr0yRsILM/0hr6Y81MDM08MiVCKfdsAQ==
+length: 1606
 -->
