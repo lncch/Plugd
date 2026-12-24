@@ -193,7 +193,8 @@
 "Adapter not answering" = "القطعة لا تستجيب";
 "2. Click Connect. Still nothing? Unplug the adapter from the car and the Mac, wait 10 seconds and plug it back in." = "2. اضغط «اتصال». إن لم تستجب، فافصل القطعة عن السيارة وعن الماك، وانتظر 10 ثوانٍ، ثم أعد توصيلها.";
 "An antivirus app blocked the download" = "منع برنامج مكافحة الفيروسات التنزيل";
-"Open your antivirus app and restore the file or allow Plugd. Then click Set Up again. Plugd only uses the exact Wine file it was tested with." = "افتح برنامج مكافحة الفيروسات واستعد الملف أو اسمح لـ Plugd. ثم اضغط «تجهيز» من جديد. لا يستخدم Plugd إلا ملف Wine نفسه الذي جُرّب معه.";
+"Your antivirus app needs to ignore Plugd's folder. Click Copy Folder Path. In the antivirus app, find Exceptions and add a folder. When it asks which one, press Cmd+Shift+G, paste and press Return. Then click Set Up again. Plugd only uses the exact Wine file it was tested with." = "يجب أن يتجاهل برنامج مكافحة الفيروسات مجلد Plugd. اضغط «نسخ مسار المجلد». افتح الاستثناءات (Exceptions) في برنامج مكافحة الفيروسات وأضف مجلدًا. عندما يطلب اختيار المجلد، اضغط Cmd+Shift+G ثم الصق المسار واضغط Return. ثم اضغط «تجهيز» من جديد. لا يستخدم Plugd إلا ملف Wine نفسه الذي جُرّب معه.";
+"Copy Folder Path" = "نسخ مسار المجلد";
 "Adapter connected" = "القطعة متصلة";
 "%@ connected" = "القطعة متصلة: %@";
 "Extended license expired" = "انتهى ترخيص Extended";

@@ -924,10 +924,18 @@ struct SetupPanel: View {
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
             if !engine.busy, let failure = Engine.setupFailure(engine.setupSteps) {
                 Text(LocalizedStringKey(failure.hasSuffix(Blocked.label)
-                    ? "Open your antivirus app and restore the file or allow Plugd. Then click Set Up again. Plugd only uses the exact Wine file it was tested with."
+                    ? "Your antivirus app needs to ignore Plugd's folder. Click Copy Folder Path. In the antivirus app, find Exceptions and add a folder. When it asks which one, press Cmd+Shift+G, paste and press Return. Then click Set Up again. Plugd only uses the exact Wine file it was tested with."
                     : "Check your internet connection, then click Set Up again. If it still fails, click Report This Problem and I'll look into it."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Button("Report This Problem") { engine.prompt = .report(failure) }
+                HStack {
+                    if failure.hasSuffix(Blocked.label) {
+                        Button("Copy Folder Path") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(engine.base.path, forType: .string)
+                        }
+                    }
+                    Button("Report This Problem") { engine.prompt = .report(failure) }
+                }
             }
             Button {
                 Task { await engine.setUp() }
