@@ -59,7 +59,7 @@ extension Engine {
         guard self.port == port else { return }   // the adapter changed while it answered
         adapter = info
         noAnswer = info == nil && !Self.isWiFi(port)
-        say(info.map { "Adapter: \($0.version), battery \($0.volts ?? "?")" } ?? "Adapter at \(port) did not answer (\(ELM.failure))")
+        say(info.map { "Adapter: \($0.version), battery \($0.volts ?? "?")\(ELM.speed(port).map { ", speed \($0)" } ?? "")" } ?? "Adapter at \(port) did not answer (\(ELM.failure))")
     }
 
     func checkCodes() async {
@@ -222,9 +222,13 @@ extension Engine {
     }
 
     /// Another program has the port open. Checked in poll(), not on every redraw.
-    nonisolated static func portHeld(_ port: String?) -> Bool {
+    /// `link` is the relay's: while it exists the relay holds the adapter, and only Wine next to it on the link counts.
+    nonisolated static func portHeld(_ port: String?, link: String = "") -> Bool {
         // The test emulator (PLUGD_PORT) always holds its own pty open, so skip the check there.
         guard let port, port.hasPrefix("/dev/"), ProcessInfo.processInfo.environment["PLUGD_PORT"] == nil else { return false }
+        if let tty = try? FileManager.default.destinationOfSymbolicLink(atPath: link) {
+            return shell("/usr/sbin/lsof", ["-w", "-t", tty]).out.split(whereSeparator: \.isNewline).filter { Int($0) != nil }.count > 1
+        }
         let r = shell("/usr/sbin/lsof", ["-w", "-t", port])
         return lsofHeld(code: r.code, out: r.out)
     }

@@ -7,8 +7,8 @@ QUICK=${QUICK:-0}
 if [ "$QUICK" = 1 ]; then NOTARIZE=0; fi
 
 APP=Plugd.app
-VERSION=0.4.3
-BUILD=18   # Sparkle compares this number, so it goes up by one every release
+VERSION=0.4.4
+BUILD=19   # Sparkle compares this number, so it goes up by one every release
 # Owner's rule: every release opens with What's New slides made for it (WhatsNew in Sources/Updater.swift), never the plain list.
 if ! grep -q "static let version = \"$VERSION\"" Sources/Updater.swift; then
   echo "No What's New slides for $VERSION: update WhatsNew in Sources/Updater.swift." >&2

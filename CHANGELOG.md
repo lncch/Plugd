@@ -3,6 +3,14 @@
 Plugd shows the newest section in its update window and in "What's New" after an update.
 Keep each line plain text, one change per "- " line.
 
+## 0.4.4
+- Adapters set to 500000 or 2000000 now work. FORScan can't use those speeds on a Mac by itself, so Plugd passes everything between them.
+- Bluetooth adapters are woken up before FORScan opens, so FORScan finds them on its first try.
+- Set Up explains how to allow Plugd in an antivirus app, with a Copy Folder Path button.
+- Set Up tries forscan.org again when the connection fails, and says what to do if your network blocks it.
+- The Mac's own BLTH port is no longer offered as an adapter.
+- Problem reports show the time of each step.
+
 ## 0.4.3
 - Bluetooth adapters get up to 15 seconds to wake up and answer. When one stays silent, Home says what to try.
 - When a USB adapter doesn't answer, Home says so and tells you what to check.

@@ -23,6 +23,8 @@ enum OS {
 @main
 enum Launcher {
     @MainActor static func main() {
+        // Not the app: the helper process between an adapter and FORScan. Before anything that touches AppKit.
+        if let i = CommandLine.arguments.firstIndex(of: "--relay") { Relay.main(Array(CommandLine.arguments[(i + 1)...])) }
         // Arabic texts alone leave the window left to right (sidebar on the left). These two macOS switches
         // turn the whole app around: window, menus, alerts and every page.
         // They only count as launch arguments, so they are added to that list here; nothing is saved.
@@ -55,11 +57,11 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest()
+            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest()
             if !Engine.remindBackup(backups: 0, on: true, reminded: false) || Engine.remindBackup(backups: 1, on: true, reminded: false)
                 || Engine.remindBackup(backups: 0, on: false, reminded: false) || Engine.remindBackup(backups: 0, on: true, reminded: true) { fails.append("remindBackup") }
-            if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400] { fails.append("baudOrder default") }
-            if ELM.baudOrder(remembered: 9600) != [9600, 38400, 115200, 230400] { fails.append("baudOrder remembered") }
+            if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400, 2_000_000, 500_000] { fails.append("baudOrder default") }
+            if ELM.baudOrder(remembered: 9600) != [9600, 38400, 115200, 230400, 2_000_000, 500_000] { fails.append("baudOrder remembered") }
             if ELM.baudOrder(remembered: 1234) != ELM.bauds { fails.append("baudOrder unknown speed") }
             if Engine.setupVersion("FORScanSetup2.3.71.release.exe") != "2.3.71" { fails.append("setupVersion") }
             if !Engine.older("2.3.9", "2.3.71") || Engine.older("2.3.71", "2.3.71") { fails.append("older") }
@@ -97,7 +99,7 @@ enum Launcher {
         if CommandLine.arguments.contains("--headless-adapter") {
             let e = Engine()
             Task { @MainActor in
-                for _ in 0..<50 where e.adapter == nil || e.serialBusy { try? await Task.sleep(nanoseconds: 200_000_000) }
+                for _ in 0..<120 where e.adapter == nil || e.serialBusy { try? await Task.sleep(nanoseconds: 200_000_000) }
                 await e.checkCodes()
                 print(e.log.joined(separator: "\n"))
                 print("INFO=\(String(describing: e.adapter)) CODES=\(String(describing: e.codes)) READY=\(String(describing: e.readiness))")
@@ -208,6 +210,8 @@ enum Launcher {
         if CommandLine.arguments.contains("--headless-open") {
             let e = Engine()
             Task { @MainActor in
+                // As in the window: Open waits for the adapter check, which finds the adapter's speed.
+                for _ in 0..<100 where e.port != nil && (e.adapter == nil || e.serialBusy) && !e.noAnswer { try? await Task.sleep(nanoseconds: 200_000_000) }
                 await e.openForscan()
                 print(e.log.joined(separator: "\n"))
                 print("RUNNING=\(e.running) COM1=\(e.mappedPort ?? "none")")
@@ -1057,7 +1061,7 @@ struct ForscanCard: View {
                     .controlSize(.small)
                 }
             }
-            if engine.running, let port = engine.port, !Engine.isWiFi(port), engine.mappedPort != port {
+            if engine.running, let port = engine.port, !Engine.isWiFi(port), engine.adapterChanged {
                 Text("Adapter changed. Quit and reopen FORScan to use it.").font(.caption).foregroundStyle(.orange)
             }
             if engine.running, let port = engine.port, !Engine.isWiFi(port), !Engine.isUSB(port), !engine.portHeld {

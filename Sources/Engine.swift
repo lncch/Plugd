@@ -186,7 +186,7 @@ final class Engine: ObservableObject {
 
     /// `wifi` is the Wi-Fi adapter's address. `keep` is the Wi-Fi port to keep without asking the adapter again:
     /// Wi-Fi adapters take one connection at a time, so Plugd must not knock while it or FORScan is talking to one.
-    nonisolated static func snapshot(chosen: String, wifi: String, keep: String?, forscanDir: URL) -> Snapshot {
+    nonisolated static func snapshot(chosen: String, wifi: String, keep: String?, forscanDir: URL, link: String = "") -> Snapshot {
         let running = forscanRunning(in: forscanDir)
         let port: String?
         var others: [String] = []
@@ -202,7 +202,7 @@ final class Engine: ObservableObject {
             port = pickPort(names, chosen: chosen, usb: usb)
             others = otherPorts(names, chosen: chosen, usb: usb)
         }
-        return Snapshot(port: port, running: running, portHeld: portHeld(port), otherPorts: others)
+        return Snapshot(port: port, running: running, portHeld: portHeld(port, link: link), otherPorts: others)
     }
 
     nonisolated static func isWiFi(_ port: String) -> Bool { port.hasPrefix("tcp:") }
@@ -232,17 +232,17 @@ final class Engine: ObservableObject {
     /// Polls now and waits for the answer. For code that needs the new state on the next line.
     func poll() {
         pollCount += 1
-        apply(Self.snapshot(chosen: Settings.adapterPort, wifi: Settings.wifiAddress, keep: wifiInUse, forscanDir: forscanDir), serialWasBusy: serialBusy)
+        apply(Self.snapshot(chosen: Settings.adapterPort, wifi: Settings.wifiAddress, keep: wifiInUse, forscanDir: forscanDir, link: comLink.path), serialWasBusy: serialBusy)
     }
 
     /// The timer's poll: the slow part runs off the main thread, so the window never stutters.
     func pollInBackground() {
         guard !polling else { return }
         polling = true
-        let chosen = Settings.adapterPort, wifi = Settings.wifiAddress, keep = wifiInUse, dir = forscanDir, busy = serialBusy
+        let chosen = Settings.adapterPort, wifi = Settings.wifiAddress, keep = wifiInUse, dir = forscanDir, link = comLink.path, busy = serialBusy
         let count = pollCount
         Task {
-            let s = await Task.detached { Self.snapshot(chosen: chosen, wifi: wifi, keep: keep, forscanDir: dir) }.value
+            let s = await Task.detached { Self.snapshot(chosen: chosen, wifi: wifi, keep: keep, forscanDir: dir, link: link) }.value
             polling = false
             guard count == pollCount else { return }   // poll() ran meanwhile and saw newer state
             apply(s, serialWasBusy: busy)
@@ -398,13 +398,24 @@ final class Engine: ObservableObject {
     }
 
     /// True only for a FORScan started from this folder, not one from another Wine setup.
-    nonisolated static func forscanRunning(in dir: URL) -> Bool {
+    nonisolated static func forscanRunning(in dir: URL) -> Bool { forscanPid(in: dir) != nil }
+
+    nonisolated static func forscanPid(in dir: URL) -> Int32? {
         // realpath, not resolvingSymlinksInPath: the latter turns /private/tmp into /tmp, lsof does not.
-        guard let real = realpath(dir.path, nil) else { return false }
+        guard let real = realpath(dir.path, nil) else { return nil }
         defer { free(real) }
         let want = "n" + String(cString: real)
-        let out = shell("/usr/sbin/lsof", ["-a", "-d", "cwd", "-c", "FORScan", "-Fn"], env: ["LANG": "en_US.UTF-8"]).out
-        return out.split(separator: "\n").contains { $0 == want }
+        let out = shell("/usr/sbin/lsof", ["-a", "-d", "cwd", "-c", "FORScan", "-Fpn"], env: ["LANG": "en_US.UTF-8"]).out
+        return pid(inLsof: out, cwd: want)
+    }
+
+    /// lsof -Fpn prints "p<pid>" and then that process's "n<folder>".
+    nonisolated static func pid(inLsof out: String, cwd: String) -> Int32? {
+        var pid: Int32?
+        for line in out.split(separator: "\n") {
+            if line.first == "p" { pid = Int32(line.dropFirst()) } else if line == cwd { return pid }
+        }
+        return nil
     }
 
     // MARK: - Setup
@@ -629,9 +640,62 @@ final class Engine: ObservableObject {
         _ = Self.shell(wineBin.appendingPathComponent("wineserver").path, ["-k"], env: wineEnv(), timeout: 5)
     }
 
-    /// Points COM1 at the adapter. Wine reads the port list when it starts, so a change restarts it.
-    private func mapPort() async {
-        guard let port, !Self.isWiFi(port), port != mappedPort else { return }
+    // MARK: - Relay
+
+    /// What COM1 points at when the adapter goes through Relay: a link with a fixed name, so Wine needs no new mapping each time.
+    var comLink: URL { base.appendingPathComponent("com1") }
+    private var relay: Process?
+    /// The adapter the relay was started for. Nil after Plugd was restarted under an open FORScan.
+    private var relayPort: String?
+
+    /// Bluetooth adapters (slow to wake) and speeds Wine can't set. Every other adapter keeps its direct port.
+    nonisolated static func needsRelay(_ port: String, speed: Int?, usb: Bool) -> Bool {
+        if isWiFi(port) { return false }
+        return (speed ?? 0) > ELM.wineMax || (port.hasPrefix("/dev/cu.") && !usb)
+    }
+
+    /// FORScan is open on another adapter than the one plugged in now.
+    var adapterChanged: Bool {
+        mappedPort == comLink.path ? relayPort != nil && relayPort != port : mappedPort != port
+    }
+
+    /// Starts the relay and waits until FORScan may open it. False: use the direct port.
+    private func startRelay(_ port: String) async -> Bool {
+        relay?.terminate()
+        relay = nil
+        relayPort = nil
+        guard Self.needsRelay(port, speed: ELM.speed(port), usb: Self.isUSB(port)), let me = Bundle.main.executablePath else { return false }
+        let speed = ELM.speed(port) ?? 38400
+        let p = Process(), out = Pipe()
+        p.executableURL = URL(fileURLWithPath: me)
+        p.arguments = ["--relay", port, String(speed), comLink.path, forscanDir.path]
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        do { try p.run() } catch { say("Relay did not start: \(error.localizedDescription)"); return false }
+        // One line, or nothing when it ended. It gives up on a silent adapter after 10 s by itself.
+        let line = await Task.detached { String(decoding: out.fileHandleForReading.availableData, as: UTF8.self) }.value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard line == "READY" || line == "SILENT" else { say("Relay: \(line.isEmpty ? "ended" : line)"); p.terminate(); return false }
+        relay = p
+        relayPort = port
+        say("Relay for \(port) at \(speed): \(line == "READY" ? "adapter is awake" : "no answer yet")")
+        return true
+    }
+
+    nonisolated static func relaySelfTest() -> [String] {
+        var fails: [String] = []
+        if needsRelay("/dev/cu.usbserial-120", speed: 115200, usb: true) || needsRelay("/dev/cu.usbserial-120", speed: nil, usb: true) { fails.append("relay for a normal USB adapter") }
+        if !needsRelay("/dev/cu.usbserial-120", speed: 500_000, usb: true) || !needsRelay("/dev/cu.OBDLinkMXPlus", speed: nil, usb: false) { fails.append("no relay") }
+        if needsRelay("tcp:192.168.0.10:35000", speed: nil, usb: false) { fails.append("relay for Wi-Fi") }
+        let out = "p12\nfcwd\nn/other\np34\nfcwd\nn/a b/FORScan\n"
+        if pid(inLsof: out, cwd: "n/a b/FORScan") != 34 || pid(inLsof: out, cwd: "n/none") != nil { fails.append("pid(inLsof:)") }
+        return fails
+    }
+
+    /// Points COM1 at the adapter, or at the relay's link. Wine reads the port list when it starts, so a change restarts it.
+    private func mapPort(relayed: Bool? = nil) async {
+        guard let adapter = port, !Self.isWiFi(adapter) else { return }
+        let port = relayed ?? Self.needsRelay(adapter, speed: ELM.speed(adapter), usb: Self.isUSB(adapter)) ? comLink.path : adapter
+        guard port != mappedPort else { return }
         let r = await wineRun("wine", ["reg", "add", "HKLM\\Software\\Wine\\Ports", "/v", "COM1", "/t", "REG_SZ", "/d", port, "/f"])
         _ = await wineRun("wineserver", ["-k"])
         guard r.code == 0 else { say("Could not point COM1 at \(port): \(r.out.suffix(200))"); return }
@@ -645,13 +709,14 @@ final class Engine: ObservableObject {
         busy = true
         defer { busy = false }
         await warmTask?.value   // a warm-up in flight finishes first, so two Wine starts never overlap
+        try? FileManager.default.removeItem(at: comLink)   // left by a crash, it could lead COM1 to a Terminal window
         if let port, Self.isWiFi(port) {
             // FORScan talks to a Wi-Fi adapter itself; there is no COM port to map.
             say("Wi-Fi adapter: in FORScan, set Settings > Connection > Connection type to WiFi.")
         } else if port == nil {
             say("No adapter plugged in. FORScan opens but cannot connect.")
-        } else {
-            await mapPort()
+        } else if let port {
+            await mapPort(relayed: await startRelay(port))
         }
         linkFilesDrive()
         forscanLogStart = fileSize(forscanLog())
@@ -667,9 +732,9 @@ final class Engine: ObservableObject {
         for _ in 0..<240 {
             try? await Task.sleep(nanoseconds: 250_000_000)
             // Off the main thread, as pollInBackground does: the lsof and port checks take a moment.
-            let chosen = Settings.adapterPort, wifi = Settings.wifiAddress, keep = wifiInUse, dir = forscanDir
+            let chosen = Settings.adapterPort, wifi = Settings.wifiAddress, keep = wifiInUse, dir = forscanDir, link = comLink.path
             pollCount += 1   // an older background poll still in flight must not overwrite this one
-            let s = await Task.detached { Self.snapshot(chosen: chosen, wifi: wifi, keep: keep, forscanDir: dir) }.value
+            let s = await Task.detached { Self.snapshot(chosen: chosen, wifi: wifi, keep: keep, forscanDir: dir, link: link) }.value
             apply(s, serialWasBusy: serialBusy)
             if running { say("FORScan is open"); return }
         }

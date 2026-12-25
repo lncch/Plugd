@@ -64,7 +64,12 @@ struct ELM {
     let fd: Int32
 
     /// The speeds ELM327 adapters ship with: most clones 38400, some 115200 or 230400, the original chip 9600.
-    static let bauds = [38400, 115200, 9600, 230400]
+    /// The last two are speeds FORScan looks for too; Wine can't use them on a Mac, so those adapters go through Relay.
+    static let bauds = [38400, 115200, 9600, 230400, 2_000_000, 500_000]
+    /// The fastest speed Wine accepts on macOS.
+    static let wineMax = 230400
+    /// The speed the adapter at `path` answered at, once it has.
+    static func speed(_ path: String) -> Int? { memo[path] }
 
     /// The speed that worked last time on each port, tried first so a slow guess isn't repeated.
     private final class Memo: @unchecked Sendable {
@@ -98,7 +103,7 @@ struct ELM {
 
     /// Asks a Bluetooth adapter who it is until it answers. Opening the port only starts the wireless link, and
     /// an adapter that was asleep needs seconds to wake: what is sent before that is lost, so ask again on the same link.
-    private func answers(within seconds: TimeInterval, each: TimeInterval) -> Bool {
+    func answers(within seconds: TimeInterval, each: TimeInterval) -> Bool {
         let end = Date().addingTimeInterval(seconds)
         var last = ""
         Self.link.value = ""
@@ -205,16 +210,26 @@ struct ELM {
         return fails
     }
 
-    /// A serial port opened raw at one speed. Returns the file descriptor, or -1 when macOS will not open the port.
-    private static func openSerial(_ path: String, baud: Int) -> Int32 {
+    /// A serial port opened raw at one speed. Returns the file descriptor, -1 when macOS will not open the port,
+    /// or -2 when the port can't do that speed.
+    static func openSerial(_ path: String, baud: Int) -> Int32 {
         let fd = Darwin.open(path, O_RDWR | O_NOCTTY | O_NONBLOCK)
         guard fd >= 0 else { return fd }
         var t = termios()
         tcgetattr(fd, &t)
         cfmakeraw(&t)
-        cfsetspeed(&t, speed_t(baud))
+        cfsetspeed(&t, speed_t(min(baud, wineMax)))
         t.c_cflag |= tcflag_t(CLOCAL | CREAD)
         tcsetattr(fd, TCSANOW, &t)
+        if baud > wineMax {
+            // termios stops at 230400 on macOS; IOSSIOSPEED sets any speed. A test pty has no such call but takes the number.
+            var speed = speed_t(baud)
+            let IOSSIOSPEED: UInt = 0x8008_5402
+            if ioctl(fd, IOSSIOSPEED, &speed) != 0 {
+                cfsetspeed(&t, speed)
+                if tcsetattr(fd, TCSANOW, &t) != 0 { Darwin.close(fd); return -2 }
+            }
+        }
         return fd
     }
 
@@ -255,17 +270,24 @@ struct ELM {
             }
             return nil
         }
-        for baud in baudOrder(remembered: memo[path]) {
+        // An adapter another program left at a fast speed goes back to its own speed on reset (ATZ): look for it again, once.
+        var speeds = baudOrder(remembered: memo[path]), again = true
+        while !speeds.isEmpty {
+            let baud = speeds.removeFirst()
             let fd = openSerial(path, baud: baud)
+            if fd == -2 { continue }
             guard fd >= 0 else { reason.value = "port did not open: \(String(cString: strerror(errno)))"; return nil }
             let elm = ELM(fd: fd)
             // A bare "AT" first: it ends whatever a try at the wrong speed left in the adapter, and answers "?".
             // Not an empty line: that makes the adapter repeat its last command, which after a clear is "04".
             _ = elm.send("AT", timeout: 0.3)
-            if elm.send("ATI", timeout: 1.2).contains("ELM"), elm.send("ATZ", timeout: 3).contains("ELM") {
-                _ = elm.send("ATE0")
-                memo[path] = baud
-                return elm
+            if elm.send("ATI", timeout: 1.2).contains("ELM") {
+                if elm.send("ATZ", timeout: 3).contains("ELM") {
+                    _ = elm.send("ATE0")
+                    memo[path] = baud
+                    return elm
+                }
+                if again { again = false; speeds = baudOrder(remembered: nil) }
             }
             Darwin.close(fd)
         }

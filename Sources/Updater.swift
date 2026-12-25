@@ -135,8 +135,8 @@ struct WhatsNewSheet: View {
 
 /// The What's New pages. Change `version` and the pages together with each update that has something to show.
 enum WhatsNew {
-    static let version = "0.4.3"
-    enum Page: CaseIterable { case silent, bluetooth, antivirus, privacy }
+    static let version = "0.4.4"
+    enum Page: CaseIterable { case fast, awake, antivirus, retry }
 }
 
 /// One page: a picture drawn by Plugd's own views, a title and one line.
@@ -161,19 +161,19 @@ private struct WhatsNewPage: View {
 
     private var title: String {
         switch page {
-        case .silent: "Know what to try next"
-        case .bluetooth: "More time for Bluetooth"
-        case .antivirus: "Help when an antivirus steps in"
-        case .privacy: "Reports leave your name out"
+        case .fast: "Fast adapters work now"
+        case .awake: "Bluetooth, ready before FORScan"
+        case .antivirus: "Antivirus help, step by step"
+        case .retry: "Set Up doesn't give up so soon"
         }
     }
 
     private var detail: String {
         switch page {
-        case .silent: "When your adapter doesn't answer, Home says so and shows what to try."
-        case .bluetooth: "Bluetooth adapters can be asleep. Plugd now gives them up to 15 seconds to wake up and answer."
-        case .antivirus: "Some antivirus apps block a file Plugd downloads during Set Up. Plugd now tells you, and says how to continue."
-        case .privacy: "The name on your FORScan license is now removed from problem reports, like your license key and VIN."
+        case .fast: "Some adapters talk faster than FORScan could use on a Mac. Plugd now finds them and passes everything on to FORScan."
+        case .awake: "Plugd wakes your Bluetooth adapter first. FORScan opens when the adapter is ready to answer."
+        case .antivirus: "If an antivirus app blocks the download, Set Up now shows how to allow it, with a button that copies the folder for you."
+        case .retry: "When forscan.org doesn't answer, Plugd tries again by itself. If your network blocks it, Plugd says what to do."
         }
     }
 
@@ -186,46 +186,49 @@ private struct WhatsNewPage: View {
         }
     }
 
+    private func stop(_ name: String, _ icon: String) -> some View {
+        VStack(spacing: 6) {
+            Image(systemName: OS.symbol(icon, or: "bolt.horizontal")).font(.title2).frame(height: 28)
+            Text(LocalizedStringKey(name)).font(.caption)
+        }
+        .frame(width: 70)
+    }
+
     @ViewBuilder private var picture: some View {
         switch page {
-        case .silent:
+        case .fast:
             VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
-                    Circle().fill(Color.secondary.opacity(0.5)).frame(width: 9, height: 9)
-                    Text("Adapter not answering").fontWeight(.medium)
+                ForEach(["38400", "115200", "500000", "2000000"], id: \.self) { speed in
+                    iconRow(speed, "speedometer", mark: "checkmark.circle.fill", .green)
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(Array(["Plug the adapter into the car", "Turn the ignition on", "Click Connect"].enumerated()), id: \.offset) { i, step in
-                        HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text("\(i + 1)").font(.callout.monospacedDigit().weight(.semibold)).frame(width: 14)
-                            Text(LocalizedStringKey(step)).font(.callout)
-                        }
+            }
+            .font(.callout.monospacedDigit()).frame(maxWidth: 300, alignment: .leading)
+        case .awake:
+            VStack(spacing: 14) {
+                HStack(spacing: 12) {
+                    stop("Adapter", "antenna.radiowaves.left.and.right")
+                    Image(systemName: "arrow.left.and.right").foregroundStyle(.secondary)
+                    stop("Plugd", "cable.connector")
+                    Image(systemName: "arrow.left.and.right").foregroundStyle(.secondary)
+                    stop("FORScan", "macwindow")
+                }
+                Label(LocalizedStringKey("Adapter is awake"), systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(.green)
+            }
+        case .antivirus:
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(["Click Copy Folder Path", "Add it to your antivirus app's Exceptions", "Click Set Up again"].enumerated()), id: \.offset) { i, step in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text("\(i + 1)").font(.callout.monospacedDigit().weight(.semibold)).frame(width: 14)
+                        Text(LocalizedStringKey(step)).font(.callout)
                     }
                 }
-                .foregroundStyle(.orange)
             }
-            .frame(maxWidth: 300, alignment: .leading)
-        case .bluetooth:
+            .frame(maxWidth: 320, alignment: .leading)
+        case .retry:
             VStack(alignment: .leading, spacing: 12) {
-                iconRow("Bluetooth adapter", "antenna.radiowaves.left.and.right", mark: "moon.zzz.fill", .secondary)
-                ProgressView(value: 0.7)
-                Label(LocalizedStringKey("Waiting for the adapter to wake up"), systemImage: "hourglass")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            .font(.callout).frame(maxWidth: 300, alignment: .leading)
-        case .antivirus:
-            VStack(alignment: .leading, spacing: 12) {
-                iconRow("Wine", "xmark.shield", mark: "xmark.circle.fill", .red)
-                Text(LocalizedStringKey(Blocked.label)).font(.caption).foregroundStyle(.red)
-                Label(LocalizedStringKey("Allow Plugd, then click Set Up again"), systemImage: "arrow.clockwise").font(.callout)
-            }
-            .font(.callout).frame(maxWidth: 300, alignment: .leading)
-        case .privacy:
-            VStack(alignment: .leading, spacing: 12) {
-                iconRow("Your name", "person", mark: "minus.circle.fill", .orange)
-                iconRow("License key", "key", mark: "minus.circle.fill", .orange)
-                iconRow("VIN", "car", mark: "minus.circle.fill", .orange)
-                Text("Removed before a report is sent").font(.caption).foregroundStyle(.secondary)
+                iconRow("First try", "arrow.down.circle", mark: "xmark.circle.fill", .secondary)
+                iconRow("Second try", "arrow.down.circle", mark: "xmark.circle.fill", .secondary)
+                iconRow("Third try", "arrow.down.circle", mark: "checkmark.circle.fill", .green)
             }
             .font(.callout).frame(maxWidth: 300, alignment: .leading)
         }
