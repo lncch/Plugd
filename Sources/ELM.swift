@@ -89,8 +89,11 @@ struct ELM {
     private static let reason = Reason()
     static var failure: String { reason.value }
 
+    /// The last read or write error: a dropped link and a silent adapter both give no bytes, but need different fixes.
+    private static let link = Reason()
+
     private static func noteReply(_ reply: String) {
-        reason.value = reply.isEmpty ? "port opened, no reply" : "unexpected reply: \(reply.prefix(60).debugDescription)"
+        reason.value = reply.isEmpty ? "port opened, no reply" + (link.value.isEmpty ? "" : ", \(link.value)") : "unexpected reply: \(reply.prefix(60).debugDescription)"
     }
 
     /// Asks a Bluetooth adapter who it is until it answers. Opening the port only starts the wireless link, and
@@ -98,6 +101,7 @@ struct ELM {
     private func answers(within seconds: TimeInterval, each: TimeInterval) -> Bool {
         let end = Date().addingTimeInterval(seconds)
         var last = ""
+        Self.link.value = ""
         repeat {
             let reply = send("ATI", timeout: each)
             if reply.contains("ELM") { return true }
@@ -132,6 +136,13 @@ struct ELM {
             if found != (deaf == 2) { fails.append("wake: adapter deaf to \(deaf) questions, found \(found)") }
         }
         if failure != "port opened, no reply" { fails.append("wake reason \(failure)") }
+        // The other end hangs up: the log must say so. (A real port has no SIGPIPE; the test's socket does.)
+        var gone: [Int32] = [0, 0], on: Int32 = 1
+        guard socketpair(AF_UNIX, SOCK_STREAM, 0, &gone) == 0 else { return fails + ["socketpair"] }
+        setsockopt(gone[0], SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
+        Darwin.close(gone[1])
+        if ELM(fd: gone[0]).answers(within: 0.3, each: 0.1) || failure != "port opened, no reply, link dropped" { fails.append("dropped link reason: \(failure)") }
+        Darwin.close(gone[0])
         return fails
     }
 
@@ -271,17 +282,17 @@ struct ELM {
         // Throw away anything left from before: tcflush for serial ports, a read loop for Wi-Fi sockets.
         if tcflush(fd, TCIFLUSH) != 0 { while read(fd, &buf, buf.count) > 0 {} }
         let bytes = Array((cmd + "\r").utf8)
-        _ = bytes.withUnsafeBufferPointer { write(fd, $0.baseAddress, $0.count) }
+        if bytes.withUnsafeBufferPointer({ write(fd, $0.baseAddress, $0.count) }) < 0 { Self.link.value = "write: \(String(cString: strerror(errno)))" }
         var out = [UInt8]()
         let end = Date().addingTimeInterval(timeout)
         while Date() < end, out.last != UInt8(ascii: ">") {
             var p = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
             guard Darwin.poll(&p, 1, 50) > 0 else { continue }
             // A Wi-Fi adapter can answer and hang up at once: read what came before giving up.
-            if (p.revents & Int16(POLLIN)) == 0, (p.revents & Int16(POLLHUP | POLLERR | POLLNVAL)) != 0 { break }
+            if (p.revents & Int16(POLLIN)) == 0, (p.revents & Int16(POLLHUP | POLLERR | POLLNVAL)) != 0 { Self.link.value = "link dropped"; break }
             let n = read(fd, &buf, buf.count)
             if n > 0 { out += buf[0..<n] }
-            else if n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) { break }
+            else if n == 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) { Self.link.value = "link dropped"; break }
         }
         return String(decoding: out, as: UTF8.self).elmLines
             .filter { $0 != cmd && $0 != "SEARCHING..." }

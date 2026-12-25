@@ -357,7 +357,7 @@ struct PromptHost: ViewModifier {
             // On its own view: two .sheet modifiers on one view can clash on macOS 12.
             .background(Color.clear.sheet(item: shown) { PromptSheet(prompt: $0).environmentObject(engine) })
             .onAppear {
-                // PLUGD_PROMPT=report|worked|thanks|backup opens that sheet; setupfail, avfail and error show a failure. For screenshots.
+                // PLUGD_PROMPT=report|worked|thanks|backup opens that sheet; setupfail, avfail, sitefail and error show a failure. For screenshots.
                 switch ProcessInfo.processInfo.environment["PLUGD_PROMPT"] {
                 case "report": engine.prompt = .report("")
                 case "worked": engine.prompt = .worked(CarInfo(model: "Ford Focus", year: "2018"), Date())
@@ -365,6 +365,7 @@ struct PromptHost: ViewModifier {
                 case "backup": engine.prompt = .backup
                 case "setupfail": engine.wine = .failed("Download failed (error 404)")
                 case "avfail": engine.wine = .failed(Blocked.label)
+                case "sitefail": engine.wine = .done; engine.forscan = .failed(Engine.siteLabel)
                 case "error": engine.showError(String(format: L("Could not save the recording: %@"), "The disk is full."))
                 default: break
                 }

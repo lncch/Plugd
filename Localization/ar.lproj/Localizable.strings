@@ -134,6 +134,8 @@
 "Finding the latest FORScan…" = "جاري البحث عن أحدث إصدار من FORScan…";
 "Download link not found" = "رابط التنزيل غير موجود";
 "Download failed" = "فشل التنزيل";
+"Could not reach forscan.org" = "تعذّر الوصول إلى forscan.org";
+"Your network may be blocking forscan.org. Turn off any VPN, or connect to your phone's hotspot. Then click Set Up again." = "قد تكون شبكتك تحجب forscan.org. أوقف أي VPN، أو اتصل بنقطة اتصال هاتفك. ثم اضغط «تجهيز» من جديد.";
 "Reading the license…" = "جاري قراءة الترخيص…";
 "Could not open the installer" = "تعذّر فتح ملف التثبيت";
 "Running the official installer…" = "جاري تشغيل المثبّت الرسمي…";

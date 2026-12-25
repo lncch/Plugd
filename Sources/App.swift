@@ -925,6 +925,8 @@ struct SetupPanel: View {
             if !engine.busy, let failure = Engine.setupFailure(engine.setupSteps) {
                 Text(LocalizedStringKey(failure.hasSuffix(Blocked.label)
                     ? "Your antivirus app needs to ignore Plugd's folder. Click Copy Folder Path. In the antivirus app, find Exceptions and add a folder. When it asks which one, press Cmd+Shift+G, paste and press Return. Then click Set Up again. Plugd only uses the exact Wine file it was tested with."
+                    : failure.hasSuffix(Engine.siteLabel)
+                    ? "Your network may be blocking forscan.org. Turn off any VPN, or connect to your phone's hotspot. Then click Set Up again."
                     : "Check your internet connection, then click Set Up again. If it still fails, click Report This Problem and I'll look into it."))
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack {

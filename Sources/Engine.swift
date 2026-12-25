@@ -261,8 +261,9 @@ final class Engine: ObservableObject {
     }
 
     /// Serial ports a person can pick in Settings: every cu.* port except the Mac's own.
+    /// cu.BLTH is the Mac's own Bluetooth chip, always busy (report #97 picked it).
     nonisolated static func serialPorts(_ names: [String]) -> [String] {
-        names.filter { $0.hasPrefix("cu.") && !$0.contains("Bluetooth-Incoming-Port") && !$0.contains("debug") }.sorted()
+        names.filter { $0.hasPrefix("cu.") && $0 != "cu.BLTH" && !$0.contains("Bluetooth-Incoming-Port") && !$0.contains("debug") }.sorted()
     }
 
     /// A port with a known USB chip's name. Matched by name only, so no IOKit call.
@@ -303,8 +304,8 @@ final class Engine: ObservableObject {
     /// The port picked in Settings if it's there, else a USB adapter, else a Bluetooth one with an adapter-like name,
     /// else any other USB port. `usb` comes from `usbPorts()`.
     nonisolated static func pickPort(_ names: [String], chosen: String, usb: Set<String> = []) -> String? {
-        if !chosen.isEmpty, names.contains(chosen) { return "/dev/" + chosen }
         let ports = serialPorts(names)
+        if ports.contains(chosen) { return "/dev/" + chosen }
         let bluetooth = ports.first { n in
             let s = n.lowercased().filter { $0.isLetter || $0.isNumber }
             return bluetoothWords.contains { s.contains($0) }
@@ -323,7 +324,7 @@ final class Engine: ObservableObject {
     }
 
     nonisolated static func portSelfTest() -> [String] {
-        let mac = ["cu.Bluetooth-Incoming-Port", "cu.debug-console", "cu.wlan-debug", "cu.AlmoayadsAirPodsPro", "tty.OBDLinkMXPlus"]
+        let mac = ["cu.BLTH", "cu.Bluetooth-Incoming-Port", "cu.debug-console", "cu.wlan-debug", "cu.AlmoayadsAirPodsPro", "tty.OBDLinkMXPlus"]
         var fails: [String] = []
         func check(_ names: [String], _ chosen: String, _ want: String?, usb: Set<String> = []) {
             let got = pickPort(names, chosen: chosen, usb: usb)
@@ -334,6 +335,7 @@ final class Engine: ObservableObject {
         check(mac + ["cu.V-LINK", "cu.usbserial-120"], "", "/dev/cu.usbserial-120") // USB wins: a paired adapter's port stays when it's off
         check(mac + ["cu.vLinkerMC-Android"], "", "/dev/cu.vLinkerMC-Android")
         check(mac + ["cu.usbserial-120"], "cu.AlmoayadsAirPodsPro", "/dev/cu.AlmoayadsAirPodsPro") // a pick in Settings wins
+        check(mac + ["cu.OBDLinkMX95783"], "cu.BLTH", "/dev/cu.OBDLinkMX95783")     // the Mac's own port, picked before Plugd hid it
         check(mac + ["cu.usbserial-120"], "cu.Gone", "/dev/cu.usbserial-120")       // a pick that's gone falls back to automatic
         check(mac + ["cu.FTDI-Unknown"], "", "/dev/cu.FTDI-Unknown", usb: ["cu.FTDI-Unknown"])   // an unknown USB chip, found by hardware
         check(mac + ["cu.OBDLinkMXPlus", "cu.FTDI-Unknown"], "", "/dev/cu.OBDLinkMXPlus", usb: ["cu.FTDI-Unknown"]) // Bluetooth by name beats an unknown USB port
@@ -501,9 +503,9 @@ final class Engine: ObservableObject {
         forscan = .running("Finding the latest FORScan…")
         let html: Data
         do {
-            html = try await URLSession.shared.data(from: Self.forscanPage).0
+            html = try await Self.fetchPage(Self.forscanPage)
         } catch {
-            forscan = .failed("Download failed"); throw error
+            forscan = .failed(Self.siteLabel); throw error
         }
         guard let installerURL = Self.installerLink(String(decoding: html, as: UTF8.self)) else {
             forscan = .failed("Download link not found")
@@ -514,7 +516,7 @@ final class Engine: ObservableObject {
             do {
                 try await download(installerURL, to: installer, label: "Downloading FORScan") { self.forscan = .running($0) }
             } catch {
-                forscan = .failed("Download failed"); throw error   // an update keeps the installed FORScan: refreshSteps() puts it back to done
+                forscan = .failed(error is Blocked ? Blocked.label : Self.siteLabel); throw error   // an update keeps the installed FORScan: refreshSteps() puts it back to done
             }
         }
         say("Installer: \(installer.lastPathComponent)")
@@ -747,7 +749,14 @@ final class Engine: ObservableObject {
 
     // MARK: - Helpers
 
-    func say(_ s: String) { log.append(s) }
+    /// Each line starts with the time, so a report can be lined up with FORScan's own log.
+    func say(_ s: String) { log.append("\(Self.clock.string(from: Date())) \(s)") }
+    private static let clock: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "HH:mm:ss"
+        return f
+    }()
 
     func wineEnv() -> [String: String] {
         var env = ProcessInfo.processInfo.environment
@@ -759,6 +768,25 @@ final class Engine: ObservableObject {
 
     func wineRun(_ tool: String, _ args: [String], timeout: TimeInterval = 300) async -> (code: Int32, out: String) {
         await Self.run(wineBin.appendingPathComponent(tool).path, args, env: wineEnv(), timeout: timeout)
+    }
+
+    nonisolated static let siteLabel = "Could not reach forscan.org"
+
+    /// A small web page. One dropped connection must not end Set Up (report #98, a TLS error), so: 3 tries, then curl.
+    nonisolated static func fetchPage(_ url: URL, wait: UInt64 = 2_000_000_000) async throws -> Data {
+        var last: Error = Fail("No answer from \(url.host ?? "")")
+        for attempt in 1...3 {
+            do {
+                let (data, resp) = try await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 20))
+                if (resp as? HTTPURLResponse)?.statusCode == 200 { return data }
+                last = Fail("\(url.host ?? "") answered \((resp as? HTTPURLResponse)?.statusCode ?? 0)")
+            } catch { last = error }
+            if attempt < 3 { try await Task.sleep(nanoseconds: wait) }
+        }
+        let r = await run("/usr/bin/curl", ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-time", "30", url.absoluteString], timeout: 40)
+        if r.code == 0, !r.out.isEmpty { return Data(r.out.utf8) }
+        let e = last as NSError
+        throw Fail("\(last.localizedDescription) (\(e.domain) \(e.code), curl \(r.code))")
     }
 
     private func download(_ url: URL, to file: URL, label: String, progress: @escaping (String) -> Void) async throws {
