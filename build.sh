@@ -1,7 +1,10 @@
 #!/bin/bash
 # Builds Plugd.app, Plugd.zip and Plugd.dmg with the command line tools.
+# QUICK=1 is for testing on this Mac: this Mac's chip only, not optimized, no notarizing, and only Plugd.app.
 set -euo pipefail
 cd "$(dirname "$0")"
+QUICK=${QUICK:-0}
+if [ "$QUICK" = 1 ]; then NOTARIZE=0; fi
 
 APP=Plugd.app
 VERSION=0.4.3
@@ -18,10 +21,15 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/bin" "$APP/Contents/Fram
 [ -f vendor/innoextract/innoextract ] || ./tools/innoextract.sh
 [ -d vendor/sparkle ] || ./tools/sparkle.sh
 OBJ=$(mktemp -d)
-for a in arm64 x86_64; do
-  swiftc -O -parse-as-library -target $a-apple-macos12.0 -F vendor/sparkle -framework Sparkle \
-    -Xlinker -rpath -Xlinker @executable_path/../Frameworks Sources/*.swift -o "$OBJ/Plugd-$a"
+ARCHS=(arm64 x86_64); OPT=-O
+if [ "$QUICK" = 1 ]; then ARCHS=("$(uname -m)"); OPT=-Onone; fi
+PIDS=()
+for a in "${ARCHS[@]}"; do   # both chips at once; each compile uses about one core
+  swiftc $OPT -parse-as-library -target $a-apple-macos12.0 -F vendor/sparkle -framework Sparkle \
+    -Xlinker -rpath -Xlinker @executable_path/../Frameworks Sources/*.swift -o "$OBJ/Plugd-$a" &
+  PIDS+=($!)
 done
+for p in "${PIDS[@]}"; do wait "$p"; done   # set -e stops here when a compile fails
 lipo -create "$OBJ"/Plugd-* -output "$APP/Contents/MacOS/Plugd"
 rm -rf "$OBJ"
 
@@ -77,6 +85,7 @@ cp CHANGELOG.md "$APP/Contents/Resources/CHANGELOG.md"   # What's New
 python3 tools/strings.py >/dev/null
 cp -R Localization/en.lproj Localization/ar.lproj "$APP/Contents/Resources/"
 "${SIGN[@]}" "$APP"
+if [ "$QUICK" = 1 ]; then echo "built $(pwd)/$APP (quick: $(uname -m) only, for testing, not for release)"; exit 0; fi
 # Notarize (Apple's malware check) when the "plugd" notarytool profile exists; NOTARIZE=0 skips it.
 NOTARY=""
 if [ -n "$ID" ] && [ "${NOTARIZE:-1}" = 1 ]; then
