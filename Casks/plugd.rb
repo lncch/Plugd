@@ -3,8 +3,8 @@
 # This copy stays up to date for people who tapped lncch/plugd before.
 # Plugd updates itself after that, so Homebrew leaves updates to the app.
 cask "plugd" do
-  version "0.4.3"
-  sha256 "f8e6df63e68ff56d7cd68dc21dcc4611989beb15d8be2b1e6639ce65b34c00ec"
+  version "0.4.4"
+  sha256 "09acf9b2a590580e52eb0ff8ca2e88e5b7bf938b09aa914bd71839dd52861f33"
 
   url "https://github.com/lncch/Plugd/releases/download/v#{version}/Plugd.dmg"
   name "Plugd"

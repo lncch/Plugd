@@ -4,21 +4,22 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 <channel>
 <title>Plugd</title>
 <item>
-<title>Plugd 0.4.3</title>
-<pubDate>Wed, 23 Dec 2026 23:14:53 +0000</pubDate>
-<sparkle:version>18</sparkle:version>
-<sparkle:shortVersionString>0.4.3</sparkle:shortVersionString>
+<title>Plugd 0.4.4</title>
+<pubDate>Fri, 25 Dec 2026 22:25:23 +0000</pubDate>
+<sparkle:version>19</sparkle:version>
+<sparkle:shortVersionString>0.4.4</sparkle:shortVersionString>
 <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
-<sparkle:fullReleaseNotesLink>https://github.com/lncch/Plugd/releases/tag/v0.4.3</sparkle:fullReleaseNotesLink>
-<description><![CDATA[<h3>What's new in Plugd 0.4.3</h3><ul><li>Bluetooth adapters get up to 15 seconds to wake up and answer. When one stays silent, Home says what to try.</li>
-<li>When a USB adapter doesn't answer, Home says so and tells you what to check.</li>
-<li>Set Up says when an antivirus app blocked a download, and what to do about it.</li>
-<li>Privacy: problem reports could still contain the name on your FORScan license. It is now removed.</li>
-<li>Settings &gt; Language shows which language Automatic picks.</li></ul>]]></description>
-<enclosure url="https://github.com/lncch/Plugd/releases/download/v0.4.3/Plugd.zip" sparkle:edSignature="pFSB+YJHf3hiCKddQg1pxFHReeteX9q6SVJDE7kWMqMtDEBx4DH7SXaipouE1Zwsn3qLn5VVOaV4HV07GJgGAg==" length="5631330" type="application/octet-stream"></enclosure>
+<sparkle:fullReleaseNotesLink>https://github.com/lncch/Plugd/releases/tag/v0.4.4</sparkle:fullReleaseNotesLink>
+<description><![CDATA[<h3>What's new in Plugd 0.4.4</h3><ul><li>Adapters set to 500000 or 2000000 now work. FORScan can't use those speeds on a Mac by itself, so Plugd passes everything between them.</li>
+<li>Bluetooth adapters are woken up before FORScan opens, so FORScan finds them on its first try.</li>
+<li>Set Up explains how to allow Plugd in an antivirus app, with a Copy Folder Path button.</li>
+<li>Set Up tries forscan.org again when the connection fails, and says what to do if your network blocks it.</li>
+<li>The Mac's own BLTH port is no longer offered as an adapter.</li>
+<li>Problem reports show the time of each step.</li></ul>]]></description>
+<enclosure url="https://github.com/lncch/Plugd/releases/download/v0.4.4/Plugd.zip" sparkle:edSignature="naywbOtsQAm7omdSt1wYogryKnV9A11Q37D9HNG1bW+bC//SAviFKGGpRmg2R35vPFxCh0A8mpjQ5mVDi1fdDA==" length="5678316" type="application/octet-stream"></enclosure>
 </item>
 </channel>
 </rss><!-- sparkle-signatures:
-edSignature: 5f5fEJdQ8HCvh0IuUrt+/ryvVGH9fCPApMB64ShWQx+tSC/y6yNzVNpr0yRsILM/0hr6Y81MDM08MiVCKfdsAQ==
-length: 1606
+edSignature: g0Q1QiO/jbH+Q3uCOjGKWS3yFafw+/p2MbRZhIz9tg9gctuPUidCusrr6BdlLUdoH8E1REDaJJzs/XUBL0GACw==
+length: 1718
 -->
