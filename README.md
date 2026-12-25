@@ -74,6 +74,8 @@ cd Plugd
 
 The first build takes a few minutes, because it builds innoextract and downloads Sparkle. You get `Plugd.app`, signed only for your own Mac. `Plugd.app/Contents/MacOS/Plugd --self-test` runs the built-in tests.
 
+While you work on the code, `QUICK=1 ./build.sh` is about four times faster. It builds only `Plugd.app`, for your Mac's own chip and without optimization.
+
 ## Contributing
 
 Bug reports and ideas are welcome in [Issues](https://github.com/lncch/Plugd/issues). For a bigger change, open an issue first so we can agree on it.
