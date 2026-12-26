@@ -57,7 +57,7 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest()
+            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest()
             if !Engine.remindBackup(backups: 0, on: true, reminded: false) || Engine.remindBackup(backups: 1, on: true, reminded: false)
                 || Engine.remindBackup(backups: 0, on: false, reminded: false) || Engine.remindBackup(backups: 0, on: true, reminded: true) { fails.append("remindBackup") }
             if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400, 2_000_000, 500_000] { fails.append("baudOrder default") }
@@ -76,6 +76,10 @@ enum Launcher {
             let start = Date()
             _ = Engine.shell("/bin/sh", ["-c", "sleep 30 & exit 0"], timeout: 1)
             if Date().timeIntervalSince(start) > 10 { fails.append("shell waited on a leftover process") }
+            // A child that ignores SIGTERM must still be killed via SIGKILL rather than hanging shell().
+            let killStart = Date()
+            _ = Engine.shell("/bin/sh", ["-c", "trap '' TERM; exec /bin/sleep 30"], timeout: 0.3)
+            if Date().timeIntervalSince(killStart) > 5 { fails.append("shell hung on SIGTERM-ignoring child") }
             print(fails.isEmpty ? "SELF-TEST OK" : fails.joined(separator: "\n"))
             exit(fails.isEmpty ? 0 : 1)
         }

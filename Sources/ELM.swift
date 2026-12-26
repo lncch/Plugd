@@ -148,6 +148,12 @@ struct ELM {
         Darwin.close(gone[1])
         if ELM(fd: gone[0]).answers(within: 0.3, each: 0.1) || failure != "port opened, no reply, link dropped" { fails.append("dropped link reason: \(failure)") }
         Darwin.close(gone[0])
+        // A silent timeout after a dropped link must not keep the stale "link dropped" reason.
+        var quiet: [Int32] = [0, 0]
+        guard socketpair(AF_UNIX, SOCK_STREAM, 0, &quiet) == 0 else { return fails + ["socketpair"] }
+        _ = fcntl(quiet[0], F_SETFL, O_NONBLOCK)
+        if ELM(fd: quiet[0]).answers(within: 0.15, each: 0.1) || failure != "port opened, no reply" { fails.append("stale link reason: \(failure)") }
+        Darwin.close(quiet[0]); Darwin.close(quiet[1])
         return fails
     }
 
@@ -300,6 +306,7 @@ struct ELM {
 
     /// Sends one command and returns the reply lines, without the echo, prompt or "SEARCHING...".
     func send(_ cmd: String, timeout: TimeInterval = 2) -> String {
+        Self.link.value = ""
         var buf = [UInt8](repeating: 0, count: 256)
         // Throw away anything left from before: tcflush for serial ports, a read loop for Wi-Fi sockets.
         if tcflush(fd, TCIFLUSH) != 0 { while read(fd, &buf, buf.count) > 0 {} }

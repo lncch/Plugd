@@ -71,6 +71,9 @@ enum Relay {
         _ = fcntl(m, F_SETFL, fcntl(m, F_GETFL) | O_NONBLOCK)
 
         let answered = ELM(fd: device).answers(within: 10, each: 1.5)
+        // If SIGTERM arrived while waiting for the adapter to wake, exit without clobbering `link`.
+        var sig = pollfd(fd: stopPipe[0], events: Int16(POLLIN), revents: 0)
+        if poll(&sig, 1, 0) > 0 { exit(0) }
         _ = tcflush(device, TCIFLUSH)
         unlink(link)
         guard symlink(tty, link) == 0 else { print("FAILED link: \(String(cString: strerror(errno)))"); exit(1) }
@@ -105,7 +108,7 @@ enum Relay {
         func flush(_ fd: Int32, _ data: inout [UInt8]) -> Bool {
             while !data.isEmpty {
                 let n = Darwin.write(fd, data, data.count)
-                if n > 0 { data.removeFirst(n) } else { return retry() }
+                if n > 0 { data.removeFirst(n) } else if n == 0 { return true } else { return retry() }
             }
             return true
         }
@@ -134,8 +137,8 @@ enum Relay {
                     let r = filter.pass(buf[0..<n])
                     toDevice += r.adapter
                     toPty += r.forscan
-                }
-            }
+                } else if n == 0 || !retry() { return true }
+            } else if fds[1].revents & Int16(POLLHUP | POLLERR | POLLNVAL) != 0 { return true }
             guard flush(device, &toDevice) else { return deliverRest() }
             guard flush(pty, &toPty) else { return true }
         }
@@ -154,8 +157,59 @@ enum Relay {
         check(["STSBR 2000000\r", "STBR 500000\r"], "", "?\r\r>?\r\r>")
         check(["ATBRT 00\r", "ATB\r", "STI\r", "AT\r"], "ATBRT 00\rATB\rSTI\rAT\r", "")
         check([" ", "\r", "2EDE01STBR\r"], " \r2EDE01STBR\r", "")        // data is never touched
+        check(["STWBR\r", "ATI\r"], "ATI\r", "?\r\r>")                   // blocked command with no argument
+        check(["S", "T", "B", "R", " ", "5", "0", "0", "\r"], "", "?\r\r>")   // 1-byte chunks
+        check(["ATI\rSTBR 500000\r0100\r"], "ATI\r0100\r", "?\r\r>")     // blocked command in the middle of one write
+        check(["AT I\r", "AT", "B", "R", "T 00\r"], "AT I\rATBRT 00\r", "")   // spaced/split non-blocked prefixes
         var f = Filter()
         if f.pass([0x20]).adapter != [0x20] { fails.append("relay held a stop byte") }
+
+        // Bidirectional pump: blocked command answered locally, normal command forwarded, clean stop via stop pipe.
+        var bd: [Int32] = [0, 0], bp: [Int32] = [0, 0], bs: [Int32] = [0, 0]
+        guard socketpair(AF_UNIX, SOCK_STREAM, 0, &bd) == 0, socketpair(AF_UNIX, SOCK_STREAM, 0, &bp) == 0, pipe(&bs) == 0 else { return fails + ["relay bidi sockets"] }
+        for fd in [bd[0], bp[0]] { _ = fcntl(fd, F_SETFL, O_NONBLOCK) }
+        let bdDone = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var bdLost = true
+        let (bd0, bp0, bs0) = (bd[0], bp[0], bs[0])
+        Thread.detachNewThread { bdLost = pump(device: bd0, pty: bp0, stop: bs0); bdDone.signal() }
+        func readAll(_ fd: Int32, until suffix: [UInt8]) -> [UInt8] {
+            var acc: [UInt8] = [], b = [UInt8](repeating: 0, count: 256)
+            let deadline = Date().addingTimeInterval(2)
+            while Date() < deadline, !acc.suffix(suffix.count).elementsEqual(suffix) {
+                var w = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+                if poll(&w, 1, 50) > 0 {
+                    let n = read(fd, &b, b.count)
+                    if n > 0 { acc += b[0..<n] } else { break }
+                }
+            }
+            return acc
+        }
+        _ = "STBR 500000\rATI\r".withCString { Darwin.write(bp[1], $0, strlen($0)) }
+        let devGot = readAll(bd[1], until: Array("ATI\r".utf8))
+        if devGot != Array("ATI\r".utf8) { fails.append("relay bidi device got \(String(decoding: devGot, as: UTF8.self).debugDescription)") }
+        _ = "ELM327\r>".withCString { Darwin.write(bd[1], $0, strlen($0)) }
+        let appGot = readAll(bp[1], until: Array("ELM327\r>".utf8))
+        if appGot != Array("?\r\r>ELM327\r>".utf8) { fails.append("relay bidi app got \(String(decoding: appGot, as: UTF8.self).debugDescription)") }
+        var sb: UInt8 = 1
+        _ = Darwin.write(bs[1], &sb, 1)
+        if bdDone.wait(timeout: .now() + 2) == .timedOut { fails.append("relay did not stop on stop pipe") }
+        else if bdLost { fails.append("relay reported lost on clean stop") }
+        for fd in [bd[0], bd[1], bp[0], bp[1], bs[0], bs[1]] { Darwin.close(fd) }
+
+        // PTY hangup must exit cleanly instead of busy-spinning.
+        var hd: [Int32] = [0, 0], hp: [Int32] = [0, 0], hs: [Int32] = [0, 0]
+        guard socketpair(AF_UNIX, SOCK_STREAM, 0, &hd) == 0, socketpair(AF_UNIX, SOCK_STREAM, 0, &hp) == 0, pipe(&hs) == 0 else { return fails + ["relay hup sockets"] }
+        for fd in [hd[0], hp[0]] { _ = fcntl(fd, F_SETFL, O_NONBLOCK) }
+        let hDone = DispatchSemaphore(value: 0)
+        let (hd0, hp0, hs0) = (hd[0], hp[0], hs[0])
+        Thread.detachNewThread { _ = pump(device: hd0, pty: hp0, stop: hs0); hDone.signal() }
+        Darwin.close(hp[1])
+        if hDone.wait(timeout: .now() + 2) == .timedOut {
+            fails.append("relay spun after pty hangup")
+            _ = Darwin.write(hs[1], &sb, 1)
+            _ = hDone.wait(timeout: .now() + 1)
+        }
+        for fd in [hd[0], hd[1], hp[0], hs[0], hs[1]] { Darwin.close(fd) }
 
         // Real bytes both ways: 200 KB from the adapter while FORScan reads slowly, then the adapter is unplugged.
         var dev: [Int32] = [0, 0], app: [Int32] = [0, 0], end: [Int32] = [0, 0]

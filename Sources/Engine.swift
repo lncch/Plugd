@@ -343,8 +343,9 @@ final class Engine: ObservableObject {
         check(mac + ["cu.Konnwei-BT"], "", "/dev/cu.Konnwei-BT")                     // a new Bluetooth word
         if serialPorts(mac) != ["cu.AlmoayadsAirPodsPro"] { fails.append("serialPorts \(serialPorts(mac))") }
         if otherPorts(mac) != [] || otherPorts(mac + ["cu.usbserial-120"]) != [] { fails.append("otherPorts \(otherPorts(mac))") }   // AirPods not offered
+        if otherPorts(mac + ["cu.BeatsStudio", "cu.MySpeaker", "cu.Headphones"]) != [] { fails.append("otherPorts offered audio device") }
         if otherPorts(mac + ["cu.CarThing"]) != ["cu.CarThing"] { fails.append("otherPorts drops an unknown port") }
-        if !isUSB("/dev/cu.wchusbserial-10") || isUSB("/dev/cu.OBDLinkMXPlus") || !isUSB("/dev/cu.PL2303G-USBtoUART110") { fails.append("isUSB") }
+        if !isUSB("/dev/cu.wchusbserial-10") || isUSB("/dev/cu.OBDLinkMXPlus") || !isUSB("/dev/cu.PL2303G-USBtoUART110") || isUSB("tcp:192.168.0.10:35000") { fails.append("isUSB") }
         return fails
     }
 
@@ -465,7 +466,7 @@ final class Engine: ObservableObject {
                 try await download(Self.wineURL, to: tarball, label: "Downloading Wine") { self.wine = .running($0) }
             } catch {
                 // The file may have been renamed again; the SHA-256 check below still guards whatever comes back.
-                guard let (json, _) = try? await URLSession.shared.data(from: Self.wineRelease),
+                guard let json = await Self.fetchOnce(Self.wineRelease),
                       let moved = Self.wineAsset(inRelease: json), moved != Self.wineURL else { wine = .failed("Download failed"); throw error }
                 say("Wine moved to \(moved.lastPathComponent)")
                 do {
@@ -536,6 +537,7 @@ final class Engine: ObservableObject {
         forscan = .running("Reading the license…")
         let unpacked = base.appendingPathComponent("unpacked")
         try? fm.removeItem(at: unpacked)
+        defer { try? fm.removeItem(at: unpacked) }
         let ie = await Self.run(Self.innoextract, ["-s", "--language", "eng", "-d", unpacked.path, installer.path])
         guard ie.code == 0 else {
             try Blocked.check(installer)
@@ -659,11 +661,47 @@ final class Engine: ObservableObject {
         mappedPort == comLink.path ? relayPort != nil && relayPort != port : mappedPort != port
     }
 
-    /// Starts the relay and waits until FORScan may open it. False: use the direct port.
-    private func startRelay(_ port: String) async -> Bool {
-        relay?.terminate()
+    /// Stops any relay we started and waits briefly for it to release the serial port and link.
+    private func stopRelay() async {
+        guard let old = relay else { relayPort = nil; return }
         relay = nil
         relayPort = nil
+        old.terminate()
+        if old.isRunning {
+            await Task.detached {
+                let end = Date().addingTimeInterval(1)
+                while old.isRunning, Date() < end { usleep(20_000) }
+                if old.isRunning { kill(old.processIdentifier, SIGKILL) }
+            }.value
+        }
+    }
+
+    /// Reads one newline-terminated line from `fd` within `timeout`, returning nil on timeout.
+    nonisolated static func readLine(fd: Int32, timeout: TimeInterval, maxBytes: Int = 4096) -> String? {
+        var out: [UInt8] = [], buf = [UInt8](repeating: 0, count: 256)
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end, out.count < maxBytes {
+            let rem = max(1, Int32(end.timeIntervalSinceNow * 1000))
+            var p = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+            let r = Darwin.poll(&p, 1, min(rem, 200))
+            if r < 0 { if errno == EINTR { continue }; break }
+            if r == 0 { continue }
+            if (p.revents & Int16(POLLIN)) == 0 { break }
+            let want = min(buf.count, maxBytes - out.count)
+            let n = read(fd, &buf, want)
+            if n < 0 { if errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK { continue }; break }
+            if n == 0 { break }
+            out += buf[0..<n]
+            if let nl = out.firstIndex(of: UInt8(ascii: "\n")) {
+                return String(decoding: out[...nl], as: UTF8.self)
+            }
+        }
+        return out.isEmpty ? nil : String(decoding: out, as: UTF8.self)
+    }
+
+    /// Starts the relay and waits until FORScan may open it. False: use the direct port.
+    private func startRelay(_ port: String) async -> Bool {
+        await stopRelay()
         guard Self.needsRelay(port, speed: ELM.speed(port), usb: Self.isUSB(port)), let me = Bundle.main.executablePath else { return false }
         let speed = ELM.speed(port) ?? 38400
         let p = Process(), out = Pipe()
@@ -672,9 +710,16 @@ final class Engine: ObservableObject {
         p.standardOutput = out
         p.standardError = FileHandle.nullDevice
         do { try p.run() } catch { say("Relay did not start: \(error.localizedDescription)"); return false }
-        // One line, or nothing when it ended. It gives up on a silent adapter after 10 s by itself.
-        let line = await Task.detached { String(decoding: out.fileHandleForReading.availableData, as: UTF8.self) }.value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard line == "READY" || line == "SILENT" else { say("Relay: \(line.isEmpty ? "ended" : line)"); p.terminate(); return false }
+        // One line, or nothing when it ended. It gives up on a silent adapter after 10 s by itself; bound at 20 s.
+        let fd = out.fileHandleForReading.fileDescriptor
+        let raw = await Task.detached { Self.readLine(fd: fd, timeout: 20) }.value
+        let line = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard line == "READY" || line == "SILENT" else {
+            say("Relay: \(raw == nil ? "timed out" : line.isEmpty ? "ended" : line)")
+            p.terminate()
+            if p.isRunning { kill(p.processIdentifier, SIGKILL) }
+            return false
+        }
         relay = p
         relayPort = port
         say("Relay for \(port) at \(speed): \(line == "READY" ? "adapter is awake" : "no answer yet")")
@@ -683,11 +728,33 @@ final class Engine: ObservableObject {
 
     nonisolated static func relaySelfTest() -> [String] {
         var fails: [String] = []
-        if needsRelay("/dev/cu.usbserial-120", speed: 115200, usb: true) || needsRelay("/dev/cu.usbserial-120", speed: nil, usb: true) { fails.append("relay for a normal USB adapter") }
-        if !needsRelay("/dev/cu.usbserial-120", speed: 500_000, usb: true) || !needsRelay("/dev/cu.OBDLinkMXPlus", speed: nil, usb: false) { fails.append("no relay") }
+        if needsRelay("/dev/cu.usbserial-120", speed: 115200, usb: true) || needsRelay("/dev/cu.usbserial-120", speed: ELM.wineMax, usb: true)
+            || needsRelay("/dev/cu.usbserial-120", speed: nil, usb: true) { fails.append("relay for a normal USB adapter") }
+        if !needsRelay("/dev/cu.usbserial-120", speed: ELM.wineMax + 1, usb: true)
+            || !needsRelay("/dev/cu.usbserial-120", speed: 500_000, usb: true)
+            || !needsRelay("/dev/cu.usbserial-120", speed: 2_000_000, usb: true)
+            || !needsRelay("/dev/cu.OBDLinkMXPlus", speed: nil, usb: false)
+            || !needsRelay("/dev/cu.OBDLinkMXPlus", speed: 38400, usb: false) { fails.append("no relay") }
         if needsRelay("tcp:192.168.0.10:35000", speed: nil, usb: false) { fails.append("relay for Wi-Fi") }
         let out = "p12\nfcwd\nn/other\np34\nfcwd\nn/a b/FORScan\n"
         if pid(inLsof: out, cwd: "n/a b/FORScan") != 34 || pid(inLsof: out, cwd: "n/none") != nil { fails.append("pid(inLsof:)") }
+        // readLine: immediate line, multi-line write returns first line only, maxBytes cap, EOF, and timeout.
+        var p: [Int32] = [0, 0]
+        if pipe(&p) == 0 {
+            _ = "READY\n".withCString { Darwin.write(p[1], $0, strlen($0)) }
+            if readLine(fd: p[0], timeout: 1)?.trimmingCharacters(in: .whitespacesAndNewlines) != "READY" { fails.append("readLine READY") }
+            _ = "SILENT\nextra\n".withCString { Darwin.write(p[1], $0, strlen($0)) }
+            if readLine(fd: p[0], timeout: 1)?.trimmingCharacters(in: .whitespacesAndNewlines) != "SILENT" { fails.append("readLine first line") }
+            let big = String(repeating: "x", count: 128)
+            _ = big.withCString { Darwin.write(p[1], $0, strlen($0)) }
+            if readLine(fd: p[0], timeout: 1, maxBytes: 32)?.count != 32 { fails.append("readLine maxBytes") }
+            // Drain remaining bytes before testing timeout and EOF.
+            _ = readLine(fd: p[0], timeout: 0.1, maxBytes: 128)
+            if readLine(fd: p[0], timeout: 0.15) != nil { fails.append("readLine timeout") }
+            Darwin.close(p[1])
+            if readLine(fd: p[0], timeout: 1) != nil { fails.append("readLine EOF") }
+            Darwin.close(p[0])
+        } else { fails.append("readLine pipe") }
         return fails
     }
 
@@ -727,7 +794,11 @@ final class Engine: ObservableObject {
         p.environment = wineEnv()
         p.standardOutput = FileHandle.nullDevice
         p.standardError = FileHandle.nullDevice
-        do { try p.run(); say("FORScan starting…") } catch { say("Could not start FORScan: \(error.localizedDescription)"); return }
+        do { try p.run(); say("FORScan starting…") } catch {
+            await stopRelay()
+            say("Could not start FORScan: \(error.localizedDescription)")
+            return
+        }
         // The first start under Rosetta can take 20 s or more.
         for _ in 0..<240 {
             try? await Task.sleep(nanoseconds: 250_000_000)
@@ -837,25 +908,135 @@ final class Engine: ObservableObject {
 
     nonisolated static let siteLabel = "Could not reach forscan.org"
 
+    /// One bounded, cache-ignoring HTTP GET. Returns non-empty body only on HTTP 200.
+    nonisolated static func fetchOnce(_ url: URL, timeout: TimeInterval = 15) async -> Data? {
+        let req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+        guard let (data, resp) = try? await URLSession.shared.data(for: req),
+              (resp as? HTTPURLResponse)?.statusCode == 200, !data.isEmpty else { return nil }
+        return data
+    }
+
     /// A small web page. One dropped connection must not end Set Up (report #98, a TLS error), so: 3 tries, then curl.
     nonisolated static func fetchPage(_ url: URL, wait: UInt64 = 2_000_000_000) async throws -> Data {
         var last: Error = Fail("No answer from \(url.host ?? "")")
         for attempt in 1...3 {
+            try Task.checkCancellation()
             do {
-                let (data, resp) = try await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 20))
-                if (resp as? HTTPURLResponse)?.statusCode == 200 { return data }
-                last = Fail("\(url.host ?? "") answered \((resp as? HTTPURLResponse)?.statusCode ?? 0)")
-            } catch { last = error }
+                let req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+                let (data, resp) = try await URLSession.shared.data(for: req)
+                if (resp as? HTTPURLResponse)?.statusCode == 200, !data.isEmpty { return data }
+                let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                last = Fail(code == 200 ? "\(url.host ?? "") sent an empty reply" : "\(url.host ?? "") answered \(code)")
+            } catch {
+                if Task.isCancelled { throw CancellationError() }
+                last = error
+            }
             if attempt < 3 { try await Task.sleep(nanoseconds: wait) }
         }
+        try Task.checkCancellation()
         let r = await run("/usr/bin/curl", ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-time", "30", url.absoluteString], timeout: 40)
         if r.code == 0, !r.out.isEmpty { return Data(r.out.utf8) }
         let e = last as NSError
         throw Fail("\(last.localizedDescription) (\(e.domain) \(e.code), curl \(r.code))")
     }
 
+    /// Tests fetchPage's retries (503 -> empty 200 -> 200 OK), failure reporting after 3 tries + curl, and cancellation.
+    nonisolated static func fetchPageSelfTest() -> [String] {
+        func serve(_ replies: [String]) -> (port: UInt16, close: () -> Void)? {
+            let s = socket(AF_INET, SOCK_STREAM, 0)
+            guard s >= 0 else { return nil }
+            var addr = sockaddr_in()
+            addr.sin_family = sa_family_t(AF_INET)
+            addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+            addr.sin_port = 0
+            let bound = withUnsafePointer(to: &addr) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(s, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+            }
+            guard bound == 0, listen(s, 8) == 0 else { Darwin.close(s); return nil }
+            var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+            _ = withUnsafeMutablePointer(to: &addr) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(s, $0, &len) }
+            }
+            let port = UInt16(bigEndian: addr.sin_port)
+            let lock = NSLock()
+            nonisolated(unsafe) var closed = false
+            let closeOnce: @Sendable () -> Void = {
+                lock.lock(); defer { lock.unlock() }
+                if !closed { closed = true; Darwin.close(s) }
+            }
+            Thread.detachNewThread {
+                var buf = [UInt8](repeating: 0, count: 1024)
+                for reply in replies {
+                    let c = accept(s, nil, nil)
+                    if c < 0 { break }
+                    _ = read(c, &buf, buf.count)
+                    _ = reply.withCString { Darwin.write(c, $0, strlen($0)) }
+                    Darwin.close(c)
+                }
+                closeOnce()
+            }
+            return (port, closeOnce)
+        }
+        var fails: [String] = []
+        // 1. Retries past 503 and empty 200, succeeds on attempt 3.
+        if let srv = serve([
+            "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+        ]) {
+            let url = URL(string: "http://127.0.0.1:\(srv.port)/")!
+            let done = DispatchSemaphore(value: 0)
+            nonisolated(unsafe) var got: String?
+            Task.detached { got = (try? await fetchPage(url, wait: 10_000_000)).map { String(decoding: $0, as: UTF8.self) }; done.signal() }
+            if done.wait(timeout: .now() + 5) == .timedOut || got != "ok" { fails.append("fetchPage retry got \(got ?? "nil")") }
+            srv.close()
+        } else { fails.append("fetchPage test server 1") }
+        // 2. Three 500s fall through to curl (which rejects http:// via --proto =https) and report both errors.
+        if let srv = serve(Array(repeating: "HTTP/1.1 500 Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", count: 3)) {
+            let url = URL(string: "http://127.0.0.1:\(srv.port)/")!
+            let done = DispatchSemaphore(value: 0)
+            nonisolated(unsafe) var errMsg = ""
+            Task.detached {
+                do { _ = try await fetchPage(url, wait: 10_000_000) } catch { errMsg = error.localizedDescription }
+                done.signal()
+            }
+            if done.wait(timeout: .now() + 5) == .timedOut || !errMsg.contains("answered 500") || !errMsg.contains("curl ") {
+                fails.append("fetchPage failure message: \(errMsg)")
+            }
+            srv.close()
+        } else { fails.append("fetchPage test server 2") }
+        // 3. Cancellation stops immediately without running curl.
+        let cancelDone = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var wasCancelled = false
+        let t = Task.detached {
+            do { _ = try await fetchPage(URL(string: "http://127.0.0.1:1/")!, wait: 10_000_000) }
+            catch is CancellationError { wasCancelled = true }
+            catch {}
+            cancelDone.signal()
+        }
+        t.cancel()
+        if cancelDone.wait(timeout: .now() + 3) == .timedOut || !wasCancelled { fails.append("fetchPage did not respect cancellation") }
+        // 4. fetchOnce: returns body on 200, nil on 404 or empty 200.
+        if let srv = serve([
+            "HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nbody",
+            "HTTP/1.1 404 Not Found\r\nContent-Length: 3\r\nConnection: close\r\n\r\nerr",
+            "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        ]) {
+            let url = URL(string: "http://127.0.0.1:\(srv.port)/")!
+            let done = DispatchSemaphore(value: 0)
+            nonisolated(unsafe) var results: [String?] = []
+            Task.detached {
+                for _ in 0..<3 { results.append((await fetchOnce(url, timeout: 3)).map { String(decoding: $0, as: UTF8.self) }) }
+                done.signal()
+            }
+            if done.wait(timeout: .now() + 5) == .timedOut || results != ["body", nil, nil] { fails.append("fetchOnce got \(results)") }
+            srv.close()
+        } else { fails.append("fetchOnce test server") }
+        return fails
+    }
+
     private func download(_ url: URL, to file: URL, label: String, progress: @escaping (String) -> Void) async throws {
-        var req = URLRequest(url: url)
+        var req = URLRequest(url: url, timeoutInterval: 10)
         req.httpMethod = "HEAD"
         let total = (try? await URLSession.shared.data(for: req).1.expectedContentLength) ?? -1
         let tmp = file.appendingPathExtension("part")
@@ -933,13 +1114,50 @@ final class Engine: ObservableObject {
         let done = DispatchSemaphore(value: 0)
         p.terminationHandler = { _ in done.signal() }
         do { try p.run() } catch { return (-1, error.localizedDescription) }
-        var data = Data()
-        let read = DispatchSemaphore(value: 0)
-        DispatchQueue(label: "read").async { data = pipe.fileHandleForReading.readDataToEndOfFile(); read.signal() }
-        if done.wait(timeout: .now() + timeout) == .timedOut { p.terminate() }
+        var stop: [Int32] = [-1, -1]
+        let hasStop = Darwin.pipe(&stop) == 0
+        defer {
+            if hasStop { Darwin.close(stop[0]); Darwin.close(stop[1]) }
+        }
+        nonisolated(unsafe) var data = Data()
+        let readDone = DispatchSemaphore(value: 0)
+        let readFd = pipe.fileHandleForReading.fileDescriptor
+        let stopReadFd = stop[0]
+        DispatchQueue.global(qos: .utility).async {
+            var buf = [UInt8](repeating: 0, count: 4096)
+            while true {
+                if hasStop {
+                    var fds = [pollfd(fd: readFd, events: Int16(POLLIN), revents: 0),
+                               pollfd(fd: stopReadFd, events: Int16(POLLIN), revents: 0)]
+                    let r = Darwin.poll(&fds, 2, -1)
+                    if r < 0 { if errno == EINTR { continue }; break }
+                    if fds[1].revents != 0 { break }
+                    if (fds[0].revents & Int16(POLLIN)) == 0 { break }
+                }
+                let n = Darwin.read(readFd, &buf, buf.count)
+                if n > 0 { data.append(contentsOf: buf[0..<n]) }
+                else if n < 0 && errno == EINTR { continue }
+                else { break }
+            }
+            _ = pipe
+            readDone.signal()
+        }
+        if done.wait(timeout: .now() + timeout) == .timedOut {
+            p.terminate()
+            if done.wait(timeout: .now() + 2) == .timedOut, p.isRunning, p.processIdentifier > 0 {
+                kill(p.processIdentifier, SIGKILL)
+            }
+        }
         p.waitUntilExit()
         // Programs it started (Wine's helpers) can keep the pipe open after it exits; don't wait on them forever.
-        guard read.wait(timeout: .now() + 5) == .success else { return (p.terminationStatus, "(output still open after exit)") }
+        guard readDone.wait(timeout: .now() + 5) == .success else {
+            if hasStop {
+                var b: UInt8 = 1
+                _ = Darwin.write(stop[1], &b, 1)
+                _ = readDone.wait(timeout: .now() + 2)
+            }
+            return (p.terminationStatus, "(output still open after exit)")
+        }
         return (p.terminationStatus, String(decoding: data, as: UTF8.self))
     }
 

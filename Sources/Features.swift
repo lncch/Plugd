@@ -43,15 +43,30 @@ extension Engine {
             readLicense()
             askIfItWorked()
             checkConnected()
-            Task { await probeAdapter() }
+            Task { await probeAdapter(waitForRelease: true) }
         }
     }
 
+    /// Waits briefly for a dying relay (up to its 300 ms watcher window) to release the port.
+    /// Returns true once `isHeld()` is false, or false if still held after all attempts or cancelled.
+    nonisolated static func waitPortFree(attempts: Int = 5, delayNs: UInt64 = 150_000_000, isHeld: @Sendable () -> Bool) async -> Bool {
+        for attempt in 0..<max(1, attempts) {
+            if Task.isCancelled { return false }
+            if !isHeld() { return true }
+            if attempt + 1 < attempts { try? await Task.sleep(nanoseconds: delayNs) }
+        }
+        return false
+    }
+
     /// Reads the adapter's ELM version and the car's battery voltage.
-    func probeAdapter() async {
+    func probeAdapter(waitForRelease: Bool = false) async {
         // Plugd's own use of the port would look like another program: no lsof check then.
         guard let port, !running, !serialBusy, !busy else { return }
-        portHeld = Self.portHeld(port)
+        let held = await Task.detached {
+            waitForRelease ? !(await Self.waitPortFree { Self.portHeld(port) }) : Self.portHeld(port)
+        }.value
+        guard self.port == port, !running, !serialBusy, !busy else { return }
+        portHeld = held
         guard canUseAdapter else { return }
         serialBusy = true
         defer { serialBusy = false }
@@ -64,7 +79,9 @@ extension Engine {
 
     func checkCodes() async {
         guard let port, !running, !serialBusy, !busy else { return }   // Plugd's own use of the port: no lsof check
-        portHeld = Self.portHeld(port)
+        let held = await Task.detached { Self.portHeld(port) }.value
+        guard self.port == port, !running, !serialBusy, !busy else { return }
+        portHeld = held
         guard canUseAdapter else { return }
         serialBusy = true
         defer { serialBusy = false }
@@ -198,7 +215,9 @@ extension Engine {
     /// Clears the engine's codes, then reads them again so the page shows what the car says now.
     func clearCodes() async {
         guard let port, !running, !serialBusy, !busy else { return }   // Plugd's own use of the port: no lsof check
-        portHeld = Self.portHeld(port)
+        let held = await Task.detached { Self.portHeld(port) }.value
+        guard self.port == port, !running, !serialBusy, !busy else { return }
+        portHeld = held
         guard canUseAdapter else { return }
         serialBusy = true
         codes = .checking
@@ -222,21 +241,30 @@ extension Engine {
     }
 
     /// Another program has the port open. Checked in poll(), not on every redraw.
-    /// `link` is the relay's: while it exists the relay holds the adapter, and only Wine next to it on the link counts.
+    /// `link` is the relay's: while it exists and points to a live pty, the relay holds the adapter,
+    /// and only Wine next to it on the link counts. A broken symlink falls through to checking `port`.
     nonisolated static func portHeld(_ port: String?, link: String = "") -> Bool {
         // The test emulator (PLUGD_PORT) always holds its own pty open, so skip the check there.
         guard let port, port.hasPrefix("/dev/"), ProcessInfo.processInfo.environment["PLUGD_PORT"] == nil else { return false }
-        if let tty = try? FileManager.default.destinationOfSymbolicLink(atPath: link) {
-            return shell("/usr/sbin/lsof", ["-w", "-t", tty]).out.split(whereSeparator: \.isNewline).filter { Int($0) != nil }.count > 1
+        if !link.isEmpty, let tty = try? FileManager.default.destinationOfSymbolicLink(atPath: link),
+           FileManager.default.fileExists(atPath: tty) {
+            let r = shell("/usr/sbin/lsof", ["-w", "-t", "--", tty])
+            return lsofPIDCount(code: r.code, out: r.out) > 1
         }
-        let r = shell("/usr/sbin/lsof", ["-w", "-t", port])
+        let r = shell("/usr/sbin/lsof", ["-w", "-t", "--", port])
         return lsofHeld(code: r.code, out: r.out)
+    }
+
+    /// Number of valid process ids returned by a successful `lsof -w -t` call.
+    nonisolated static func lsofPIDCount(code: Int32, out: String) -> Int {
+        guard code == 0 else { return 0 }
+        return out.split(whereSeparator: \.isNewline).filter { Int($0) != nil }.count
     }
 
     /// lsof exits 0 when a process has the port open, 1 when none does. Its warnings go to the same output,
     /// so only lines that are process ids count.
     nonisolated static func lsofHeld(code: Int32, out: String) -> Bool {
-        code == 0 && out.split(whereSeparator: \.isNewline).contains { Int($0) != nil }
+        lsofPIDCount(code: code, out: out) > 0
     }
 
     static func portHeldSelfTest() -> [String] {
@@ -244,6 +272,34 @@ extension Engine {
         if lsofHeld(code: 1, out: "lsof: usage: lsof [-?hlnNOPRstUvVX] [-A A] [-c c] [-d s] [-F f] [-g [s]] [-i [i]] [-k k] [-m m]") { fails.append("lsof usage text counted as held") }
         if lsofHeld(code: 1, out: "") { fails.append("empty lsof answer counted as held") }
         if !lsofHeld(code: 0, out: "1234\n") { fails.append("lsof pid not counted as held") }
+        if lsofPIDCount(code: 1, out: "1234\n5678\n") != 0 { fails.append("lsofPIDCount counted pids on non-zero exit") }
+        if lsofPIDCount(code: 0, out: "lsof: warning\n1234\n5678\n") != 2 { fails.append("lsofPIDCount missed pids") }
+        // A broken com1 symlink must not mask a held port or crash.
+        let broken = FileManager.default.temporaryDirectory.appendingPathComponent("plugd-broken-\(getpid())").path
+        unlink(broken)
+        _ = symlink("/dev/ttys_does_not_exist_99999", broken)
+        defer { unlink(broken) }
+        if portHeld("/dev/null_does_not_exist_99999", link: broken) { fails.append("portHeld true for missing port and broken link") }
+        // waitPortFree: immediately free, frees on 3rd try, stays held, cancellation.
+        let sem = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var waitFails: [String] = []
+        Task.detached {
+            if !(await waitPortFree(attempts: 3, delayNs: 5_000_000) { false }) { waitFails.append("waitPortFree immediate") }
+            let lock = NSLock()
+            nonisolated(unsafe) var tries = 0
+            let freed = await waitPortFree(attempts: 5, delayNs: 5_000_000) {
+                lock.lock(); defer { lock.unlock() }
+                tries += 1
+                return tries < 3
+            }
+            if !freed || tries != 3 { waitFails.append("waitPortFree 3rd try: freed=\(freed) tries=\(tries)") }
+            if await waitPortFree(attempts: 2, delayNs: 5_000_000, isHeld: { true }) { waitFails.append("waitPortFree stayed held") }
+            let t = Task.detached { await waitPortFree(attempts: 10, delayNs: 500_000_000) { true } }
+            t.cancel()
+            if await t.value { waitFails.append("waitPortFree cancelled") }
+            sem.signal()
+        }
+        if sem.wait(timeout: .now() + 3) == .timedOut { fails.append("waitPortFree timed out") } else { fails += waitFails }
         return fails
     }
 
@@ -362,7 +418,7 @@ extension Engine {
     }
 
     func checkForscanUpdate() async {
-        guard let (html, _) = try? await URLSession.shared.data(from: Self.forscanPage),
+        guard let html = await Self.fetchOnce(Self.forscanPage),
               let link = Self.installerLink(String(decoding: html, as: UTF8.self)) else { return }
         latestVersion = Self.setupVersion(link.lastPathComponent)
     }
@@ -523,6 +579,11 @@ extension Engine {
     /// Plugd's and FORScan's logs with the license key, hardware id, VINs and user name removed.
     /// The files are read and redacted off the main thread: a big FORScan log takes seconds, and the window would hang.
     func reportText() async -> String {
+        await reportWithIdentifiers().report
+    }
+
+    /// Reads FORScan's log once off the main thread, returning both the redacted report and the extracted identifiers.
+    func reportWithIdentifiers() async -> (report: String, ids: [String], names: [String]) {
         let info = Bundle.main.infoDictionary
         let head = """
         Plugd \(info?["CFBundleShortVersionString"] ?? "?") (\(info?["CFBundleVersion"] ?? "?")) · macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
@@ -535,11 +596,15 @@ extension Engine {
         \(log.joined(separator: "\n"))
         """
         let regFile = prefix.appendingPathComponent("user.reg"), flog = forscanLog()
-        return await Task.detached { Self.reportText(head, regFile: regFile, flog: flog) }.value
+        return await Task.detached { Self.reportWithIdentifiers(head, regFile: regFile, flog: flog) }.value
     }
 
     /// `head` plus the end of FORScan's log, redacted. Slow on a big log: never call it on the main thread.
     nonisolated static func reportText(_ head: String, regFile: URL, flog: URL?) -> String {
+        reportWithIdentifiers(head, regFile: regFile, flog: flog).report
+    }
+
+    nonisolated static func reportWithIdentifiers(_ head: String, regFile: URL, flog: URL?) -> (report: String, ids: [String], names: [String]) {
         var r = head
         var logged: (ids: [String], names: [String]) = ([], [])
         if let flog, let data = try? Data(contentsOf: flog) {
@@ -548,7 +613,7 @@ extension Engine {
             logged = loggedIdentifiers(whole)
             r += "\n\n--- FORScan log, last 1500 lines ---\n" + lastLines(whole, 1500)
         }
-        return redact(r, secrets: secrets(regFile) + logged.ids, names: logged.names)
+        return (redact(r, secrets: secrets(regFile) + logged.ids, names: logged.names), logged.ids, logged.names)
     }
 
     /// The hardware ids (8+ characters) and computer names (6+) that FORScan logged in `log`, from every line.

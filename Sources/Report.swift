@@ -268,8 +268,16 @@ struct ReportSheet: View {
 
     private func send() async {
         sending = true
-        let log = includeLog ? await engine.reportText() : nil
-        let ids = await engine.loggedIdentifiers()
+        let log: String?
+        let ids: (ids: [String], names: [String])
+        if includeLog {
+            let r = await engine.reportWithIdentifiers()
+            log = r.report
+            ids = (r.ids, r.names)
+        } else {
+            log = nil
+            ids = await engine.loggedIdentifiers()
+        }
         // Built once: the fallback saves this same redacted text, never what the person typed.
         let p = engine.payload(kind: "problem", text: text, email: email, log: log, ids: ids.ids, names: ids.names)
         let ok = await engine.send(p)

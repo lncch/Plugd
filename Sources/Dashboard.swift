@@ -12,10 +12,13 @@ extension Engine {
         liveTask = Task {
             // The loop runs off the main thread; pass Stop (cancel) through to it.
             let loop = Task.detached { [self] () -> String? in
-                guard let e = ELM.open(port) else { return "The adapter did not answer. Unplug it and plug it back in." }
+                guard let e = ELM.open(port) else { return Task.isCancelled ? nil : "The adapter did not answer. Unplug it and plug it back in." }
                 defer { e.close() }
-                guard let ids = e.supported() else { return "No answer from the car. Turn the ignition on and set the adapter switch to HS." }
+                if Task.isCancelled { return nil }
+                guard let ids = e.supported() else { return Task.isCancelled ? nil : "No answer from the car. Turn the ignition on and set the adapter switch to HS." }
+                if Task.isCancelled { return nil }
                 let pids = ELM.pids.filter { ids.contains($0.id) }
+                guard !pids.isEmpty else { return "No supported readings found." }
                 await MainActor.run { self.liveSupported = pids.map(\.id) }
                 var misses = 0
                 while !Task.isCancelled {
@@ -28,7 +31,7 @@ extension Engine {
                     if got { await MainActor.run { self.noteHistory(); self.recordRow() } }
                     // Unplugged or ignition off: stop instead of spinning.
                     misses = got ? 0 : misses + 1
-                    if misses >= 3 { return "The car stopped answering." }
+                    if misses >= 3 { return Task.isCancelled ? nil : "The car stopped answering." }
                 }
                 return nil
             }
