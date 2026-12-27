@@ -445,9 +445,13 @@ struct ContentView: View {
     @AppStorage("sidebarHidden") private var sidebarSaved = false
     /// What is drawn; a saved setting changes without an animation.
     @State private var sidebarHidden = UserDefaults.standard.bool(forKey: "sidebarHidden")
-    /// The window has no room for the sidebar: it hides by itself, and opens over the page when asked for.
+    /// The window has no room for the sidebar: only its icons stay, and it opens over the page.
     @State private var tight = false
     @State private var peeking = false
+    /// The pointer rests on the strip of icons.
+    @State private var hovered = false
+    @State private var hovering: Task<Void, Never>?
+    @State private var editingCar = ProcessInfo.processInfo.environment["PLUGD_EDITCAR"] != nil   // for screenshots
     @State private var dropTargeted = false
     @Namespace private var marked
 
@@ -529,7 +533,10 @@ struct ContentView: View {
         case .back: page = trail.back()
         case .forward: page = trail.forward()
         case .sidebar:
-            withAnimation(.plugd) { if tight { peeking.toggle() } else { sidebarHidden.toggle() } }
+            withAnimation(.plugd) {
+                if tight { peeking = !peeking && !hovered } else { sidebarHidden.toggle() }
+                pointerMustLeave()
+            }
             sidebarSaved = sidebarHidden
         case nil: break
         }
@@ -553,28 +560,20 @@ struct ContentView: View {
 
     private var main: some View {
         HStack(spacing: 0) {
-            if !sidebarHidden && !tight {
-                HStack(spacing: 0) {
-                    sidebar.frame(width: 236)
-                    Rectangle().fill(Theme.line).frame(width: 1)
-                }
-                .transition(.move(edge: .leading))
-            }
+            Color.clear.frame(width: (pinned ? Self.sideOpen : Self.sideSlim) + 1)
             detail.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .environment(\.sidebarHidden, sidebarHidden || tight)
         .overlay(alignment: .leading) {
             ZStack(alignment: .leading) {
                 if peeking {
                     Color.black.opacity(0.25).contentShape(Rectangle()).onTapGesture { withAnimation(.plugd) { peeking = false } }
                         .transition(.opacity).accessibilityHidden(true)
-                    sidebar.frame(width: 236).overlay(alignment: .trailing) { Rectangle().fill(Theme.line).frame(width: 1) }
-                        .environment(\.sidebarHidden, false)
                         .background(Button("") { withAnimation(.plugd) { peeking = false } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true))
-                        .transition(.move(edge: .leading))
                 }
+                sidebar
             }
         }
+        .environment(\.sidebarHidden, !pinned)
         .onAppear {
             if whatsNewSeen != Updater.current { showWhatsNew = !Updater.currentNotes.isEmpty }
         }
@@ -583,32 +582,96 @@ struct ContentView: View {
         }
     }
 
+    private static let sideOpen: CGFloat = 236, sideSlim: CGFloat = 58
+    /// The whole sidebar stands beside the page. Otherwise a strip of its icons does, and it opens over the page.
+    private var pinned: Bool { !sidebarHidden && !tight }
+    private var slim: Bool { !pinned && !hovered && !peeking && !editingCar }
+
+    /// One view, wide or slim: the icons stay where they are and the words come out beside them.
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 2) {
-            CarRow().padding(.bottom, 8)
-            Button { pick(.home) } label: { Ladder(stops: engine.connection.stops).equatable().padding(12).boxed() }
-                .buttonStyle(.plain).padding(.bottom, 12)
+            CarRow(editing: $editingCar).frame(width: (slim ? Self.sideSlim : Self.sideOpen) - 20, alignment: .leading).clipped().opacity(slim ? 0 : 1).overlay {
+                Text(verbatim: String(engine.car.title.prefix(1))).font(.ui(12, .semibold)).frame(width: 24, height: 24)
+                    .background(Theme.marked, in: RoundedRectangle(cornerRadius: 7)).opacity(slim ? 1 : 0).allowsHitTesting(false).accessibilityHidden(true)
+            }
+            .padding(.bottom, 8)
+            Button { pick(.home) } label: {
+                Ladder(stops: engine.connection.stops).equatable().frame(width: Self.sideOpen - 44, alignment: .leading)
+                    .frame(width: (slim ? Self.sideSlim : Self.sideOpen) - 44, alignment: .leading).clipped().padding(12).boxed()
+            }
+            .buttonStyle(.plain).padding(.bottom, 12)
             ForEach([Page.home, .codes, .dashboard, .files]) { item($0) }
             Spacer(minLength: 12)
             ForEach([Page.guide, .settings]) { item($0) }
             HStack(spacing: 2) {
-                Button("Plugd \(Updater.current)") { showWhatsNew = true }
-                    .buttonStyle(.plain).font(.ui(12)).foregroundStyle(Theme.dim)
-                    .disabled(Updater.currentNotes.isEmpty).help("What's New")
-                Spacer(minLength: 0)
-                if let donate = Links.donate {
-                    Button { NSWorkspace.shared.open(donate) } label: { small("heart") }
-                        .buttonStyle(RowButtonStyle()).help("Support Plugd").accessibilityLabel("Support Plugd")
+                if !slim {
+                    Button("Plugd \(Updater.current)") { showWhatsNew = true }
+                        .buttonStyle(.plain).font(.ui(12)).foregroundStyle(Theme.dim).fixedSize()
+                        .disabled(Updater.currentNotes.isEmpty).help("What's New")
+                    Spacer(minLength: 0)
+                    if let donate = Links.donate {
+                        Button { NSWorkspace.shared.open(donate) } label: { small("heart") }
+                            .buttonStyle(RowButtonStyle()).help("Support Plugd").accessibilityLabel("Support Plugd")
+                    }
                 }
                 helpMenu.fixedSize()
             }
-            .padding(.leading, 10).padding(.top, 6)
+            .frame(maxWidth: .infinity).padding(.leading, slim ? 0 : 10).padding(.top, 6)
         }
-        .padding(.horizontal, 10).padding(.top, Theme.bar).padding(.bottom, 10)
-        .frame(maxHeight: .infinity)
-        .overlay(alignment: .topTrailing) { SidebarButton().padding(.top, 12).padding(.trailing, 10) }
+        .padding(.horizontal, 10).padding(.bottom, 10)
+        .contentShape(Rectangle())
+        .onHover { if $0 { pointerCame() } }   // not from the window's own buttons above it
+        .padding(.top, Theme.bar)
+        .frame(width: slim ? Self.sideSlim : Self.sideOpen, alignment: .leading).frame(maxHeight: .infinity)
+        .overlay(alignment: .topTrailing) { if !slim { SidebarButton().padding(.top, 12).padding(.trailing, 10).transition(.opacity) } }
         .animation(.plugd, value: page)
-        .background(Theme.side)
+        .background(Theme.side.padding(.top, slim ? Theme.bar : 0))
+        .clipped()
+        .overlay(alignment: .trailing) { Rectangle().fill(Theme.line).frame(width: 1).offset(x: Settings.arabic ? -1 : 1).padding(.top, slim ? Theme.bar : 0) }
+        .background(Theme.side.shadow(color: .black.opacity(0.14), radius: 16).opacity(pinned || slim ? 0 : 1))
+        .animation(.plugd, value: slim)
+    }
+
+    /// Opens after a short rest on the strip, so a pointer on its way to somewhere else changes nothing, and stays open
+    /// while the pointer is on it. That is read from the window: `onHover` can say "left" while the sidebar is still growing.
+    private func pointerCame() {
+        guard slim, hovering == nil, let w = Self.windowUnderPointer else { return }
+        hovering = Task {
+            try? await Task.sleep(nanoseconds: 90_000_000)
+            if !Task.isCancelled, Self.pointer(in: w, Self.sideSlim) {
+                hovered = true
+                await Self.pointerLeaves(w)
+            }
+            guard !Task.isCancelled else { return }
+            (hovered, hovering) = (false, nil)
+        }
+    }
+
+    /// Hide was clicked with the pointer on the sidebar: it stays hidden until the pointer has left and come back.
+    private func pointerMustLeave() {
+        hovering?.cancel()
+        (hovered, hovering) = (false, nil)
+        guard let w = Self.windowUnderPointer, Self.pointer(in: w, Self.sideOpen) else { return }
+        hovering = Task {
+            await Self.pointerLeaves(w)
+            if !Task.isCancelled { hovering = nil }
+        }
+    }
+
+    private static var windowUnderPointer: NSWindow? {
+        NSApp.window(withWindowNumber: NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0))
+    }
+
+    private static func pointer(in w: NSWindow, _ width: CGFloat) -> Bool {
+        let p = w.mouseLocationOutsideOfEventStream, x = Settings.arabic ? w.frame.width - p.x : p.x
+        return x >= 0 && x <= width && p.y >= 0 && p.y <= w.frame.height
+    }
+
+    /// An open menu, like the one behind "?", keeps the sidebar open under it.
+    private static func pointerLeaves(_ w: NSWindow) async {
+        while !Task.isCancelled, w.isVisible, pointer(in: w, sideOpen) || RunLoop.main.currentMode == .eventTracking {
+            try? await Task.sleep(nanoseconds: 120_000_000)
+        }
     }
 
     /// Also when the page is already open: the sidebar over it goes away.
@@ -622,17 +685,20 @@ struct ContentView: View {
         return Button { pick(p) } label: {
             HStack(spacing: 10) {
                 Image(systemName: p.icon).font(.system(size: 13)).frame(width: 18)
-                Text(LocalizedStringKey(p.title)).font(.ui(13, selected ? .medium : .regular)).lineLimit(1)
+                Text(LocalizedStringKey(p.title)).font(.ui(13, selected ? .medium : .regular)).fixedSize().opacity(slim ? 0 : 1)
                 Spacer(minLength: 0)
-                if p == .codes, case .ok(let s, let c) = engine.codes, case let n = CodeRow.found(s, c).count, n > 0 {
+                if !slim, p == .codes, case .ok(let s, let c) = engine.codes, case let n = CodeRow.found(s, c).count, n > 0 {
                     Text(verbatim: "\(n)").font(.ui(12).monospacedDigit()).foregroundStyle(Theme.warn).transition(.opacity)
                 }
             }
             .foregroundStyle(selected ? Theme.ink : Theme.soft)
-            .padding(.horizontal, 10).frame(height: 32)
+            .padding(.horizontal, 10).frame(width: (slim ? Self.sideSlim : Self.sideOpen) - 20, height: 32, alignment: .leading).clipped()
+            .overlay(alignment: .topTrailing) {
+                if slim, p == .codes, case .ok(let s, let c) = engine.codes, !CodeRow.found(s, c).isEmpty { Circle().fill(Theme.warn).frame(width: 6, height: 6).padding(5) }
+            }
         }
         .buttonStyle(RowButtonStyle(selected: selected, glide: marked))
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityLabel(LocalizedStringKey(p.title)).accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func small(_ icon: String) -> some View {
@@ -735,19 +801,14 @@ struct PageFrame<Actions: View, Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                if sidebarHidden {
-                    SidebarButton()
-                    Button { Go.sidebar.send() } label: { LadderDots(stops: engine.connection.stops).equatable().padding(.horizontal, 6).frame(height: 28) }
-                        .buttonStyle(RowButtonStyle()).padding(.trailing, 6)
-                }
+                if sidebarHidden { SidebarButton().padding(.trailing, 6) }
                 Text(LocalizedStringKey(page.title)).font(.ui(13, .semibold)).lineLimit(1).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 16)
                 HStack(spacing: 8) { actions }.fixedSize()
                 if Actions.self != EmptyView.self { Rectangle().fill(Theme.line).frame(width: 1, height: 16).padding(.horizontal, 4) }
                 ForscanButton(main: page == .home && (engine.stage == .ready || engine.stage == .busy)).fixedSize()
             }
-            // Without the sidebar, the window's own buttons stand in this bar.
-            .padding(.leading, sidebarHidden ? 88 : 28).padding(.trailing, 12).frame(height: Theme.bar)
+            .padding(.leading, 28).padding(.trailing, 12).frame(height: Theme.bar)
             Line()
             if paused {
                 HStack(spacing: 8) {
@@ -796,7 +857,7 @@ struct ForscanButton: View {
 /// The car at the top of the sidebar. A click shows the other cars, and the name to change.
 struct CarRow: View {
     @EnvironmentObject var engine: Engine
-    @State private var editing = ProcessInfo.processInfo.environment["PLUGD_EDITCAR"] != nil   // for screenshots
+    @Binding var editing: Bool
 
     var body: some View {
         Button { editing = true } label: {

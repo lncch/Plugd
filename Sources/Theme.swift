@@ -316,6 +316,13 @@ struct WindowSetup: NSViewRepresentable {
                 w.toolbar = on ? NSToolbar() : nil
                 w.toolbarStyle = .unified
                 w.titlebarSeparatorStyle = .none
+                // Plugd draws its own top bar there. With a title bar to go under, macOS stretches every page's scroll view
+                // up over that bar, and the scroll view takes the clicks meant for its buttons (seen on macOS 27).
+                DispatchQueue.main.async {
+                    guard let v = w.contentView else { return }
+                    v.additionalSafeAreaInsets.top = 0
+                    v.additionalSafeAreaInsets.top = -v.safeAreaInsets.top
+                }
             }
             bar(!w.styleMask.contains(.fullScreen))
             for (name, on) in [(NSWindow.willEnterFullScreenNotification, false), (NSWindow.didExitFullScreenNotification, true)] {
