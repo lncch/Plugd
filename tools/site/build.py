@@ -82,11 +82,11 @@ def home(t, f, faq):
   <div class="wrap"><div class="app">{top("off", "", "off")}{top("live", t["alt"][0], "live")}</div></div>
 </div>
 
-<section><div class="wrap">
-  <div class="head"><h2 class="huge">{t["wrong"]}</h2><p class="lead">{t["wrong_p"]}</p></div>
-  <div class="tabs" role="tablist" aria-label="{t["wrong"]}">{tabs}</div>
-  {shots}
-</div></section>
+<section class="story"><div class="pin"><div class="wrap side">
+  <div><h2 class="huge">{t["wrong"]}</h2><p class="lead">{t["wrong_p"]}</p>
+  <div class="tabs" role="tablist" aria-orientation="vertical" aria-label="{t["wrong"]}">{tabs}</div></div>
+  <div class="shots">{shots}</div>
+</div></div></section>
 
 <section class="dark readings"><div class="wrap">
   <div class="head"><h2 class="huge">{t["live"]}</h2><p class="lead">{t["live_p"]}</p></div>

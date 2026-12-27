@@ -22,8 +22,10 @@
   function open() { var q = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (q && q.tagName === 'DETAILS') { q.open = true; q.scrollIntoView(); } }
   addEventListener('hashchange', open); open();
 
-  // Three problems: click, or the arrow keys.
-  var tabs = all('[role=tab]');
+  var still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Three problems: click, the arrow keys, or on a large screen just scroll.
+  var tabs = all('[role=tab]'), story = $('.story'), large = matchMedia('(min-width: 1001px) and (min-height: 660px)'), busy = 0;
   function pick(tab) {
     tabs.forEach(function (x) {
       var on = x === tab;
@@ -31,19 +33,54 @@
       document.getElementById(x.getAttribute('aria-controls')).hidden = !on;
     });
   }
+  function go(i) {
+    pick(tabs[i]);
+    if (!story.classList.contains('pinned')) return;
+    busy = Date.now() + 900;
+    scrollTo({ top: story.offsetTop + (story.offsetHeight - innerHeight) * (i + .5) / tabs.length, behavior: 'smooth' });
+  }
+  function tell() {
+    var at = -story.getBoundingClientRect().top / (story.offsetHeight - innerHeight) * tabs.length;
+    tabs.forEach(function (x, i) { x.style.setProperty('--p', Math.max(0, Math.min(1, at - i)).toFixed(3)); });
+    var now = tabs[Math.max(0, Math.min(tabs.length - 1, Math.floor(at)))];
+    if (Date.now() > busy && now.tabIndex) pick(now);
+  }
+  if (story) {
+    var fit = function () { story.classList.toggle('pinned', large.matches && !still.matches); if (story.classList.contains('pinned')) tell(); };
+    addEventListener('scroll', function () { if (story.classList.contains('pinned')) requestAnimationFrame(tell); }, { passive: true });
+    large.addEventListener('change', fit); still.addEventListener('change', fit); fit();
+  }
   tabs.forEach(function (x, i) {
-    x.addEventListener('click', function () { pick(x); });
+    x.addEventListener('click', function () { go(i); });
     x.addEventListener('keydown', function (e) {
-      var next = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      var next = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 1, ArrowUp: -1 }[e.key];
       if (!next) return;
-      if (document.dir === 'rtl') next = -next;
-      var to = tabs[(i + next + tabs.length) % tabs.length];
-      pick(to); to.focus();
+      e.preventDefault();
+      if (document.dir === 'rtl' && /t$/.test(e.key)) next = -next;
+      var to = (i + next + tabs.length) % tabs.length;
+      go(to); tabs[to].focus({ preventScroll: true });
     });
   });
 
+  // What is below the screen comes up softly when it is reached, one after another.
+  if (window.IntersectionObserver && !still.matches) {
+    var rising = new IntersectionObserver(function (list) {
+      var n = 0;
+      list.forEach(function (e) {
+        if (!e.isIntersecting && e.boundingClientRect.top > 0) return;
+        if (e.isIntersecting) e.target.style.transitionDelay = n++ * 70 + 'ms';
+        e.target.classList.remove('wait'); rising.unobserve(e.target);
+        setTimeout(function () { e.target.style.transitionDelay = ''; }, 1500);
+      });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    all('.home section:not(.story) :is(h2, .lead, .codes div, .side .shot, #live li, .how li, .more, .feats div, details, .cta), .home section:not(.story) .wrap > .req').forEach(function (x) {
+      if (x.getBoundingClientRect().top < innerHeight) return;
+      x.classList.add('rise', 'wait'); rising.observe(x);
+    });
+  }
+
   // Live readings: a new value every second, and the line moves along. Still while out of sight or with less motion.
-  var still = matchMedia('(prefers-reduced-motion: reduce)'), live = $('#live');
+  var live = $('#live');
   if (live) {
     var clock = 60, seen = false;
     var car = [
@@ -59,12 +96,19 @@
         var d = '';
         for (var k = 0; k <= 61; k++) d += (k ? 'L' : 'M') + k * 10 + ' ' + (44 - 40 * (r.at(clock - 60 + k) - r.lo) / (r.hi - r.lo)).toFixed(1);
         r.line.setAttribute('d', d);
-        r.value.textContent = r.at(clock).toFixed(r.digits);
         if (seen && !still.matches && r.line.animate) r.line.animate([{ transform: 'none' }, { transform: 'translateX(-10px)' }], { duration: 1000, fill: 'forwards' });
       });
     };
-    draw();
-    setInterval(function () { if (seen && !still.matches && !document.hidden) { clock++; draw(); } }, 1000);
+    var count = function (from) {   // the numbers glide to the new value
+      var start = performance.now(), step = function (now) {
+        var k = Math.min(1, (now - start) / 700), e = 1 - Math.pow(1 - k, 3);
+        rows.forEach(function (r) { r.value.textContent = (r.at(from) + (r.at(clock) - r.at(from)) * e).toFixed(r.digits); });
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    };
+    draw(); count(clock);
+    setInterval(function () { if (seen && !still.matches && !document.hidden) { clock++; draw(); count(clock - 1); } }, 1000);
     if (window.IntersectionObserver) new IntersectionObserver(function (e) { seen = e[0].isIntersecting; }).observe(live);
   }
 

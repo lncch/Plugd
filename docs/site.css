@@ -45,7 +45,9 @@ p { text-wrap: pretty; }
 .langs summary { color: var(--muted); padding: 4px 0; transition: color .15s; }
 .langs summary:hover, .langs[open] summary { color: var(--fg); }
 .langs summary::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-start: 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); }
-.drop nav { position: absolute; inset-inline-end: 0; top: calc(100% + 10px); width: 232px; background: var(--bg); border-radius: 16px; padding: 8px; box-shadow: 0 0 0 1px var(--line), 0 24px 50px -12px rgb(0 0 0 / .35); }
+.drop[open] nav { animation: drop .2s var(--ease); }
+@keyframes drop { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+.drop nav { transform-origin: top; position: absolute; inset-inline-end: 0; top: calc(100% + 10px); width: 232px; background: var(--bg); border-radius: 16px; padding: 8px; box-shadow: 0 0 0 1px var(--line), 0 24px 50px -12px rgb(0 0 0 / .35); }
 .langs nav { width: 176px; }
 .drop nav a { display: block; padding: 11px 14px; font-size: 17px; color: var(--fg); border-radius: 9px; }
 .langs nav a { font-size: 15px; padding: 8px 12px; }
@@ -84,7 +86,7 @@ code { font: 13.5px/1.65 ui-monospace, "SF Mono", Menlo, monospace; background: 
 .intro > .req { max-width: none; margin-top: 16px; font-size: 14px; color: var(--dim); }
 .app { position: relative; margin: 72px 0 -56px; }
 .app .shot { border-radius: 14px; box-shadow: 0 0 0 1px rgb(255 255 255 / .18); }
-.app .live { position: absolute; inset: 0; animation: live .6s 1.6s both var(--ease); }
+.app .live { position: absolute; inset: 0; animation: live .8s 2s both var(--ease); }
 @keyframes live { from { opacity: 0; } }
 
 /* Sections */
@@ -95,17 +97,51 @@ section:not(.dark) + section:not(.dark) { padding-top: 0; }
 figure { margin-top: 56px; }
 figcaption { color: var(--dim); font-size: 14px; margin-top: 14px; }
 .shot { width: 100%; height: auto; border-radius: 14px; box-shadow: 0 0 0 1px rgb(0 0 0 / .1), 0 2px 4px rgb(0 0 0 / .06), 0 40px 80px -28px rgb(0 0 0 / .38); }
-/* Three problems to switch between */
-.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; margin: 64px 0 32px; }
-.tabs button { display: flex; flex-direction: column; font: inherit; text-align: start; color: var(--muted); background: none; border: 0; border-top: 2px solid var(--line); padding: 16px 0 4px; cursor: pointer; transition: color .15s, border-color .25s; }
-.tabs b { display: flex; align-items: center; gap: 10px; font-weight: 620; font-size: 18px; }
-.tabs b::before { content: ""; width: 8px; height: 8px; border-radius: 9px; background: var(--line); transition: background-color .25s; }
-.tabs span { display: block; font-size: 15.5px; margin-top: 4px; }
-.tabs [aria-selected=true] { border-color: var(--fg); }
+/* Three problems. On a large screen the section stays in place and scrolling goes through them (site.js adds "pinned"). */
+.tabs { margin-top: 36px; }
+.tabs button { position: relative; display: block; width: 100%; font: inherit; text-align: start; color: var(--muted); background: none; border: 0; padding: 12px 0 12px 24px; padding-inline: 24px 0; cursor: pointer; transition: color .3s; }
+.tabs button::before, .tabs button::after { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 2px; background: var(--line); }
+.tabs button::after { background: #C77700; transform: scaleY(var(--p, 0)); transform-origin: top; }
+.tabs [aria-selected=true]::after { --p: 1; }
+.pinned .tabs button::after { --p: inherit; }
+.tabs:not(.pinned *) button::after { transition: transform .4s var(--ease); }
+.tabs b { font-weight: 620; font-size: 18px; }
+.tabs span { display: block; font-size: 15.5px; margin-top: 2px; }
 .tabs [aria-selected=true] b, .tabs button:hover b { color: var(--fg); }
-.tabs [aria-selected=true] b::before { background: #C77700; }
-[role=tabpanel] { animation: panel .3s var(--ease); }
-@keyframes panel { from { opacity: 0; transform: translateY(6px); } }
+.shots { display: grid; }
+.shots > div { grid-area: 1 / 1; transition: opacity .45s var(--ease), transform .6s var(--ease); }
+.shots > [hidden] { display: block; visibility: hidden; opacity: 0; transform: translateY(14px) scale(.985); transition: opacity .3s, transform .3s, visibility 0s .3s; }
+@media (min-width: 1001px) { .side.side .huge { font-size: clamp(32px, 2.95vw, 42px); line-height: 1.1; } [dir=rtl] .side.side .huge { line-height: 1.35; } }
+.pinned { height: 280vh; padding-block: 0; }
+.pinned .pin { position: sticky; top: 0; height: 100vh; display: flex; align-items: center; padding-top: 64px; }
+.pinned .wrap { width: 100%; }
+
+/* Things come up softly when they come into view (site.js adds and removes "wait") */
+.rise { transition: opacity .7s var(--ease), transform .8s var(--ease); }
+.rise.wait { opacity: 0; transform: translateY(22px); }
+.how ol li:not(:last-child)::after { transform-origin: left; transition: transform .8s .25s var(--ease); }
+[dir=rtl] .how ol li:not(:last-child)::after { transform-origin: right; }
+.how ol .wait:not(:last-child)::after { transform: scaleX(0); }
+.intro > *, .top .app { animation: rise .9s both var(--ease); }
+.intro > :nth-child(2) { animation-delay: .07s; }
+.intro > :nth-child(3) { animation-delay: .14s; }
+.intro > :nth-child(4) { animation-delay: .2s; }
+.top .app { animation-duration: 1.1s; animation-delay: .26s; }
+@keyframes rise { from { opacity: 0; transform: translateY(26px); } }
+/* scrolling away from the top: the words fall back, the app comes closer */
+@supports (animation-timeline: scroll()) {
+  .top > .wrap { animation: away linear both; animation-timeline: scroll(); animation-range: 0 600px; }
+  .top > .wrap + .wrap { animation-name: closer; }
+  @keyframes away { to { opacity: .15; transform: translateY(70px) scale(.97); } }
+  @keyframes closer { from { transform: scale(.965); } to { transform: none; } }
+}
+
+/* From page to page: the header stays, the rest fades */
+@view-transition { navigation: auto; }
+.bar { view-transition-name: bar; }
+::view-transition-old(root) { animation: gone .16s both ease-out; }
+::view-transition-new(root) { animation: rise .45s .06s both var(--ease); }
+@keyframes gone { to { opacity: 0; } }
 
 /* Live readings, drawn by site.js */
 #live { margin-top: 64px; border-top: 1px solid var(--line); }
@@ -230,6 +266,7 @@ ol.rows li::before { content: counter(s); position: absolute; inset-inline-start
   .head, .side, #faq .wrap:not(.prose), .guide section > .wrap { grid-template-columns: minmax(0, 1fr); }
   .side { gap: 36px; }
   .side figure { order: 2; }
+  .tabs { margin-top: 28px; }
   figure { margin-top: 36px; }
   #faq h2, #faq details, .guide section .wrap > *, .guide section .wrap > h2 { grid-column: 1; grid-row: auto; position: static; }
   #faq h2, .guide section .wrap > h2 { margin-bottom: 20px; }
@@ -244,8 +281,6 @@ ol.rows li::before { content: counter(s); position: absolute; inset-inline-start
   .shot:not(.app *) { aspect-ratio: 1; object-fit: cover; object-position: right; }
   [dir=rtl] .shot:not(.app *) { object-position: left; }
   .head .lead { padding-top: 0; }
-  .tabs { grid-template-columns: minmax(0, 1fr); gap: 0; margin: 36px 0 24px; }
-  .tabs button { border-top-width: 1px; padding: 14px 0; }
   #live { margin-top: 40px; }
   #live li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; padding: 16px 0; }
   #live b { font-size: 26px; }
@@ -254,7 +289,8 @@ ol.rows li::before { content: counter(s); position: absolute; inset-inline-start
   .how ol { margin-top: 40px; }
   .how ol li { padding: 0; padding-inline-start: 34px; }
   .how ol li::before { top: 9px; }
-  .how ol li:not(:last-child)::after { inset: 30px auto -36px; inset-inline-start: 5px; width: 2px; height: auto; }
+  .how ol .wait:not(:last-child)::after { transform: scaleY(0); }
+  .how ol li:not(:last-child)::after { transform-origin: top !important; inset: 30px auto -36px; inset-inline-start: 5px; width: 2px; height: auto; }
   .how .more { margin-top: 80px; }
   .cta .btn { flex: 1 1 auto; padding: 0 18px; }
   .cols { gap: 36px 20px; }
@@ -270,5 +306,5 @@ ol.rows li::before { content: counter(s); position: absolute; inset-inline-start
 @media (max-width: 360px) { .huge, .large, :lang(ru) .side .huge { font-size: 29px; } .cols { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after, ::details-content { transition: none !important; animation: none !important; }
+  *, *::before, *::after, ::details-content, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { transition: none !important; animation: none !important; }
 }
