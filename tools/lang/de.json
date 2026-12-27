@@ -119,7 +119,6 @@
 "Downloaded from forscan.org": "Wird von forscan.org geladen",
 "Setting up…": "Wird eingerichtet…",
 "Set Up": "Einrichten",
-"FORScan is made by Alexey Savin (forscan.org). Plugd is not affiliated with FORScan or Ford.": "FORScan stammt von Alexey Savin (forscan.org). Plugd ist nicht mit FORScan oder Ford verbunden.",
 "Installing Rosetta…": "Rosetta wird installiert…",
 "Rosetta did not install": "Rosetta wurde nicht installiert",
 "Checking Wine…": "Wine wird geprüft…",
@@ -264,7 +263,7 @@
 "In the As-Built editor, click Save and choose the O: drive.": "Klicke im As-Built-Editor auf „Save“ und wähle Laufwerk O:.",
 "The backup then shows up under Files & backups. To undo a change, load it the same way and write it back.": "Das Backup erscheint dann unter „Dateien & Backups“. Um eine Änderung rückgängig zu machen, lade es auf demselben Weg und schreibe es zurück.",
 "FORScan License": "FORScan-Lizenz",
-"FORScan is free software by Alexey Savin. Read and accept its license to continue.": "FORScan ist kostenlose Software von Alexey Savin. Lies und akzeptiere die Lizenz, um fortzufahren.",
+"Read and accept FORScan's license to continue.": "Lies und akzeptiere die FORScan-Lizenz, um fortzufahren.",
 "Decline": "Ablehnen",
 "I Accept": "Akzeptieren",
 "Choose files for FORScan: license keys, As-Built backups, profiles": "Wähle Dateien für FORScan: Lizenzschlüssel, As-Built-Backups, Profile",
@@ -632,5 +631,7 @@
 "Show or Hide Sidebar": "Seitenleiste ein- oder ausblenden",
 "Show Sidebar": "Seitenleiste einblenden",
 "Hide Sidebar": "Seitenleiste ausblenden",
-"Forward": "Vorwärts"
+"Forward": "Vorwärts",
+"Moved to the Trash: %@": "In den Papierkorb gelegt: %@",
+"Could not move %@ to the Trash: %@": "%@ konnte nicht in den Papierkorb gelegt werden: %@"
 }

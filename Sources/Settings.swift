@@ -93,14 +93,14 @@ struct SettingsPage: View {
         LazyVStack(alignment: .leading, spacing: 24) {
             group("Adapter") {
                 row("Adapter to use", "Automatic finds USB adapters, and paired Bluetooth ones with OBD in the name. Pick yours if Plugd misses it.") {
-                    Picker("Adapter", selection: $adapterPort) {
-                        Text("Automatic").tag("")
-                        ForEach(portChoices, id: \.self) { Text($0.dropFirst(3)).tag($0) }
-                        Divider()
-                        Text("Wi-Fi adapter").tag(Settings.wifiChoice)
+                    Dropdown(adapterPort.isEmpty ? L("Automatic") : adapterPort == Settings.wifiChoice ? L("Wi-Fi adapter") : String(adapterPort.dropFirst(3))) {
+                        Picker("Adapter", selection: $adapterPort) {
+                            Text("Automatic").tag("")
+                            ForEach(portChoices, id: \.self) { Text($0.dropFirst(3)).tag($0) }
+                            Divider()
+                            Text("Wi-Fi adapter").tag(Settings.wifiChoice)
+                        }
                     }
-                    .labelsHidden()
-                    .frame(maxWidth: 200, alignment: .trailing)
                 }
                 if adapterPort == Settings.wifiChoice {
                     row("Wi-Fi adapter address", ELM.tcpAddress(wifiAddress) == nil
@@ -115,12 +115,13 @@ struct SettingsPage: View {
             group("General") {
                 row("Language", language == languageAtStart ? "Plugd uses your Mac's language when it has it, and English otherwise." : "Reopen Plugd to change the language.") {
                     if language != languageAtStart { Button("Reopen Plugd") { Settings.reopen() } }
-                    Picker("Language", selection: $language) {
-                        Text("Automatic (\(Settings.languages.first { $0.0 == Settings.automaticLanguage }?.1 ?? "English"))").tag("")
-                        ForEach(Settings.languages, id: \.0) { Text(verbatim: $0.1).tag($0.0) }
+                    let automatic = Text("Automatic (\(Settings.languages.first { $0.0 == Settings.automaticLanguage }?.1 ?? "English"))")
+                    Dropdown(Settings.languages.first { $0.0 == language }.map { Text(verbatim: $0.1) } ?? automatic) {
+                        Picker("Language", selection: $language) {
+                            automatic.tag("")
+                            ForEach(Settings.languages, id: \.0) { Text(verbatim: $0.1).tag($0.0) }
+                        }
                     }
-                    .labelsHidden()
-                    .frame(maxWidth: 200, alignment: .trailing)
                 }
                 // The menu bar item and Open at login need macOS 13.
                 if OS.modern {

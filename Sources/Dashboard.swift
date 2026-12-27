@@ -119,13 +119,13 @@ struct DashboardPage: View {
     @State private var stopped = false
 
     var body: some View {
-        PageFrame(.dashboard) { actions } content: {
+        PageFrame(.dashboard, most: 1680) { actions } content: {
             if engine.liveTask == nil {
                 Text(LocalizedStringKey(hint)).foregroundStyle(engine.liveError == nil ? Theme.soft : Theme.warn)
                     .fixedSize(horizontal: false, vertical: true)
             } else if engine.liveSupported == nil {
                 HStack(spacing: 10) {
-                    ProgressView().controlSize(.small)
+                    Wait()
                     Text("Finding the car… up to 15 seconds.").foregroundStyle(Theme.soft)
                 }
             }
@@ -178,8 +178,20 @@ struct DashboardPage: View {
 private struct Traces: View {
     @ObservedObject var readings: Readings
     let ids: [UInt8]
+    @Environment(\.room) private var room
 
     var body: some View {
+        // Before the car answers, the first five wait with a dash.
+        let all = ids.isEmpty ? Array(ELM.pids.filter { $0.id != 0x42 }.prefix(5)) : ELM.pids.filter { ids.contains($0.id) }
+        if room.double, all.count > 5 {
+            let half = (all.count + 1) / 2
+            HStack(alignment: .top, spacing: 48) { column(all.prefix(half)); column(all.dropFirst(half)) }
+        } else {
+            column(all[...])
+        }
+    }
+
+    private func column(_ pids: ArraySlice<ELM.PID>) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Last 60 seconds")
@@ -189,8 +201,7 @@ private struct Traces: View {
             .font(.ui(12)).foregroundStyle(Theme.dim).padding(.bottom, 10)
             .environment(\.layoutDirection, .leftToRight)   // time runs to the right in every language, as in the lines below
             .padding(.leading, TraceRow.label)
-            // Before the car answers, the first five wait with a dash.
-            ForEach(ids.isEmpty ? Array(ELM.pids.filter { $0.id != 0x42 }.prefix(5)) : ELM.pids.filter { ids.contains($0.id) }, id: \.id) { pid in
+            ForEach(pids, id: \.id) { pid in
                 TraceRow(pid: pid, value: readings.live[pid.id], history: readings.history[pid.id] ?? [])
             }
             Line()
@@ -204,6 +215,7 @@ private struct TraceRow: View {
     let pid: ELM.PID
     let value: Double?
     let history: [Trace.Point]
+    @Environment(\.room) private var room
 
     var body: some View {
         VStack(spacing: 0) {
@@ -216,12 +228,12 @@ private struct TraceRow: View {
                         Text(L(pid.unit)).foregroundStyle(Theme.dim)
                     }
                     .environment(\.layoutDirection, .leftToRight)
-                    Text(verbatim: range).font(.ui(12).monospacedDigit()).foregroundStyle(Theme.dim)
+                    if !room.short { Text(verbatim: range).font(.ui(12).monospacedDigit()).foregroundStyle(Theme.dim) }
                 }
                 .padding(.trailing, 12).frame(width: Self.label, alignment: .leading)
-                TraceView(points: history, least: Trace.least(pid.unit)).frame(height: 56)
+                TraceView(points: history, least: Trace.least(pid.unit)).frame(height: room.short ? 42 : 56)
             }
-            .padding(.vertical, 13)
+            .padding(.vertical, room.short ? 8 : 13)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(LocalizedStringKey(pid.name)))

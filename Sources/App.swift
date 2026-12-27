@@ -312,8 +312,6 @@ struct PlugdCommands: Commands {
         Open source under the GPL-3.0 license.
         github.com/lncch/Plugd
 
-        FORScan is made by Alexey Savin (forscan.org).
-        Plugd is not affiliated with FORScan, Ford or Mazda.
         Uses Wine (LGPL) and innoextract (zlib).
         """
         let para = NSMutableParagraphStyle()
@@ -446,10 +444,23 @@ struct ContentView: View {
     @AppStorage("sidebarHidden") private var sidebarSaved = false
     /// What is drawn; a saved setting changes without an animation.
     @State private var sidebarHidden = UserDefaults.standard.bool(forKey: "sidebarHidden")
+    /// The window has no room for the sidebar: it hides by itself, and opens over the page when asked for.
+    @State private var tight = false
+    @State private var peeking = false
     @State private var dropTargeted = false
     @Namespace private var marked
 
     var body: some View {
+        GeometryReader { geo in
+            window.frame(width: geo.size.width, height: geo.size.height)
+                .onAppear { tight = geo.size.width < 860 }
+                .onChange(of: geo.size.width < 860) { now in withAnimation(.plugd) { tight = now; peeking = false } }
+        }
+        .ignoresSafeArea(.container, edges: .top)   // no title bar: the page starts at the top
+        .frame(minWidth: 720, minHeight: 580)
+    }
+
+    private var window: some View {
         Group {
             if page == .settings && !engine.ready {
                 ScrollView {
@@ -471,13 +482,11 @@ struct ContentView: View {
         }
         .animation(.plugd, value: engine.look)
         .animation(.plugd, value: seenWelcome)
-        .frame(minWidth: sidebarHidden && engine.ready && seenWelcome ? 720 : 860, minHeight: 580)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topTrailing) { if !engine.ready || !seenWelcome { helpMenu.fixedSize().padding(12) } }
         .overlay(alignment: .topTrailing) {
             NoteStack(star: engine.ready && seenWelcome).padding(.top, Theme.bar + 12).padding(.trailing, 12)
         }
-        .ignoresSafeArea(.container, edges: .top)   // no title bar: the page starts at the top
         .themed()
         .background(WindowSetup())
         .onReceive(NotificationCenter.default.publisher(for: .showSettings)) { _ in page = .settings }
@@ -485,6 +494,7 @@ struct ContentView: View {
         .task(id: engine.ready) { engine.warmWine() }
         .onChange(of: page) { new in
             if let new { trail.visit(new) }
+            withAnimation(.plugd) { peeking = false }
             if new != .dashboard { Task { await engine.stopLive() } }
         }
         .onReceive(NotificationCenter.default.publisher(for: Go.name)) { go($0.object as? Go) }
@@ -518,7 +528,7 @@ struct ContentView: View {
         case .back: page = trail.back()
         case .forward: page = trail.forward()
         case .sidebar:
-            withAnimation(.plugd) { sidebarHidden.toggle() }
+            withAnimation(.plugd) { if tight { peeking.toggle() } else { sidebarHidden.toggle() } }
             sidebarSaved = sidebarHidden
         case nil: break
         }
@@ -542,7 +552,7 @@ struct ContentView: View {
 
     private var main: some View {
         HStack(spacing: 0) {
-            if !sidebarHidden {
+            if !sidebarHidden && !tight {
                 HStack(spacing: 0) {
                     sidebar.frame(width: 236)
                     Rectangle().fill(Theme.line).frame(width: 1)
@@ -551,7 +561,19 @@ struct ContentView: View {
             }
             detail.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .environment(\.sidebarHidden, sidebarHidden)
+        .environment(\.sidebarHidden, sidebarHidden || tight)
+        .overlay(alignment: .leading) {
+            ZStack(alignment: .leading) {
+                if peeking {
+                    Color.black.opacity(0.25).contentShape(Rectangle()).onTapGesture { withAnimation(.plugd) { peeking = false } }
+                        .transition(.opacity).accessibilityHidden(true)
+                    sidebar.frame(width: 236).overlay(alignment: .trailing) { Rectangle().fill(Theme.line).frame(width: 1) }
+                        .environment(\.sidebarHidden, false)
+                        .background(Button("") { withAnimation(.plugd) { peeking = false } }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true))
+                        .transition(.move(edge: .leading))
+                }
+            }
+        }
         .onAppear {
             if whatsNewSeen != Updater.current { showWhatsNew = !Updater.currentNotes.isEmpty }
         }
@@ -563,7 +585,7 @@ struct ContentView: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 2) {
             CarRow().padding(.bottom, 8)
-            Button { page = .home } label: { Ladder(stops: engine.connection.stops).equatable().padding(12).boxed() }
+            Button { pick(.home) } label: { Ladder(stops: engine.connection.stops).equatable().padding(12).boxed() }
                 .buttonStyle(.plain).padding(.bottom, 12)
             ForEach([Page.home, .codes, .dashboard, .files]) { item($0) }
             Spacer(minLength: 12)
@@ -588,9 +610,15 @@ struct ContentView: View {
         .background(Theme.side)
     }
 
+    /// Also when the page is already open: the sidebar over it goes away.
+    private func pick(_ p: Page) {
+        page = p
+        withAnimation(.plugd) { peeking = false }
+    }
+
     private func item(_ p: Page) -> some View {
         let selected = p == page
-        return Button { page = p } label: {
+        return Button { pick(p) } label: {
             HStack(spacing: 10) {
                 Image(systemName: p.icon).font(.system(size: 13)).frame(width: 18)
                 Text(LocalizedStringKey(p.title)).font(.ui(13, selected ? .medium : .regular)).lineLimit(1)
@@ -629,7 +657,7 @@ struct ContentView: View {
                 .transition(.opacity.animation(.plugd))
             }
             .frame(width: geo.size.width, height: geo.size.height)
-            .environment(\.wide, geo.size.width >= 740)
+            .environment(\.room, Room(wide: geo.size.width >= 740, double: geo.size.width >= 1120, short: geo.size.height < 720))
         }
         .animation(.plugd, value: current)
         .clipped()
@@ -691,11 +719,13 @@ struct PageFrame<Actions: View, Content: View>: View {
     @Environment(\.sidebarHidden) private var sidebarHidden
     let page: Page
     let narrow: Bool
+    /// How wide the page may get.
+    let most: CGFloat
     let actions: Actions
     let content: Content
 
-    init(_ page: Page, narrow: Bool = false, @ViewBuilder actions: () -> Actions, @ViewBuilder content: () -> Content) {
-        (self.page, self.narrow, self.actions, self.content) = (page, narrow, actions(), content())
+    init(_ page: Page, narrow: Bool = false, most: CGFloat = 1040, @ViewBuilder actions: () -> Actions, @ViewBuilder content: () -> Content) {
+        (self.page, self.narrow, self.most, self.actions, self.content) = (page, narrow, most, actions(), content())
     }
 
     /// These pages need the adapter, which FORScan has while it is open.
@@ -731,7 +761,7 @@ struct PageFrame<Actions: View, Content: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) { content }
                     .padding(.horizontal, 28).padding(.top, 26).padding(.bottom, 32)
-                    .frame(maxWidth: narrow ? 680 : 1040, alignment: .leading).frame(maxWidth: .infinity)
+                    .frame(maxWidth: narrow ? 680 : most, alignment: .leading).frame(maxWidth: .infinity)
             }
         }
         .animation(.plugd, value: paused)
@@ -1125,8 +1155,6 @@ struct SetupPanel: View {
             }
             .buttonStyle(BrandButtonStyle(large: true))
             .disabled(engine.busy)
-            Text("FORScan is made by Alexey Savin (forscan.org). Plugd is not affiliated with FORScan or Ford.")
-                .font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -1430,11 +1458,14 @@ struct FilesCard: View {
         }
         .buttonStyle(RowButtonStyle())
         .help("Show in Finder")
+        .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
         .contextMenu {
             Button("Show in Finder") { engine.reveal(url) }
             if Engine.isBackup(url), engine.backups.count > 1 {
                 Button("Compare with…") { compareFirst = url; comparing = true }
             }
+            Divider()
+            Button("Move to Trash") { engine.trash(url) }
         }
     }
 
@@ -1530,7 +1561,7 @@ struct EulaSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("FORScan License").font(.ui(13, .semibold))
-            Text("FORScan is free software by Alexey Savin. Read and accept its license to continue.")
+            Text("Read and accept FORScan's license to continue.")
                 .foregroundStyle(Theme.soft)
             ScrollView {
                 Text(text).font(.ui(12)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)

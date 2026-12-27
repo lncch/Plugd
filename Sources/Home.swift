@@ -1,19 +1,27 @@
 import SwiftUI
 
-/// True when the page has room for a second column.
-private struct WideKey: EnvironmentKey { static let defaultValue = true }
+/// How much room the page has.
+struct Room: Equatable {
+    /// A narrow column fits beside the main part.
+    var wide = true
+    /// Two full columns fit.
+    var double = false
+    /// Lists use less height for each line.
+    var short = false
+}
+private struct RoomKey: EnvironmentKey { static let defaultValue = Room() }
 extension EnvironmentValues {
-    var wide: Bool { get { self[WideKey.self] } set { self[WideKey.self] = newValue } }
+    var room: Room { get { self[RoomKey.self] } set { self[RoomKey.self] = newValue } }
 }
 
 /// The main part of a page with a narrow column beside it, or under it in a small window.
 struct Columns<Main: View, Side: View>: View {
-    @Environment(\.wide) private var wide
+    @Environment(\.room) private var room
     @ViewBuilder let main: Main
     @ViewBuilder let side: Side
 
     var body: some View {
-        if wide {
+        if room.wide {
             HStack(alignment: .top, spacing: 36) {
                 VStack(alignment: .leading, spacing: 24) { main }.frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: 24) { side }.frame(width: 264)

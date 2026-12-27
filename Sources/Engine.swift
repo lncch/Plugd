@@ -911,6 +911,25 @@ final class Engine: ObservableObject {
         }
     }
 
+    func trash(_ url: URL) {
+        var there: NSURL?
+        do {
+            try FileManager.default.trashItem(at: url, resultingItemURL: &there)
+        } catch {
+            return showError(String(format: L("Could not move %@ to the Trash: %@"), url.lastPathComponent, error.localizedDescription))
+        }
+        let car = backupCars[url.lastPathComponent]
+        refreshFiles()
+        tell(String(format: L("Moved to the Trash: %@"), url.lastPathComponent), action: there.map { from in
+            (L("Undo"), { [weak self] in
+                guard let self else { return }
+                do { try FileManager.default.moveItem(at: from as URL, to: url) } catch { return self.showError(error.localizedDescription) }
+                self.refreshFiles(copiedIn: [url.lastPathComponent])
+                self.backupCars[url.lastPathComponent] = car
+            })
+        })
+    }
+
     func pickFiles() {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true

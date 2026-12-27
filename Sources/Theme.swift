@@ -96,6 +96,26 @@ struct SoftButtonStyle: ButtonStyle {
     }
 }
 
+/// A choice from a list that looks like the other buttons. `choices` is a Picker.
+struct Dropdown<Choices: View>: View {
+    let now: Text
+    let choices: Choices
+
+    init(_ now: Text, @ViewBuilder choices: () -> Choices) { (self.now, self.choices) = (now, choices()) }
+    init(_ now: String, @ViewBuilder choices: () -> Choices) { self.init(Text(verbatim: now), choices: choices) }
+
+    var body: some View {
+        if #available(macOS 13, *) {
+            Menu { choices.pickerStyle(.inline).labelsHidden() } label: {
+                HStack(spacing: 8) { now; Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.dim) }
+            }
+            .menuStyle(.button).buttonStyle(SoftButtonStyle()).menuIndicator(.hidden).fixedSize()
+        } else {
+            choices.labelsHidden().frame(maxWidth: 200, alignment: .trailing)
+        }
+    }
+}
+
 /// A button that reads as a link: gray, and the text's own color under the pointer.
 struct TextButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
@@ -302,7 +322,13 @@ struct WindowSetup: NSViewRepresentable {
                 watches.append(NotificationCenter.default.addObserver(forName: name, object: w, queue: .main) { _ in bar(on) })
             }
             // No focus ring on the car's name when the window opens; Tab still starts there.
-            DispatchQueue.main.async { w.makeFirstResponder(nil) }
+            DispatchQueue.main.async {
+                w.makeFirstResponder(nil)
+                // After every layout SwiftUI may animate the window's own size. When the window is resized during any other
+                // animation, that feeds on itself: the window grew to 10,000 points and macOS stopped Plugd (seen on macOS 27).
+                // Plugd never animates its window, so SwiftUI's view stops listening. Without this name nothing happens here.
+                if let v = w.contentView { NotificationCenter.default.removeObserver(v, name: Notification.Name("NSWindowDidLayoutNotification"), object: nil) }
+            }
         }
     }
 }

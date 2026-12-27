@@ -12,6 +12,8 @@
 "Show Welcome" = "Mostrar la bienvenida";
 "Which adapter do I need?" = "¿Qué adaptador necesito?";
 "Help" = "Ayuda";
+"Moved to the Trash: %@" = "Movido a la papelera: %@";
+"Could not move %@ to the Trash: %@" = "No se pudo mover %@ a la papelera: %@";
 "Undo" = "Deshacer";
 "Removed: %@" = "Eliminado: %@";
 "Remove This Car" = "Eliminar este coche";
@@ -165,7 +167,6 @@
 "Downloaded from forscan.org" = "Se descarga de forscan.org";
 "Setting up…" = "Configurando…";
 "Set Up" = "Configurar";
-"FORScan is made by Alexey Savin (forscan.org). Plugd is not affiliated with FORScan or Ford." = "FORScan es obra de Alexey Savin (forscan.org). Plugd no está afiliado a FORScan ni a Ford.";
 "Installing Rosetta…" = "Instalando Rosetta…";
 "Rosetta did not install" = "Rosetta no se instaló";
 "Checking Wine…" = "Comprobando Wine…";
@@ -310,7 +311,7 @@
 "In the As-Built editor, click Save and choose the O: drive." = "En el editor As-Built, haz clic en «Save» y elige la unidad O:.";
 "The backup then shows up under Files & backups. To undo a change, load it the same way and write it back." = "La copia aparece entonces en «Archivos y copias». Para deshacer un cambio, cárgala del mismo modo y vuelve a escribirla.";
 "FORScan License" = "Licencia de FORScan";
-"FORScan is free software by Alexey Savin. Read and accept its license to continue." = "FORScan es software gratuito de Alexey Savin. Lee y acepta su licencia para continuar.";
+"Read and accept FORScan's license to continue." = "Lee y acepta la licencia de FORScan para continuar.";
 "Decline" = "Rechazar";
 "I Accept" = "Acepto";
 "Choose files for FORScan: license keys, As-Built backups, profiles" = "Elige archivos para FORScan: claves de licencia, copias As-Built, perfiles";

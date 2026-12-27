@@ -39,6 +39,7 @@ extension Engine {
                 readiness = nil
             }
             chip = nil
+            liveError = nil   // live readings start again by themselves with the next adapter
             if let port {
                 Task {
                     let c = await Task.detached { Self.isUSB(port) ? Self.usbChip() : nil }.value
