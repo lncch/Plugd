@@ -1,19 +1,19 @@
 import SwiftUI
 
-/// Plugd's colors: the bone and espresso of the icon, plus the green and amber of a car's dashboard lights.
+/// Plugd's colors: soft white and dark gray, so the only colors are the car's paint and the green and amber of its dashboard lights.
 /// Text colors keep at least 4.5:1 on `canvas` and `panel`, in light and dark.
 enum Theme {
-    static let canvas = color(0xFBF9F5, 0x1D1612)
-    static let side = color(0xF2EEE6, 0x271E18)
-    static let panel = color(0xF2EEE6, 0x2B221C)
-    static let sheet = color(0xFBF9F5, 0x2A211B)
+    static let canvas = color(0xFCFCFC, 0x141414)
+    static let side = color(0xF4F4F4, 0x1B1B1B)
+    static let panel = color(0xF3F3F3, 0x202020)
+    static let sheet = color(0xFCFCFC, 0x1E1E1E)
     /// Where the car stands on Home, and the floor under it.
-    static let stage = color(0xE9E0D1, 0x2A2019), ground = color(0xDCD0BC, 0x211913)
+    static let stage = color(0xECECEC, 0x1F1F1F), ground = color(0xE0E0E0, 0x191919)
     static let headlight = Color(red: 1, green: 0.8, blue: 0.42)
-    static let ink = color(0x3A2618, 0xEDE8DC)
-    static let soft = color(0x6F5E51, 0xB8ADA0)
-    static let line = color(0xE1DACE, 0x3E332B)
-    static let link = color(0x8A4A1C, 0xE8B77E)
+    static let ink = color(0x161616, 0xF2F2F2)
+    static let soft = color(0x616161, 0xA6A6A6)
+    static let line = color(0xE3E3E3, 0x303030)
+    static let link = color(0x161616, 0xF2F2F2)
     static let good = color(0x2E7D43, 0x6CC47B)
     static let warn = color(0xA85A00, 0xF2A93B)
     static let bad = color(0xB3301F, 0xFF8674)
