@@ -337,6 +337,9 @@ struct GuideStage: View {
             }
         default: EmptyView()
         }
+        if [.silent, .bench, .ignition, .wifi].contains(stage) {
+            Button("Report a Problem…") { engine.prompt = .report("") }.buttonStyle(TextButtonStyle())
+        }
     }
 }
 

@@ -610,12 +610,66 @@ extension Engine {
         Adapter: \(port ?? "none") \(driverMissing.map { "(no driver for \($0))" } ?? "")\(chip ?? "") \(adapter?.version ?? "") \(adapter?.volts ?? "")
         Other ports: \(otherPorts.count) · COM1: \(mappedPort ?? "none")
         License: \(license?.expires == nil ? "standard" : "extended")
+        My car shows: \(stage) · Language: \(Bundle.main.preferredLocalizations.first ?? "?")
 
         --- Plugd log ---
         \(log.joined(separator: "\n"))
         """
-        let regFile = prefix.appendingPathComponent("user.reg"), flog = forscanLog()
-        return await Task.detached { Self.reportWithIdentifiers(head, regFile: regFile, flog: flog) }.value
+        let regFile = prefix.appendingPathComponent("user.reg"), flog = forscanLog(), before = logBefore
+        return await Task.detached {
+            // After a crash or a freeze, the log that matters is the one from before Plugd was opened again.
+            let old = (try? String(contentsOf: before, encoding: .utf8)).map { "\n\n--- Plugd log, the time before ---\n" + Self.lastLines($0, 300) } ?? ""
+            var r = Self.reportWithIdentifiers(head + old, regFile: regFile, flog: flog)
+            if let crash = Self.lastCrash() { r.report += "\n\n--- Last Plugd crash ---\n" + crash }
+            return r
+        }.value
+    }
+
+    /// Where Plugd last crashed, from the file macOS keeps about it: the reason and the steps in the code. Nil when it did not
+    /// crash in the last 7 days. The code steps are not passed through `redact`, which would take their long names for keys.
+    nonisolated static func lastCrash(in dir: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DiagnosticReports"),
+                                      id: String? = Bundle.main.bundleIdentifier, now: Date = Date()) -> String? {
+        let day = { (u: URL) in (try? u.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast }
+        let files = ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("Plugd") && $0.pathExtension == "ips" && now.timeIntervalSince(day($0)) < 7 * 86_400 }
+            .sorted { day($0) > day($1) }
+        for file in files {
+            // One line of JSON about the file, then the crash itself as JSON.
+            guard let parts = (try? String(contentsOf: file, encoding: .utf8))?.split(separator: "\n", maxSplits: 1), parts.count == 2,
+                  let about = try? JSONSerialization.jsonObject(with: Data(parts[0].utf8)) as? [String: Any], about["bundleID"] as? String == id,
+                  let crash = try? JSONSerialization.jsonObject(with: Data(parts[1].utf8)) as? [String: Any] else { continue }
+            let images = crash["usedImages"] as? [[String: Any]] ?? [], threads = crash["threads"] as? [[String: Any]] ?? []
+            let thread = (crash["faultingThread"] as? Int).flatMap { threads.indices.contains($0) ? threads[$0] : nil }
+            let frames = crash["lastExceptionBacktrace"] as? [[String: Any]] ?? thread?["frames"] as? [[String: Any]] ?? []
+            let steps = frames.prefix(40).map { f -> String in
+                let image = (f["imageIndex"] as? Int).flatMap { images.indices.contains($0) ? images[$0]["name"] as? String : nil } ?? "?"
+                return "\(image) \(f["symbol"] as? String ?? "") +\(f["symbolLocation"] as? Int ?? f["imageOffset"] as? Int ?? 0)"
+            }
+            let exception = crash["exception"] as? [String: Any] ?? [:]
+            let said = (crash["asi"] as? [String: [String]] ?? [:]).values.flatMap { $0 }.joined(separator: "\n")
+            return (["\(about["timestamp"] ?? "?") · Plugd \(about["app_version"] ?? "?") (\(about["build_version"] ?? "?")) · \(about["slice_uuid"] ?? "?")",
+                     "\(exception["type"] ?? "?") \(exception["signal"] ?? "")", redact(String(said.prefix(2000)), secrets: [])] + steps)
+                .filter { !$0.isEmpty }.joined(separator: "\n")
+        }
+        return nil
+    }
+
+    nonisolated static func lastCrashSelfTest() -> [String] {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("plugd-crash-\(getpid())")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let long = "$s7SwiftUI" + String(repeating: "a", count: 50)
+        try? (#"{"bundleID":"x.plugd","timestamp":"today","app_version":"1.2","build_version":"3","slice_uuid":"u"}"# + "\n"
+            + #"{"exception":{"type":"EXC_CRASH","signal":"SIGABRT"},"asi":{"lib":["Fatal error: \#(NSUserName())"]},"faultingThread":0,"#
+            + #""threads":[{"frames":[{"imageIndex":0,"imageOffset":42},{"imageIndex":1,"symbol":"\#(long)","symbolLocation":7},{"imageIndex":9}]}],"#
+            + #""usedImages":[{"name":"Plugd"},{"name":"SwiftUI"}]}"#).write(to: dir.appendingPathComponent("Plugd-1.ips"), atomically: true, encoding: .utf8)
+        try? "not a crash".write(to: dir.appendingPathComponent("Plugd-2.ips"), atomically: true, encoding: .utf8)
+        var fails: [String] = []
+        let want = "today · Plugd 1.2 (3) · u\nEXC_CRASH SIGABRT\nFatal error: [user]\nPlugd  +42\nSwiftUI \(long) +7\n?  +0"
+        if lastCrash(in: dir, id: "x.plugd") != want { fails.append("lastCrash \(lastCrash(in: dir, id: "x.plugd") ?? "nil")") }
+        if lastCrash(in: dir, id: "other") != nil { fails.append("lastCrash of another app") }
+        if lastCrash(in: dir, id: "x.plugd", now: Date() + 8 * 86_400) != nil { fails.append("lastCrash older than 7 days") }
+        return fails
     }
 
     /// `head` plus the end of FORScan's log, redacted. Slow on a big log: never call it on the main thread.
@@ -664,7 +718,7 @@ extension Engine {
         return [reg["Key"], reg["Id"]].compactMap { $0 }
     }
 
-    /// Saves the report on the Desktop. With `open`, the fallback when sending failed: shows the file and opens
+    /// Saves the report on the Desktop. With `open`, for "Send by Email" after sending failed: shows the file and opens
     /// a mail draft to attach it to. `text` is what the user wrote, put at the top of the file and the draft;
     /// `log` is `reportText()`, or nil without logs.
     @discardableResult
@@ -684,7 +738,7 @@ extension Engine {
             var mail = URLComponents(string: "mailto:plugd@almoayyad.dev")!
             mail.queryItems = [URLQueryItem(name: "subject", value: "Plugd problem"), URLQueryItem(name: "body", value: text)]
             if let url = mail.url { NSWorkspace.shared.open(url) }
-            tell(L("Could not send the report. It is saved on your Desktop, with the license key and hardware id removed\n\nAttach it to the email that just opened"), stays: true, warn: true)
+            tell(L("The report is saved on your Desktop\n\nAttach it to the email that just opened, or send it to plugd@almoayyad.dev"), stays: true, warn: true)
         }
         return out
     }

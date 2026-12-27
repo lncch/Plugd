@@ -52,9 +52,19 @@ extension Engine {
                      names: text == nil ? [] : names)
     }
 
-    /// Posts to the report server. True only when it answers 2xx with "ok": true.
-    func send(_ p: ReportPayload) async -> Bool {
-        guard let body = try? JSONEncoder().encode(p) else { return false }
+    /// How sending went. `offline`: the server was never reached. `busy`: too many reports in one minute.
+    enum Sending { case ok, offline, busy, failed }
+
+    /// Sent only when the server answers 2xx with "ok": true.
+    nonisolated static func sending(status: Int, body: Data) -> Sending {
+        if status == 429 { return .busy }
+        let ok = (200..<300).contains(status) && (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["ok"] as? Bool == true
+        return ok ? .ok : .failed
+    }
+
+    /// Posts to the report server.
+    func send(_ p: ReportPayload) async -> Sending {
+        guard let body = try? JSONEncoder().encode(p) else { return .failed }
         var req = URLRequest(url: Links.reports, timeoutInterval: 30)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -62,13 +72,47 @@ extension Engine {
         do {
             let (data, resp) = try await URLSession.shared.data(for: req)
             let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
-            let ok = (200..<300).contains(status) && (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["ok"] as? Bool == true
-            say(ok ? "Sent: \(p.kind)" : "Not sent: \(p.kind), HTTP \(status)")
-            return ok
+            let result = Self.sending(status: status, body: data)
+            say(result == .ok ? "Sent: \(p.kind)" : "Not sent: \(p.kind), HTTP \(status)")
+            return result
         } catch {
             say("Not sent: \(p.kind), \(error.localizedDescription)")
-            return false
+            return .offline
         }
+    }
+
+    /// Empty, or an address a reply can reach. The server refuses the whole report over a bad one (EMAIL in worker.js).
+    nonisolated static func goodEmail(_ s: String) -> Bool {
+        let e = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        return e.isEmpty || e.unicodeScalars.count <= 200
+            && e.range(of: #"^[^\s@<>()\[\]`]+@[^\s@<>()\[\]`]+\.[^\s@<>()\[\]`.]+$"#, options: .regularExpression) != nil
+    }
+
+    /// What the form starts with: the text kept from last time, and the problem it was opened for.
+    nonisolated static func startText(_ problem: String, draft: String) -> String {
+        if draft.isEmpty { return problem }
+        return problem.isEmpty || draft.contains(problem) ? draft : draft + "\n\n" + problem
+    }
+
+    /// Everything a report sends, to read before sending it.
+    nonisolated static func readable(_ p: ReportPayload) -> String {
+        let adapter = p.adapter.map { [$0.link, $0.chip, $0.version].compactMap { $0 }.joined(separator: " ") }
+        let facts = [p.email.map { "Email: \($0)" }, "Plugd \(p.app.version) (\(p.app.build)), macOS \(p.app.macos), \(p.app.arch)",
+                     adapter.map { "Adapter: \($0)" }].compactMap { $0 }.joined(separator: "\n")
+        return [p.text, facts, p.log].compactMap { $0 }.joined(separator: "\n\n")
+    }
+
+    static func sendingSelfTest() -> [String] {
+        var fails: [String] = []
+        for (status, body, want) in [(200, #"{"ok":true}"#, Sending.ok), (200, "<html>", .failed), (429, #"{"ok":false}"#, .busy), (400, #"{"ok":false}"#, .failed)]
+        where sending(status: status, body: Data(body.utf8)) != want { fails.append("sending \(status) \(body)") }
+        for e in ["", " ", "a@b.co", " jane.doe+x@mail.example.com "] where !goodEmail(e) { fails.append("goodEmail refuses \(e.debugDescription)") }
+        for e in ["jane", "jane@gmail", "jane@gmail.", "a b@c.de", "a@b@c.de", "<a@b.co>", String(repeating: "a", count: 200) + "@b.co"] where goodEmail(e) { fails.append("goodEmail takes \(e)") }
+        if startText("It failed", draft: "") != "It failed" || startText("", draft: "Mine") != "Mine" || startText("Mine", draft: "Mine too") != "Mine too"
+            || startText("It failed", draft: "Mine") != "Mine\n\nIt failed" { fails.append("startText") }
+        let all = readable(payload(kind: "problem", text: "It froze", email: "a@b.co", log: "the log", chip: "FTDI", port: "/dev/cu.usbserial-120"))
+        for want in ["It froze", "a@b.co", "macOS", "usb FTDI", "the log"] where !all.contains(want) { fails.append("readable lacks \(want)") }
+        return fails
     }
 
     static func payloadSelfTest() -> [String] {
@@ -220,15 +264,28 @@ struct PromptSheet: View {
 struct ReportSheet: View {
     @EnvironmentObject var engine: Engine
     @State var text: String
+    @State private var start = ""      // the text the form opened with
     @State private var email = ""
     @State private var includeLog = true
     @State private var sending = false
-    @State private var sent = false
+    @State private var result: Engine.Sending?
+    @State private var checkEmail = false
+    @FocusState private var inEmail: Bool
+
+    private var empty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var problem: LocalizedStringKey? {
+        switch result {
+        case .offline: "Could not send. Check your internet connection. If your Mac is on the adapter's Wi-Fi, join your normal Wi-Fi first. Then click Try Again"
+        case .busy: "Too many reports came in at once. Wait a minute, then click Try Again"
+        case .failed: "Could not send. Try again in a few minutes, or send it by email"
+        default: nil
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Report a Problem").headline()
-            if sent {
+            if result == .ok {
                 Label("Sent. Thank you", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good).font(.ui(13, .semibold))
                 Text("I read every report. If you gave your email, I will write back").foregroundStyle(Theme.soft)
                 HStack {
@@ -241,28 +298,51 @@ struct ReportSheet: View {
                     .frame(height: 110)
                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.soft.opacity(0.3)))
                     .accessibilityLabel(Text("What went wrong?"))
+                    .disabled(sending)
+                small("For example: what you clicked, what happened, and which car and adapter you have")
                 Text("Your email, if you want a reply").font(.ui(13, .semibold)).padding(.top, 4)
-                TextField("Optional", text: $email).textFieldStyle(.roundedBorder)
-                Toggle("Include logs", isOn: $includeLog).padding(.top, 4)
-                Text("Plugd's and FORScan's logs help me find the cause. The license key, hardware id, VIN, your Mac user name and your computer name are removed first")
-                    .font(.ui(12)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                TextField("Optional", text: $email).textFieldStyle(.roundedBorder).focused($inEmail).disabled(sending)
+                if checkEmail, !Engine.goodEmail(email) { small("This email doesn't look right. Fix it, or leave it empty", Theme.warn) }
+                Toggle("Include logs", isOn: $includeLog).padding(.top, 4).disabled(sending)
+                small("The logs help me find the cause, and so do the details of a recent Plugd crash. The license key, hardware id, VIN, your Mac user name and your computer name are removed first")
+                Button("See what is sent") { Task { await show() } }.buttonStyle(TextButtonStyle()).font(.ui(12)).disabled(sending || empty)
+                if let problem, !sending {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.warn).accessibilityHidden(true)
+                        Text(problem).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.top, 4)
+                }
                 HStack {
+                    if problem != nil { Button("Send by Email") { Task { await sendByEmail() } }.disabled(sending || empty) }
                     Spacer()
                     if sending { Wait() }
-                    Button("Cancel") { engine.prompt = nil }.keyboardShortcut(.cancelAction).disabled(sending)
-                    Button("Send") { Task { await send() } }
-                        .buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
-                        .disabled(sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("Cancel") { keep(); engine.prompt = nil }.keyboardShortcut(.cancelAction).disabled(sending)
+                    Button(problem == nil ? "Send" : "Try Again") { Task { await send() } }
+                        .buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction).disabled(sending || empty)
                 }
                 .padding(.top, 6)
             }
         }
         .padding(24)
         .frame(width: 460)
+        .onAppear {
+            guard start.isEmpty else { return }
+            text = Engine.startText(text, draft: engine.reportDraft.text)
+            start = text
+            email = engine.reportDraft.email
+        }
     }
 
-    private func send() async {
-        sending = true
+    private func small(_ words: LocalizedStringKey, _ color: Color = Theme.soft) -> some View {
+        Text(words).font(.ui(12)).foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Cancel keeps what was typed until Plugd quits: it comes back the next time the form opens.
+    private func keep() { engine.reportDraft = (text == start ? engine.reportDraft.text : text, email) }
+
+    /// The report as it is sent, saved or shown: always the cleaned text, never what the person typed.
+    private func report() async -> ReportPayload {
         let log: String?
         let ids: (ids: [String], names: [String])
         if includeLog {
@@ -273,15 +353,35 @@ struct ReportSheet: View {
             log = nil
             ids = await engine.loggedIdentifiers()
         }
-        // Built once: the fallback saves this same redacted text, never what the person typed.
-        let p = engine.payload(kind: "problem", text: text, email: email, log: log, ids: ids.ids, names: ids.names)
-        let ok = await engine.send(p)
+        return engine.payload(kind: "problem", text: text, email: email, log: log, ids: ids.ids, names: ids.names)
+    }
+
+    private func send() async {
+        guard Engine.goodEmail(email) else { checkEmail = true; inEmail = true; return }
+        sending = true
+        result = await engine.send(await report())
         sending = false
-        if ok { sent = true; return }
+        if result == .ok { engine.reportDraft = ("", "") }
+    }
+
+    private func sendByEmail() async {
+        sending = true
+        let p = await report()
+        sending = false
+        keep()
         engine.prompt = nil
-        let saved = p.text ?? ""
-        // The fallback shows an alert: wait for the sheet to finish closing first.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { engine.saveReport(text: saved, log: log) }
+        if engine.saveReport(text: p.text ?? "", log: p.log) != nil { engine.reportDraft = ("", "") }
+    }
+
+    private func show() async {
+        sending = true
+        let p = await report()
+        sending = false
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("Plugd report.txt")
+        do {
+            try Engine.readable(p).write(to: file, atomically: true, encoding: .utf8)
+            NSWorkspace.shared.open(file)
+        } catch { engine.say("Could not show the report: \(error.localizedDescription)") }
     }
 }
 

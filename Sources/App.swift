@@ -63,7 +63,7 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Trail.selfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest() + Engine.carsSelfTest()
+            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sendingSelfTest() + Engine.lastCrashSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Trail.selfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest() + Engine.carsSelfTest()
             if !Engine.remindBackup(backups: 0, on: true, reminded: false) || Engine.remindBackup(backups: 1, on: true, reminded: false)
                 || Engine.remindBackup(backups: 0, on: false, reminded: false) || Engine.remindBackup(backups: 0, on: true, reminded: true) { fails.append("remindBackup") }
             if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400, 2_000_000, 500_000] { fails.append("baudOrder default") }
@@ -201,8 +201,8 @@ enum Launcher {
                 let problem = await e.send(e.payload(kind: "problem", text: "Test report from --headless-send-test", log: await e.reportText()))
                 let worked = await e.send(e.payload(kind: "worked", car: CarInfo(model: "Ford Focus", year: "2018")))
                 print(e.log.suffix(2).joined(separator: "\n"))
-                print("SENT problem=\(problem ? "ok" : "failed") worked=\(worked ? "ok" : "failed")")
-                exit(problem && worked ? 0 : 1)
+                print("SENT problem=\(problem) worked=\(worked)")
+                exit(problem == .ok && worked == .ok ? 0 : 1)
             }
             RunLoop.main.run()
         }
@@ -299,6 +299,7 @@ struct PlugdCommands: Commands {
         }
         CommandMenu("Car") { CarMenu(engine: engine) }
         CommandGroup(replacing: .help) {
+            Button("How to Use Plugd") { Go.page(.guide).send() }.keyboardShortcut("?")
             Link("Which adapter do I need?", destination: Links.adapters)
             ReportButton(engine: engine)
             Divider()
@@ -990,7 +991,22 @@ let connectFirstSteps = [
 ]
 
 struct GuidePage: View {
-    var body: some View { LazyVStack(spacing: 0) { cards } }   // only the topics on screen are drawn, so the page opens fast
+    @EnvironmentObject var engine: Engine
+
+    var body: some View {
+        LazyVStack(spacing: 0) {   // only the topics on screen are drawn, so the page opens fast
+            cards
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Still stuck?").font(.ui(13, .medium))
+                    Text("Write what happens and I will look into it").foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Button("Report a Problem…") { engine.prompt = .report("") }.fixedSize()
+            }
+            .padding(.horizontal, 10).padding(.top, 24)
+        }
+    }
 
     @ViewBuilder private var cards: some View {
         GuideTopic(open: true, title: "Connect to your car", icon: "car", steps: connectFirstSteps + [

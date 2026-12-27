@@ -29,6 +29,7 @@ extension Engine {
 
     /// An error, with a button to report it.
     func showError(_ message: String) {
+        say("Error shown: \(message)")
         tell(message, stays: true, warn: true, action: (L("Report This Problem"), { [weak self] in self?.prompt = .report(message) }))
     }
 

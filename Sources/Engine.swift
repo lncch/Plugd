@@ -128,6 +128,7 @@ final class Engine: ObservableObject {
     /// FORScan's log size at the last checkConnected() that read it.
     private var logSizeChecked: UInt64?
     private var filesLoaded = false
+    private var keepsLog = false
     /// Dashboard: the readings, the PIDs the car supports, and the reading loop.
     let readings = Readings()
     @Published var liveSupported: [UInt8]?
@@ -139,6 +140,8 @@ final class Engine: ObservableObject {
     @Published var latestVersion: String?
     /// The sheet the window shows next (report, "Did it work?", thank-you). Waits while no window is open.
     @Published var prompt: Prompt?
+    /// What was typed in a report that was not sent.
+    var reportDraft = (text: "", email: "")
     /// FORScan's log size when FORScan opened, so "Did it work?" reads only this session's part.
     var forscanLogStart: UInt64?
     /// The backup reminder showed since Plugd started: once per launch is enough.
@@ -169,6 +172,11 @@ final class Engine: ObservableObject {
             }
         }
         Self.active = self
+        if window {
+            keepsLog = true
+            try? FileManager.default.removeItem(at: logBefore)
+            try? FileManager.default.moveItem(at: logNow, to: logBefore)
+        }
         // FORScan is installed, so Rosetta was there: show the window now and check it right after.
         if window, FileManager.default.fileExists(atPath: forscanExe.path) {
             rosetta = .done
@@ -949,7 +957,19 @@ final class Engine: ObservableObject {
     // MARK: - Helpers
 
     /// Each line starts with the time, so a report can be lined up with FORScan's own log.
-    func say(_ s: String) { log.append("\(Self.clock.string(from: Date())) \(s)") }
+    /// The app also keeps the lines in Plugd's folder, for a report after a crash. Never makes that folder: Remove took it away.
+    func say(_ s: String) {
+        let line = "\(Self.clock.string(from: Date())) \(s)"
+        log.append(line)
+        guard keepsLog else { return }
+        let data = Data((line + "\n").utf8)
+        guard let h = try? FileHandle(forWritingTo: logNow) else { try? data.write(to: logNow); return }
+        _ = try? h.seekToEnd()
+        try? h.write(contentsOf: data)
+        try? h.close()
+    }
+    private var logNow: URL { base.appendingPathComponent("plugd-log.txt") }
+    var logBefore: URL { base.appendingPathComponent("plugd-log-before.txt") }
     private static let clock: DateFormatter = {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
