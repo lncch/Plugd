@@ -22,16 +22,17 @@
 {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "هل تعمل OBDLink MX+ على الماك؟", "acceptedAnswer": {"@type": "Answer", "text": "قطعة MX+ تعمل عبر Bluetooth Classic، فيعطيها macOS منفذًا تسلسليًا بعد الاقتران. يدعمها Plugd منذ 0.3.5."}}, {"@type": "Question", "name": "لماذا لا تعمل قطع Bluetooth LE؟", "acceptedAnswer": {"@type": "Answer", "text": "كثير من القطع المبيعة للآيفون تستخدم Bluetooth LE فقط. ولا يعطيها macOS منفذًا تسلسليًا، فلا يجد Wine و FORScan شيئًا يتصلان به."}}, {"@type": "Question", "name": "يقول FORScan إن قطعتي «غير موصى بها»", "acceptedAnswer": {"@type": "Answer", "text": "ينبّه FORScan على كثير من نسخ ELM327 الرخيصة. يمكنك المتابعة. قطعتنا بشريحة CH340 قرأت وكتبت بلا مشاكل، لكن لكتابة الإعدادات تبقى القطعة المعروفة أكثر أمانًا."}}, {"@type": "Question", "name": "يطلب FORScan تحويل مفتاح HS/MS", "acceptedAnswer": {"@type": "Answer", "text": "هذا طبيعي في القطع ذات المفتاح اليدوي. حوّل المفتاح واضغط OK في FORScan. قطع مثل OBDLink EX تحوّل بنفسها."}}, {"@type": "Question", "name": "هل أستطيع استخدام جهاز J2534 مثل VCM II؟", "acceptedAnswer": {"@type": "Answer", "text": "ليس مع Plugd. أجهزة J2534 تحتاج تعريفات ويندوز. لها استخدم جهاز ويندوز أو نظام ويندوز وهميًا."}}, {"@type": "Question", "name": "هل يعمل مع سيارتي؟", "acceptedAnswer": {"@type": "Answer", "text": "يعمل FORScan نفسه مع فورد ولينكولن وميركوري ومازدا. أما أعطال المحرك والقراءات المباشرة في Plugd فتعمل مع أي سيارة فيها OBD-II، للمحرك فقط."}}]}
 </script>
 <link rel="icon" href="../../img/icon.png?v=0.5.0">
-<link rel="stylesheet" href="../../site.css?v=7a3023e5">
-<script src="../../site.js?v=7a3023e5" defer></script>
+<link rel="stylesheet" href="../../site.css?v=5ad2da2a">
+<script src="../../site.js?v=5ad2da2a" defer></script>
 </head>
 <body class="guide">
 <a class="skip" href="#main">انتقل إلى المحتوى</a>
 <header class="bar"><div class="wrap">
   <a class="brand" href="../../ar/"><i></i>Plugd</a>
-  <nav class="links" aria-label="القائمة"><a href="../../ar/#how">طريقة العمل</a><a href="../../ar/#faq">أسئلة شائعة</a><a href="../../ar/guides/">الأدلة</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="../../guides/forscan-mac-adapter.html" lang="en" hreflang="en">English</a></nav>
+  <nav class="links" aria-label="القائمة"><a href="../../ar/#how">طريقة العمل</a><a href="../../ar/#faq">أسئلة شائعة</a><a href="../../ar/guides/">الأدلة</a><a href="https://github.com/lncch/Plugd">GitHub</a></nav>
+  <details class="drop langs"><summary>العربية</summary><nav aria-label="العربية"><a href="../../guides/forscan-mac-adapter.html" lang="en" hreflang="en">English</a><a href="../../de/" lang="de" hreflang="de">Deutsch</a><a href="../../es/" lang="es" hreflang="es">Español</a><a href="../../fr/" lang="fr" hreflang="fr">Français</a><a href="../../pt/" lang="pt-BR" hreflang="pt-BR">Português</a><a href="../../ru/" lang="ru" hreflang="ru">Русский</a><a href="../../ar/guides/forscan-mac-adapter.html" lang="ar" hreflang="ar" aria-current=true>العربية</a></nav></details>
   <a class="btn primary get" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل</a>
-  <details class="menu"><summary>القائمة</summary><nav aria-label="القائمة"><a href="../../ar/#how">طريقة العمل</a><a href="../../ar/#faq">أسئلة شائعة</a><a href="../../ar/guides/">الأدلة</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="../../guides/forscan-mac-adapter.html" lang="en" hreflang="en">English</a></nav></details>
+  <details class="drop menu"><summary>القائمة</summary><nav aria-label="القائمة"><a href="../../ar/#how">طريقة العمل</a><a href="../../ar/#faq">أسئلة شائعة</a><a href="../../ar/guides/">الأدلة</a><a href="https://github.com/lncch/Plugd">GitHub</a><div class="pick"><a href="../../guides/forscan-mac-adapter.html" lang="en" hreflang="en">English</a><a href="../../de/" lang="de" hreflang="de">Deutsch</a><a href="../../es/" lang="es" hreflang="es">Español</a><a href="../../fr/" lang="fr" hreflang="fr">Français</a><a href="../../pt/" lang="pt-BR" hreflang="pt-BR">Português</a><a href="../../ru/" lang="ru" hreflang="ru">Русский</a><a href="../../ar/guides/forscan-mac-adapter.html" lang="ar" hreflang="ar" aria-current=true>العربية</a></div></nav></details>
 </div></header>
 <main id="main">
 <header class="hero guide">

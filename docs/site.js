@@ -1,6 +1,6 @@
 (function () {
   var $ = function (s, el) { return (el || document).querySelector(s); }, all = function (s, el) { return [].slice.call((el || document).querySelectorAll(s)); };
-  var bar = $('.bar'), menu = $('.menu');
+  var bar = $('.bar');
 
   // The header takes the color of the part of the page under it.
   var darks = all('main .dark, footer.dark'), waiting = false;
@@ -12,9 +12,11 @@
   addEventListener('scroll', function () { if (!waiting) { waiting = true; requestAnimationFrame(look); } }, { passive: true });
   addEventListener('resize', look); look();
 
-  menu.addEventListener('click', function (e) { if (e.target.closest('a')) menu.open = false; });
-  menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { menu.open = false; $('summary', menu).focus(); } });
-  document.addEventListener('click', function (e) { if (!menu.contains(e.target)) menu.open = false; });
+  all('.drop').forEach(function (menu) {
+    menu.addEventListener('click', function (e) { if (e.target.closest('a')) menu.open = false; });
+    menu.addEventListener('keydown', function (e) { if (e.key === 'Escape') { menu.open = false; $('summary', menu).focus(); } });
+    document.addEventListener('click', function (e) { if (!menu.contains(e.target)) menu.open = false; });
+  });
 
   // A link like #adapters opens the question it points at.
   function open() { var q = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (q && q.tagName === 'DETAILS') { q.open = true; q.scrollIntoView(); } }

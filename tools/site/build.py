@@ -3,12 +3,17 @@
 Texts of the home page are in home.py, every other text in pages/."""
 import hashlib, os, re
 from home import HOME, FRAME
+from langs import LANGS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
 DOCS = os.path.join(ROOT, "docs")
 DMG = "https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg"
 REPO = "https://github.com/lncch/Plugd"
+SITE = "https://plugd.almoayyad.dev/"
+NAMES = {"en": "English", "de": "Deutsch", "es": "Español", "fr": "Français", "pt": "Português", "ru": "Русский", "ar": "العربية"}
+code = lambda l: "pt-BR" if l == "pt" else l
+folder = lambda l: "" if l == "en" else l + "/"
 read = lambda *p: open(os.path.join(*p), encoding="utf-8").read()
 
 def brew(t):
@@ -17,19 +22,20 @@ def brew(t):
             f'<button type="button" class="copy" data-copy="{cmd}" data-done="{t["copied"]}" hidden>{t["copy"]}</button></span>')
 
 def header(t, lang, path, up):
-    root = up + ("ar/" if lang == "ar" else "")
+    root = up + ("ar/" if lang == "ar" else "")   # guides, privacy and terms: Arabic, or English for everyone else
     home = "" if path == "index.html" else root or "./"
-    tidy = path.replace("index.html", "")
-    other = up + ("" if lang == "ar" else "ar/") + tidy or "./"
-    ol, on = ("en", "English") if lang == "ar" else ("ar", "العربية")
+    # the same page in the other languages, or their home page where it is not translated
+    to = lambda l: up + folder(l) + (path.replace("index.html", "") if l in FRAME else "") or "./"
+    langs = "".join(f'<a href="{to(l)}" lang="{code(l)}" hreflang="{code(l)}"{" aria-current=true" if l == lang else ""}>{n}</a>' for l, n in NAMES.items())
     here = lambda p: ' aria-current="page"' if p == path else ""
-    links = "".join(f'<a href="{home}#{i}">{n}</a>' for i, n in t["nav"]) + f'<a href="{root}guides/"{here("guides/index.html")}>{t["guides"]}</a><a href="{REPO}">GitHub</a><a href="{other}" lang="{ol}" hreflang="{ol}">{on}</a>'
+    links = "".join(f'<a href="{home}#{i}">{n}</a>' for i, n in t["nav"]) + f'<a href="{root}guides/"{here("guides/index.html")}>{t["guides"]}</a><a href="{REPO}">GitHub</a>'
     return f'''<a class="skip" href="#main">{t["skip"]}</a>
 <header class="bar{' dark' if path == 'index.html' else ''}"><div class="wrap">
   <a class="brand" href="{home or "#"}"><i></i>Plugd</a>
   <nav class="links" aria-label="{t["menu"]}">{links}</nav>
+  <details class="drop langs"><summary>{NAMES[lang]}</summary><nav aria-label="{NAMES[lang]}">{langs}</nav></details>
   <a class="btn primary get" href="{DMG}">{t["get"]}</a>
-  <details class="menu"><summary>{t["menu"]}</summary><nav aria-label="{t["menu"]}">{links}</nav></details>
+  <details class="drop menu"><summary>{t["menu"]}</summary><nav aria-label="{t["menu"]}">{links}<div class="pick">{langs}</div></nav></details>
 </div></header>'''
 
 def footer(t, lang, path, up):
@@ -112,30 +118,54 @@ def home(t, f, faq):
   <p class="req">{t["new"]}</p>
 </div></section>'''
 
+def head(d, lang):
+    url = SITE + folder(lang)
+    return f'''<title>{d["title"]}</title>
+<meta name="description" content="{d["desc"]}">
+<link rel="canonical" href="{url}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{url}">
+<meta property="og:title" content="{d["title"]}">
+<meta property="og:description" content="{d["desc"]}">
+<meta property="og:image" content="{SITE}img/social-preview.png?v=0.5.0">
+<meta name="twitter:card" content="summary_large_image">
+'''
+
+def questions(d):
+    asks = "".join(f'<details{" id=adapters" if i == 2 else ""}><summary>{q}</summary>{"".join(f"<p>{p}</p>" for p in ps)}</details>\n' for i, (q, ps) in enumerate(d["faq"]))
+    return f'<section id="faq"><div class="wrap">\n<h2 class="large">{d["frame"]["nav"][1][1]}</h2>\n{asks}</div></section>'
+
+def pages():
+    for lang in FRAME:
+        base = os.path.join(HERE, "pages", lang)
+        for path in sorted(os.path.relpath(os.path.join(d, n), base) for d, _, ns in os.walk(base) for n in ns if n.endswith(".html")):
+            yield (lang, path, FRAME[lang], HOME[lang], *read(base, path).split("<!-- body -->\n"))
+    for lang, d in LANGS.items():
+        yield lang, "index.html", d["frame"], d["home"], head(d, lang), questions(d)
+
 def build():
     css, js = read(HERE, "site.css"), read(HERE, "site.js")
     ver = hashlib.sha256((css + js).encode()).hexdigest()[:8]
     for name, text in (("site.css", css), ("site.js", js)):
         open(os.path.join(DOCS, name), "w", encoding="utf-8").write(text)
-    for lang in ("en", "ar"):
-        base, f = os.path.join(HERE, "pages", lang), FRAME[lang]
-        for path in sorted(os.path.relpath(os.path.join(d, n), base) for d, _, ns in os.walk(base) for n in ns if n.endswith(".html")):
-            head, body = read(base, path).split("<!-- body -->\n")
-            up = "../" * (path.count("/") + (lang == "ar"))
-            out = os.path.join(DOCS, "ar" if lang == "ar" else "", path)
-            if path == "index.html":
-                body = home(HOME[lang], f, body).replace("{{up}}", up)
-            kind = "home" if path == "index.html" else "guide" if path.startswith("guides/") else "legal"
-            if kind == "legal": body = f'<div class="wrap prose">\n{body}</div>\n'
-            fonts = "" if lang == "ar" else f'<link rel="preload" href="{up}font/archivo.woff2" as="font" type="font/woff2" crossorigin>\n'
-            page = f'''<!doctype html>
-<html lang="{lang}"{' dir="rtl"' if lang == "ar" else ""}>
+    for lang, path, f, words, top, body in pages():
+        up = "../" * (path.count("/") + (lang != "en"))
+        out = os.path.join(DOCS, folder(lang), path)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        if path == "index.html":
+            body = home(words, f, body).replace("{{up}}", up)
+            top += "".join(f'<link rel="alternate" hreflang="{code(l)}" href="{SITE}{folder(l)}">\n' for l in NAMES) + f'<link rel="alternate" hreflang="x-default" href="{SITE}">\n'
+        kind = "home" if path == "index.html" else "guide" if path.startswith("guides/") else "legal"
+        if kind == "legal": body = f'<div class="wrap prose">\n{body}</div>\n'
+        fonts = "" if lang in ("ar", "ru") else f'<link rel="preload" href="{up}font/archivo.woff2" as="font" type="font/woff2" crossorigin>\n'
+        page = f'''<!doctype html>
+<html lang="{code(lang)}"{' dir="rtl"' if lang == "ar" else ""}>
 <head>
 <!-- Written by tools/site/build.py. Edit the files in tools/site/, not this one. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0B0B0B">
-{head}<link rel="icon" href="{up}img/icon.png?v=0.5.0">
+{top}<link rel="icon" href="{up}img/icon.png?v=0.5.0">
 {fonts}<link rel="stylesheet" href="{up}site.css?v={ver}">
 <script src="{up}site.js?v={ver}" defer></script>
 </head>
@@ -148,9 +178,9 @@ def build():
 </body>
 </html>
 '''
-            assert "{{" not in page, f"{lang}/{path}: unfilled {re.search('{{.*?}}', page)}"
-            open(out, "w", encoding="utf-8").write(page)
-            print("wrote", os.path.relpath(out, ROOT))
+        assert "{{" not in page, f"{lang}/{path}: unfilled {re.search('{{.*?}}', page)}"
+        open(out, "w", encoding="utf-8").write(page)
+        print("wrote", os.path.relpath(out, ROOT))
 
 if __name__ == "__main__":
     build()
