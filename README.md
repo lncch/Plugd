@@ -29,6 +29,7 @@ If you like it, give it a ⭐. It helps other Ford owners find it.
 
 - Installs Wine and downloads FORScan from forscan.org
 - Finds your USB OBD adapter, or a paired Bluetooth one, and connects FORScan to it. Wi-Fi adapters connect from Settings.
+- Draws your car, your adapter and your Mac, joined by a cable that breaks where the problem is
 - Tells you when your USB adapter needs a driver, and links to it
 - Gives FORScan a folder on your Mac (it shows up as drive O:) for license keys and As-Built backups
 - Warns you when you don't have a backup yet, and labels each backup with the car it came from

@@ -1,0 +1,113 @@
+<title>Plugd: شغّل FORScan على الماك مجانًا (بدون ويندوز)</title>
+<meta name="description" content="شغّل FORScan على الماك (Apple Silicon أو Intel). مجاني، بدون ويندوز وبدون نظام وهمي. القراءة وكتابة As-Built مجرّبتان على سيارة فورد حقيقية.">
+<link rel="canonical" href="https://plugd.almoayyad.dev/ar/">
+<link rel="alternate" hreflang="en" href="https://plugd.almoayyad.dev/">
+<link rel="alternate" hreflang="ar" href="https://plugd.almoayyad.dev/ar/">
+<link rel="alternate" hreflang="x-default" href="https://plugd.almoayyad.dev/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:url" content="https://plugd.almoayyad.dev/ar/">
+<meta property="og:title" content="Plugd: شغّل FORScan على الماك مجانًا">
+<meta property="og:description" content="FORScan على الماك بضغطة واحدة. يجهّز Wine، ويجد قطعة OBD، ويفتح FORScan. مجاني ومفتوح المصدر.">
+<meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
+<meta name="twitter:card" content="summary_large_image">
+<!-- body -->
+<section id="tested">
+  <div class="wrap">
+    <h2 class="large">التوافق</h2>
+    <span class="pill"><b>●</b> القراءة وكتابة As-Built مجرّبتان على سيارة فورد حقيقية</span>
+    <p class="lead">الجدول الأول فيه تجارب حقيقية فقط. جرّبته على سيارتك؟ يسألك Plugd مرة واحدة بعد اتصال FORScan، أو افتح Issue في GitHub.</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>السيارة</th><th>القطعة</th><th>القراءة</th><th>الكتابة</th><th>القراءات والأعطال</th><th>التاريخ</th></tr></thead>
+      <tbody>
+        <tr>
+          <td data-th="السيارة">فورد توروس 2023، الشرق الأوسط<br><span class="dim">Mondeo EVOS، محرك 2.0L EcoBoost</span></td>
+          <td data-th="القطعة">ELM327 v1.5 (CH340) بمفتاح HS/MS يدوي</td>
+          <td data-th="القراءة"><span class="ok">✓</span> أكثر من 22 وحدة</td>
+          <td data-th="الكتابة"><span class="ok">✓</span> أُضيفت مزايا وتأكّد عملها في السيارة</td>
+          <td data-th="القراءات والأعطال"><span class="ok">✓</span> قراءات مباشرة وقراءة الأعطال والفحوصات الذاتية، ثم الانتقال إلى FORScan</td>
+          <td data-th="التاريخ">أكتوبر 2026</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+{{cars}}
+    <h3>السيارات</h3>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>الوظيفة</th><th>السيارات</th></tr></thead>
+      <tbody>
+        <tr><td>FORScan (الإعدادات وكل الوحدات)</td><td>فورد، لينكولن، ميركوري، مازدا</td></tr>
+        <tr><td>أعطال المحرك والقراءات المباشرة</td><td>أي سيارة فيها OBD-II (سيارات البنزين من عام 2001 تقريبًا). المحرك فقط، بدون ABS أو وحدات الهيكل.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <h3>القطع</h3>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>القطعة</th><th>الحالة</th></tr></thead>
+      <tbody>
+        <tr><td>ELM327 عبر USB بشريحة CH340</td><td><span class="ok">✓</span> مجرّبة، وتعمل مع المستخدمين (10 تقارير)</td></tr>
+        <tr><td>USB بشريحة FTDI، مثل <bdi>OBDLink EX</bdi></td><td><span class="ok">✓</span> تعمل مع المستخدمين (29 تقريرًا)</td></tr>
+        <tr><td>USB بشريحة CP210x أو PL2303 أو غيرها</td><td>يجد Plugd أي منفذ تسلسلي عبر USB.</td></tr>
+        <tr><td>ELM327 عبر Wi-Fi</td><td>جديد في 0.3.8: اختر «قطعة Wi-Fi» من الإعدادات.</td></tr>
+        <tr><td>Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi></td><td>تعمل مع بعض المستخدمين، وقد وصلتنا 4 تقارير (B-Max و Escape/Kuga 2017 و Fiesta 2006 و Mustang 2017)</td></tr>
+        <tr><td>Bluetooth LE فقط</td><td>لا تعمل بعد، لأن macOS لا يعطيها منفذًا تسلسليًا</td></tr>
+        <tr><td>أجهزة J2534 (مثل VCM II و VXDIAG)</td><td>لا تعمل، لأنها تحتاج تعريفات ويندوز</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2 class="large">أسئلة شائعة</h2>
+    <details>
+      <summary>هل Plugd بالعربية؟</summary>
+      <p>نعم، منذ 0.3.8. يتبع Plugd لغة الماك، ويمكنك اختيار العربية أو الإنجليزية من الإعدادات ← اللغة. تتحول النافذة كلها من اليمين إلى اليسار، ومعاني الأعطال بالعربية أيضًا. FORScan نفسه يبقى بلغاته هو.</p>
+    </details>
+    <details>
+      <summary>يقول macOS إن التطبيق «لا يمكن فتحه»</summary>
+      <p>نزّل أحدث إصدار. منذ 0.3.4 صار Plugd موثّقًا من Apple ويفتح مثل أي تطبيق آخر.</p>
+      <p>الإصدارات قبل 0.3.4 لم تكن موثّقة. لفتح أحدها: افتح إعدادات النظام ← الخصوصية والأمان، ثم انزل للأسفل واضغط <b>فتح على أي حال</b> بجانب Plugd.</p>
+    </details>
+    <details>
+      <summary>كيف أحدّث Plugd؟</summary>
+      <p>منذ 0.3.5 يبحث Plugd عن إصدار جديد عند فتحه ومرة كل يوم. إذا صدر إصدار، اضغط <b>تحديث</b> فيثبّته Plugd ويفتح من جديد. كل تحديث موقَّع، و Plugd يرفض أي تحديث غير موقَّع.</p>
+      <p>في 0.3.4 أو أقدم، نزّل أحدث إصدار مرة واحدة واسحبه إلى مجلد التطبيقات. بعدها يصير التحديث بضغطة واحدة.</p>
+    </details>
+    <details>
+      <summary>التجهيز يتوقف عند «error 404» أثناء تنزيل Wine</summary>
+      <p>هذا خلل في 0.3.7: تغيّر اسم ملف Wine في مصدره. أُصلح في 0.3.8. حدّث Plugd ثم اضغط <b>تجهيز</b> مرة أخرى.</p>
+    </details>
+    <details id="adapters">
+      <summary>ما القطع التي تعمل؟</summary>
+      <p>قطع USB التي تظهر كمنفذ تسلسلي: ELM327 بشرائح CH340 أو FTDI أو CP210x أو PL2303، و OBDLink EX، و vLinker FS USB. إذا احتاجت القطعة تعريفًا غير موجود في macOS، يخبرك Plugd ويعطيك رابطه. يجد Plugd أي منفذ تسلسلي عبر USB.</p>
+      <p>قطع Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi>، تعمل مع بعض المستخدمين، وقد وصلتنا 4 تقارير حتى الآن (B-Max و Escape/Kuga 2017 و Fiesta 2006 و Mustang 2017). اقرنها من إعدادات النظام ← Bluetooth، وركّبها في السيارة، ثم اضغط <b>اتصال</b> في صفحة سيارتي في Plugd. إن لم يجدها Plugd فاخترها من الإعدادات ← القطعة. قطع Bluetooth LE فقط لا تعمل بعد، لأن macOS لا يعطيها منفذًا تسلسليًا.</p>
+      <p>قطع Wi-Fi جديدة في 0.3.8: اتصل بشبكة القطعة أولًا، ثم اختر «قطعة Wi-Fi» من الإعدادات ← القطعة.</p>
+      <p>انظر <a href="#tested">التوافق</a>. قد ينبّهك FORScan أن قطعة ELM327 الرخيصة «غير موصى بها»، وقطعتنا قرأت وكتبت بلا مشاكل.</p>
+    </details>
+    <details>
+      <summary>يطلب FORScan تحويل مفتاح HS/MS</summary>
+      <p>هذا طبيعي في القطع ذات المفتاح اليدوي. حوّل المفتاح واضغط OK في FORScan. قطع مثل OBDLink EX تحوّل بنفسها.</p>
+    </details>
+    <details>
+      <summary>هل أحتاج ترخيص FORScan؟</summary>
+      <p>قراءة الأعطال تعمل بالترخيص المجاني Standard. تغيير الإعدادات يحتاج ترخيص Extended (تجربة مجانية لشهرين من forscan.org). المفتاح مرتبط برقم الجهاز (hardware ID)، فاطلب مفتاحًا للرقم الذي يعرضه FORScan على الماك. ضع المفتاح في صندوق الملفات في Plugd، ثم في FORScan افتح About ← Load key واختره من القرص <b>O:</b>.</p>
+    </details>
+    <details>
+      <summary>هل كتابة الإعدادات آمنة؟</summary>
+      <p>كتابة الإعدادات قد تعطّل وحدة إذا حدث خطأ. احفظ نسخة As-Built من كل وحدة أولًا، وأبقِ شاحن البطارية موصولًا، ولا تغيّر قيمة لا تفهمها. يمرّر Plugd أوامر FORScan كما هي ولا يغيّرها، لكن استخدامه على مسؤوليتك.</p>
+    </details>
+    <details>
+      <summary>هل يأتي FORScan مع Plugd؟</summary>
+      <p>لا. ينزّل Plugd المثبّت الرسمي من forscan.org على جهازك. مثبّت FORScan يتعطل داخل Wine حاليًا، فيفكّ Plugd المثبّت نفسه وينسخ ملفاته كما هي.</p>
+    </details>
+    <details>
+      <summary>هل يستمر في العمل مع إصدارات macOS القادمة؟</summary>
+      <p>يحتاج Wine إلى Rosetta لتشغيل FORScan. أعلنت Apple أن Rosetta تبقى متاحة بالكامل حتى macOS 27 ثم تصير محدودة. إذا عطّله إصدار قادم من macOS، فستجد ذلك مكتوبًا في صفحة GitHub.</p>
+    </details>
+  </div>
+</section>

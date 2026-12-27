@@ -93,7 +93,7 @@ struct SettingsPage: View {
                         Text("Wi-Fi adapter").tag(Settings.wifiChoice)
                     }
                     .labelsHidden()
-                    .fixedSize()
+                    .frame(maxWidth: 200, alignment: .trailing)
                 }
                 if adapterPort == Settings.wifiChoice {
                     row("Wi-Fi adapter address", ELM.tcpAddress(wifiAddress) == nil
@@ -114,7 +114,7 @@ struct SettingsPage: View {
                         Text(verbatim: "العربية").tag("ar")
                     }
                     .labelsHidden()
-                    .fixedSize()
+                    .frame(maxWidth: 200, alignment: .trailing)
                 }
                 // The menu bar item and Open at login need macOS 13.
                 if OS.modern {

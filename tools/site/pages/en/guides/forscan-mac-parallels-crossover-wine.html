@@ -1,0 +1,88 @@
+<title>FORScan on Mac: Plugd vs Parallels vs CrossOver vs Wine</title>
+<meta name="description" content="Four ways to run FORScan on a Mac, side by side: cost, setup, adapters and limits of Plugd, Parallels (a Windows VM), CrossOver and plain Wine.">
+<link rel="canonical" href="https://plugd.almoayyad.dev/guides/forscan-mac-parallels-crossover-wine.html">
+<link rel="alternate" hreflang="en" href="https://plugd.almoayyad.dev/guides/forscan-mac-parallels-crossover-wine.html">
+<link rel="alternate" hreflang="ar" href="https://plugd.almoayyad.dev/ar/guides/forscan-mac-parallels-crossover-wine.html">
+<link rel="alternate" hreflang="x-default" href="https://plugd.almoayyad.dev/guides/forscan-mac-parallels-crossover-wine.html">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://plugd.almoayyad.dev/guides/forscan-mac-parallels-crossover-wine.html">
+<meta property="og:title" content="FORScan on Mac: Plugd vs Parallels vs CrossOver vs Wine">
+<meta property="og:description" content="Four ways to run FORScan on a Mac, side by side: cost, setup, adapters and limits of Plugd, Parallels (a Windows VM), CrossOver and plain Wine.">
+<meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is Plugd just Wine?", "acceptedAnswer": {"@type": "Answer", "text": "Plugd uses Wine, the same base CrossOver is built on. It adds the setup, the adapter port mapping, the O: drive, backup checks, an engine code reader and live readings."}}, {"@type": "Question", "name": "Can I keep Parallels and use Plugd too?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, they are separate. Just don't open FORScan in both at once on the same adapter. Only one program can use the adapter at a time."}}, {"@type": "Question", "name": "Will my FORScan key from Windows or Parallels work in Plugd?", "acceptedAnswer": {"@type": "Answer", "text": "Only if the hardware ID matches, which it often won't. Check the hardware ID in FORScan's About page in Plugd and get a key for it. See the license guide."}}, {"@type": "Question", "name": "Which one is fastest to set up?", "acceptedAnswer": {"@type": "Answer", "text": "Plugd: download, click Set Up (about 2 minutes and 230 MB), plug in the adapter and click Open FORScan. Parallels takes longer because you install Windows first."}}, {"@type": "Question", "name": "Is Plugd made by FORScan or Ford?", "acceptedAnswer": {"@type": "Answer", "text": "No. Plugd is an independent, open source project. FORScan is made by Alexey Savin and has its own license."}}]}
+</script>
+<!-- body -->
+<header class="hero guide">
+    <p class="date">Updated December 2026</p>
+    <h1>Plugd vs Parallels vs CrossOver vs Wine for FORScan</h1>
+    <p class="answer">All four can run FORScan on a Mac. Parallels runs a full copy of Windows, so it handles the most hardware, but it costs money and needs a Windows license. CrossOver and plain Wine run FORScan without Windows. CrossOver is paid, and plain Wine needs Terminal work and registry edits for the adapter's port. Plugd is free and does the Wine setup and the port mapping for you, but it runs FORScan only and supports fewer adapter types.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download for Mac</a>
+      <a class="btn" href="./">All guides</a>
+    </div>
+    <p class="req">One download for Apple Silicon and Intel · macOS 12 or later · Free and open source</p>
+    <p class="req">With Homebrew: {{brew}}</p>
+  </header>
+<section>
+  <div class="wrap prose">
+    <h2>Side by side</h2>
+    <div class="table-wrap"><table><thead><tr><th></th><th>Plugd</th><th>Parallels</th><th>CrossOver</th><th>Wine by hand</th></tr></thead><tbody><tr><td>Cost</td><td>Free, open source</td><td>Paid</td><td>Paid, free trial</td><td>Free</td></tr><tr><td>Windows license</td><td>No</td><td>Yes</td><td>No</td><td>No</td></tr><tr><td>Setup</td><td>One Set Up button</td><td>Install Windows, then FORScan and adapter drivers</td><td>Install FORScan in a bottle</td><td>Terminal commands</td></tr><tr><td>USB adapter to COM port</td><td>Automatic, and again when the port changes</td><td>Pass the USB device to Windows; needs a Windows driver</td><td>By hand</td><td>By hand, in Wine's registry</td></tr><tr><td>Bluetooth Classic, Wi-Fi</td><td>Bluetooth works for some users, Wi-Fi is supported</td><td>Through Windows</td><td>By hand</td><td>By hand</td></tr><tr><td>J2534 tools</td><td>No</td><td>If the tool has a driver for that Windows</td><td>No</td><td>No</td></tr><tr><td>Other Windows apps</td><td>No, FORScan only</td><td>Yes</td><td>Yes</td><td>Yes</td></tr><tr><td>Disk space</td><td>About 1 GB</td><td>A full Windows install</td><td>Wine and FORScan</td><td>Wine and FORScan</td></tr></tbody></table></div>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>When each one fits</h2>
+    <ul>
+<li><b>Parallels or another virtual machine</b> fits if you already own it, or need J2534 tools or other Windows car software. On Apple Silicon it runs Windows for ARM, and some FORScan users report adapter driver trouble or having to change Windows' emulation setting for FORScan.</li>
+<li><b>CrossOver</b> fits if you already use it for other Windows apps. It is built on Wine, like Plugd. CodeWeavers keeps a FORScan page, and users share how to set up the COM port.</li>
+<li><b>Wine by hand</b> fits if you like Terminal and want full control.</li>
+<li><b>Plugd</b> fits if you want FORScan with a USB, Bluetooth Classic or Wi-Fi adapter, for free, without setting up Wine yourself.</li>
+<li>An old Windows laptop is also a fine answer if you have one.</li>
+</ul>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>What Plugd does on top of Wine</h2>
+    <ul>
+<li>Installs Rosetta on Apple Silicon and downloads Wine and the official FORScan installer.</li>
+<li>Unpacks FORScan's installer, which crashes inside Wine today, and copies its files unchanged.</li>
+<li>Finds your adapter, maps it to COM1, and maps it again when the port name changes.</li>
+<li>Shares a folder as drive O: for license keys and As-Built backups.</li>
+<li>Reads engine codes and shows live readings while FORScan is closed.</li>
+</ul>
+  </div>
+</section>
+<section id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <details>
+      <summary>Is Plugd just Wine?</summary>
+      <p>Plugd uses Wine, the same base CrossOver is built on. It adds the setup, the adapter port mapping, the O: drive, backup checks, an engine code reader and live readings.</p>
+    </details>
+    <details>
+      <summary>Can I keep Parallels and use Plugd too?</summary>
+      <p>Yes, they are separate. Just don't open FORScan in both at once on the same adapter. Only one program can use the adapter at a time.</p>
+    </details>
+    <details>
+      <summary>Will my FORScan key from Windows or Parallels work in Plugd?</summary>
+      <p>Only if the hardware ID matches, which it often won't. Check the hardware ID in FORScan's About page in Plugd and get a key for it. See <a href="forscan-license-mac.html">the license guide</a>.</p>
+    </details>
+    <details>
+      <summary>Which one is fastest to set up?</summary>
+      <p>Plugd: download, click Set Up (about 2 minutes and 230 MB), plug in the adapter and click Open FORScan. Parallels takes longer because you install Windows first.</p>
+    </details>
+    <details>
+      <summary>Is Plugd made by FORScan or Ford?</summary>
+      <p>No. Plugd is an independent, open source project. FORScan is made by Alexey Savin and has its own license.</p>
+    </details>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>More guides</h2>
+    <ul><li><a href="forscan-on-mac.html">How to run FORScan on a Mac</a></li><li><a href="forscan-mac-adapter.html">The best OBD adapter for FORScan on a Mac</a></li><li><a href="forscan-license-mac.html">FORScan's Extended license on a Mac</a></li><li><a href="forscan-enable-features-mac.html">Change your Ford's settings with FORScan on a Mac</a></li></ul>
+  </div>
+</section>

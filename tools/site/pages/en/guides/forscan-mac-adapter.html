@@ -1,0 +1,93 @@
+<title>Best OBD Adapter for FORScan on a Mac: USB, Bluetooth, Wi-Fi</title>
+<meta name="description" content="Which OBD2 adapters work with FORScan on a Mac: USB ELM327 and OBDLink EX, Bluetooth Classic vs Bluetooth LE, Wi-Fi, and why J2534 tools don't.">
+<link rel="canonical" href="https://plugd.almoayyad.dev/guides/forscan-mac-adapter.html">
+<link rel="alternate" hreflang="en" href="https://plugd.almoayyad.dev/guides/forscan-mac-adapter.html">
+<link rel="alternate" hreflang="ar" href="https://plugd.almoayyad.dev/ar/guides/forscan-mac-adapter.html">
+<link rel="alternate" hreflang="x-default" href="https://plugd.almoayyad.dev/guides/forscan-mac-adapter.html">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://plugd.almoayyad.dev/guides/forscan-mac-adapter.html">
+<meta property="og:title" content="Best OBD Adapter for FORScan on a Mac: USB, Bluetooth, Wi-Fi">
+<meta property="og:description" content="Which OBD2 adapters work with FORScan on a Mac: USB ELM327 and OBDLink EX, Bluetooth Classic vs Bluetooth LE, Wi-Fi, and why J2534 tools don't.">
+<meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does the OBDLink MX+ work on a Mac?", "acceptedAnswer": {"@type": "Answer", "text": "The MX+ is a Bluetooth Classic adapter, so macOS gives it a serial port after you pair it. Plugd supports it since 0.3.5."}}, {"@type": "Question", "name": "Why don't Bluetooth LE adapters work?", "acceptedAnswer": {"@type": "Answer", "text": "Many adapters sold for iPhone use only Bluetooth LE. macOS gives those no serial port, so Wine and FORScan have nothing to connect to."}}, {"@type": "Question", "name": "FORScan says my adapter is \"not recommended\"", "acceptedAnswer": {"@type": "Answer", "text": "FORScan warns about many cheap ELM327 clones. You can go on. Our CH340 adapter still read and wrote fine, but for writing settings a known adapter is the safer pick."}}, {"@type": "Question", "name": "FORScan asks me to flip the HS/MS switch", "acceptedAnswer": {"@type": "Answer", "text": "That's normal for adapters with a manual switch. Flip it and click OK in FORScan. Adapters like the OBDLink EX switch on their own."}}, {"@type": "Question", "name": "Can I use a J2534 tool like a VCM II?", "acceptedAnswer": {"@type": "Answer", "text": "Not with Plugd. J2534 tools need Windows drivers. For those, use a Windows PC or a Windows virtual machine."}}, {"@type": "Question", "name": "Does it work with my car?", "acceptedAnswer": {"@type": "Answer", "text": "FORScan itself works with Ford, Lincoln, Mercury and Mazda. Plugd's own engine codes and live readings work with any car with OBD-II, engine only."}}]}
+</script>
+<!-- body -->
+<header class="hero guide">
+    <p class="date">Updated December 2026</p>
+    <h1>The best OBD adapter for FORScan on a Mac</h1>
+    <p class="answer">On a Mac, a wired USB adapter is the safest choice for FORScan, more so if you plan to change settings. macOS shows it as a serial port, and Plugd maps it to COM1, the port FORScan expects. Bluetooth Classic adapters work for some users. Wi-Fi ones are supported too. Bluetooth LE only adapters and J2534 tools don't work with Plugd.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download for Mac</a>
+      <a class="btn" href="./">All guides</a>
+    </div>
+    <p class="req">One download for Apple Silicon and Intel · macOS 12 or later · Free and open source</p>
+    <p class="req">With Homebrew: {{brew}}</p>
+  </header>
+<section>
+  <div class="wrap prose">
+    <h2>What works</h2>
+    <div class="table-wrap"><table><thead><tr><th>Adapter</th><th>With Plugd</th></tr></thead><tbody><tr><td>USB ELM327 with CH340 chip</td><td><span class="ok">✓</span> Tested: reads and As-Built writes on a 2023 Ford Taurus</td></tr><tr><td>USB with FTDI chip, like the OBDLink EX</td><td><span class="ok">✓</span> Works for users (29 reports)</td></tr><tr><td>USB with CP210x, PL2303 or another chip</td><td>Plugd finds any USB serial port.</td></tr><tr><td>Bluetooth Classic, like the OBDLink MX+</td><td>Works for some users (4 reports)</td></tr><tr><td>Wi-Fi ELM327</td><td>Supported since 0.3.8</td></tr><tr><td>Bluetooth LE only</td><td>Not yet. macOS gives them no serial port</td></tr><tr><td>J2534 tools (VCM II, VXDIAG)</td><td>No. They need Windows drivers</td></tr></tbody></table></div><p>Tried an adapter that isn't in this list? Plugd asks once after FORScan connects, or <a href="https://github.com/lncch/Plugd/issues">open an issue</a>.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>What to look for</h2>
+    <ul>
+<li><b>MS-CAN access.</b> Many Ford comfort and body modules sit on a second, slower network called MS-CAN. Your adapter needs a manual HS/MS switch or automatic switching. Adapters like the OBDLink EX switch on their own.</li>
+<li><b>A known chip.</b> USB adapters use a chip such as CH340, FTDI, CP210x or PL2303. If macOS has no driver for yours, Plugd says so and links to the chip maker's driver.</li>
+<li><b>Wired for writing.</b> A cable can't drop out halfway through a write. Wireless adapters are fine for reading codes and live data.</li>
+<li><b>Quality.</b> Cheap ELM327 clones vary a lot. FORScan may warn that one is "not recommended". Ours read and wrote fine, but a known adapter lowers the risk when you write settings.</li>
+</ul>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>Connect each type</h2>
+    <ul class="rows"><li><h3>USB</h3><p>Plug the adapter into the Mac and the car. Plugd finds it and maps it to COM1. If you move it to another USB port, Plugd maps it again.</p></li><li><h3>Bluetooth Classic</h3><p>Pair it in System Settings → Bluetooth and plug it into the car. Click Connect on My car in Plugd. If Plugd doesn't find it, pick it in Settings → Adapter.</p></li><li><h3>Wi-Fi</h3><p>Join the adapter's Wi-Fi network. Pick "Wi-Fi adapter" in Plugd's Settings → Adapter. In FORScan, set the connection type to WiFi.</p></li></ul>
+  </div>
+</section>
+<section id="bluetooth-no-answer">
+  <div class="wrap prose">
+    <h2>Bluetooth adapter paired but not answering</h2>
+    <p>Plugd says the adapter "did not answer", or Connect goes back to "Bluetooth adapter paired". Try these in order.</p>
+    <ol class="rows"><li><h3>Wake the adapter</h3><p>Plug it into the car and turn the ignition on. Its light should come on. Many adapters sleep after a few minutes, even while paired.</p></li><li><h3>Restart Bluetooth</h3><p>Turn Bluetooth off and on from the menu bar. Then click Connect in Plugd within a minute. If your phone used this adapter before, turn the phone's Bluetooth off first.</p></li><li><h3>Look for two names</h3><p>Some adapters show up twice, like "IOS-Vlink" and "Android-Vlink". Remove both in System Settings → Bluetooth. Then pair the Android one. The PIN is usually 1234 or 0000.</p></li><li><h3>Pair again</h3><p>Remove the adapter in System Settings → Bluetooth. Unplug it from the car for 10 seconds, plug it back in, and pair it again. On an OBDLink MX+, press the button on the adapter first.</p></li></ol>
+    <p>Still not answering? <a href="https://github.com/lncch/Plugd/issues">Tell us on GitHub</a>. Add a screenshot of Plugd's Details and say what the adapter's light does.</p>
+  </div>
+</section>
+<section id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <details>
+      <summary>Does the OBDLink MX+ work on a Mac?</summary>
+      <p>The MX+ is a Bluetooth Classic adapter, so macOS gives it a serial port after you pair it. Plugd supports it since 0.3.5.</p>
+    </details>
+    <details>
+      <summary>Why don't Bluetooth LE adapters work?</summary>
+      <p>Many adapters sold for iPhone use only Bluetooth LE. macOS gives those no serial port, so Wine and FORScan have nothing to connect to.</p>
+    </details>
+    <details>
+      <summary>FORScan says my adapter is "not recommended"</summary>
+      <p>FORScan warns about many cheap ELM327 clones. You can go on. Our CH340 adapter still read and wrote fine, but for writing settings a known adapter is the safer pick.</p>
+    </details>
+    <details>
+      <summary>FORScan asks me to flip the HS/MS switch</summary>
+      <p>That's normal for adapters with a manual switch. Flip it and click OK in FORScan. Adapters like the OBDLink EX switch on their own.</p>
+    </details>
+    <details>
+      <summary>Can I use a J2534 tool like a VCM II?</summary>
+      <p>Not with Plugd. J2534 tools need Windows drivers. For those, use a Windows PC or a Windows virtual machine.</p>
+    </details>
+    <details>
+      <summary>Does it work with my car?</summary>
+      <p>FORScan itself works with Ford, Lincoln, Mercury and Mazda. Plugd's own engine codes and live readings work with any car with OBD-II, engine only.</p>
+    </details>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>More guides</h2>
+    <ul><li><a href="forscan-on-mac.html">How to run FORScan on a Mac</a></li><li><a href="forscan-mac-parallels-crossover-wine.html">Plugd vs Parallels vs CrossOver vs Wine for FORScan</a></li><li><a href="forscan-license-mac.html">FORScan's Extended license on a Mac</a></li><li><a href="forscan-enable-features-mac.html">Change your Ford's settings with FORScan on a Mac</a></li></ul>
+  </div>
+</section>

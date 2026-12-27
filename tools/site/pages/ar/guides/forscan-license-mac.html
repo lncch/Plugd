@@ -1,0 +1,77 @@
+<title>ترخيص FORScan Extended على الماك: رقم الجهاز والمفتاح</title>
+<meta name="description" content="كيف تحصل على مفتاح ترخيص FORScan Extended وتحمّله على الماك: التجربة المجانية، ورقم الجهاز الذي يعرضه FORScan داخل Wine، وتحميل المفتاح من القرص O:‎.">
+<link rel="canonical" href="https://plugd.almoayyad.dev/ar/guides/forscan-license-mac.html">
+<link rel="alternate" hreflang="en" href="https://plugd.almoayyad.dev/guides/forscan-license-mac.html">
+<link rel="alternate" hreflang="ar" href="https://plugd.almoayyad.dev/ar/guides/forscan-license-mac.html">
+<link rel="alternate" hreflang="x-default" href="https://plugd.almoayyad.dev/guides/forscan-license-mac.html">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:url" content="https://plugd.almoayyad.dev/ar/guides/forscan-license-mac.html">
+<meta property="og:title" content="ترخيص FORScan Extended على الماك: رقم الجهاز والمفتاح">
+<meta property="og:description" content="كيف تحصل على مفتاح ترخيص FORScan Extended وتحمّله على الماك: التجربة المجانية، ورقم الجهاز الذي يعرضه FORScan داخل Wine، وتحميل المفتاح من القرص O:‎.">
+<meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "هل FORScan مجاني على الماك؟", "acceptedAnswer": {"@type": "Answer", "text": "ترخيص Standard من FORScan مجاني ويقرأ الأعطال. أما ترخيص Extended لتغيير الإعدادات فمدفوع، مع تجربة مجانية لشهرين من forscan.org. و Plugd نفسه مجاني."}}, {"@type": "Question", "name": "هل أستطيع استخدام مفتاح جهاز ويندوز الخاص بي؟", "acceptedAnswer": {"@type": "Answer", "text": "المفتاح يعمل فقط لرقم الجهاز الذي صُنع له. افحص رقم الجهاز في صفحة About في FORScan على الماك. إذا كان مختلفًا، فاطلب مفتاحًا لرقم الماك."}}, {"@type": "Question", "name": "أين القرص O:‎ على الماك؟", "acceptedAnswer": {"@type": "Answer", "text": "القرص O:‎ هو مجلد Plugd في Documents. كل ما تسحبه إلى صندوق الملفات في Plugd يذهب إليه، وكل ما يحفظه FORScan على O: تجده فيه."}}, {"@type": "Question", "name": "هل أفقد الترخيص عند تحديث Plugd؟", "acceptedAnswer": {"@type": "Answer", "text": "لا. تحديث Plugd لا يلمس FORScan ولا مفتاحه. وإذا استخدمت الإعدادات ← إزالة Wine و FORScan، يبقى ملف المفتاح في Documents/Plugd. حمّله من جديد بعد التجهيز، وافحص رقم الجهاز أولًا."}}, {"@type": "Question", "name": "توقف المفتاح عن العمل", "acceptedAnswer": {"@type": "Answer", "text": "افحص رقم الجهاز في صفحة About في FORScan. إذا تغيّر، مثلًا على ماك جديد، فالمفتاح القديم لم يعد مناسبًا. يشرح موقع FORScan قواعده للمفاتيح الجديدة."}}]}
+</script>
+<!-- body -->
+<header class="hero guide">
+    <p class="date">آخر تحديث ديسمبر 2026</p>
+    <h1>ترخيص FORScan Extended على الماك</h1>
+    <p class="answer">يعمل ترخيص Extended من FORScan على الماك كما يعمل على ويندوز. المفتاح مرتبط برقم الجهاز (hardware ID) الذي يعرضه FORScan في صفحة About، فتحتاج مفتاحًا للرقم الظاهر على الماك، لا على جهاز ويندوز. تحصل على المفتاح من forscan.org، وفيه تجربة مجانية لشهرين. و Plugd ليس جزءًا من FORScan، ولا يبيع المفاتيح ولا يصنعها ولا يتجاوزها.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a>
+      <a class="btn" href="./">كل الأدلة</a>
+    </div>
+    <p class="req">تنزيل واحد لأجهزة Apple Silicon و Intel · نظام macOS 12 أو أحدث · مجاني ومفتوح المصدر</p>
+    <p class="req">عبر Homebrew: {{brew}}</p>
+  </header>
+<section>
+  <div class="wrap prose">
+    <h2>Standard أم Extended</h2>
+    <p>قراءة الأعطال تعمل بالترخيص المجاني Standard. أما تغيير الإعدادات، مثل قيم As-Built وضبط الوحدات، فيحتاج ترخيص Extended.</p>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>اطلب المفتاح وحمّله</h2>
+    <ol class="rows"><li><h3>اعرف رقم الجهاز</h3><p>افتح FORScan من Plugd. اضغط آخر أيقونة على اليسار (About). سجّل رقم الجهاز الظاهر هناك.</p></li><li><h3>اطلب مفتاحًا</h3><p>من <a href="https://forscan.org">forscan.org</a> اطلب التجربة المجانية أو ترخيص Extended مدفوعًا لرقم الجهاز هذا. ستحصل على ملف المفتاح.</p></li><li><h3>ضعه في Plugd</h3><p>اسحب ملف المفتاح إلى صندوق الملفات في Plugd. يراه FORScan على القرص O:‎.</p></li><li><h3>حمّله في FORScan</h3><p>في FORScan افتح About ← Load key واختر المفتاح من القرص O:‎. أغلق FORScan وافتحه من جديد إذا طلب ذلك.</p></li><li><h3>راقب التاريخ</h3><p>يعرض Plugd موعد انتهاء ترخيص Extended، حتى لا تنتهي التجربة في منتصف عملك.</p></li></ol>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>حافظ على خصوصية مفتاحك</h2>
+    <p>مفتاحك يعمل لرقم جهازك فقط، لكن لا تنشره ولا تنشر سجل FORScan على الإنترنت. وعندما ترسل بلاغًا عن مشكلة من Plugd، يحذف مفتاح الترخيص ورقم الجهاز ورقم الهيكل (VIN) أولًا.</p>
+  </div>
+</section>
+<section id="faq">
+  <div class="wrap">
+    <h2>أسئلة</h2>
+    <details>
+      <summary>هل FORScan مجاني على الماك؟</summary>
+      <p>ترخيص Standard من FORScan مجاني ويقرأ الأعطال. أما ترخيص Extended لتغيير الإعدادات فمدفوع، مع تجربة مجانية لشهرين من forscan.org. و Plugd نفسه مجاني.</p>
+    </details>
+    <details>
+      <summary>هل أستطيع استخدام مفتاح جهاز ويندوز الخاص بي؟</summary>
+      <p>المفتاح يعمل فقط لرقم الجهاز الذي صُنع له. افحص رقم الجهاز في صفحة About في FORScan على الماك. إذا كان مختلفًا، فاطلب مفتاحًا لرقم الماك.</p>
+    </details>
+    <details>
+      <summary>أين القرص O:‎ على الماك؟</summary>
+      <p>القرص O:‎ هو مجلد Plugd في Documents. كل ما تسحبه إلى صندوق الملفات في Plugd يذهب إليه، وكل ما يحفظه FORScan على O: تجده فيه.</p>
+    </details>
+    <details>
+      <summary>هل أفقد الترخيص عند تحديث Plugd؟</summary>
+      <p>لا. تحديث Plugd لا يلمس FORScan ولا مفتاحه. وإذا استخدمت الإعدادات ← إزالة Wine و FORScan، يبقى ملف المفتاح في Documents/Plugd. حمّله من جديد بعد التجهيز، وافحص رقم الجهاز أولًا.</p>
+    </details>
+    <details>
+      <summary>توقف المفتاح عن العمل</summary>
+      <p>افحص رقم الجهاز في صفحة About في FORScan. إذا تغيّر، مثلًا على ماك جديد، فالمفتاح القديم لم يعد مناسبًا. يشرح موقع FORScan قواعده للمفاتيح الجديدة.</p>
+    </details>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>أدلة أخرى</h2>
+    <ul><li><a href="forscan-on-mac.html">كيف تشغّل FORScan على الماك</a></li><li><a href="forscan-mac-adapter.html">أفضل قطعة OBD لبرنامج FORScan على الماك</a></li><li><a href="forscan-mac-parallels-crossover-wine.html">مقارنة Plugd و Parallels و CrossOver و Wine لبرنامج FORScan</a></li><li><a href="forscan-enable-features-mac.html">غيّر إعدادات سيارتك فورد عبر FORScan على الماك</a></li></ul>
+  </div>
+</section>

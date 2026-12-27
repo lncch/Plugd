@@ -1,0 +1,106 @@
+<title>Plugd: Run FORScan on Mac, free (no Windows, no VM)</title>
+<meta name="description" content="Run FORScan on a Mac (Apple Silicon or Intel). Free, no Windows, no virtual machine. Reads and As-Built writes tested on a real Ford.">
+<link rel="canonical" href="https://plugd.almoayyad.dev/">
+<link rel="alternate" hreflang="en" href="https://plugd.almoayyad.dev/">
+<link rel="alternate" hreflang="ar" href="https://plugd.almoayyad.dev/ar/">
+<link rel="alternate" hreflang="x-default" href="https://plugd.almoayyad.dev/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://plugd.almoayyad.dev/">
+<meta property="og:title" content="Plugd: Run FORScan on Mac, free">
+<meta property="og:description" content="One-click FORScan for Mac. Sets up Wine, finds your OBD adapter, opens FORScan. Free and open source.">
+<meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Plugd","description":"Runs FORScan, the Ford diagnostic tool, on a Mac with Wine. Free and open source.","url":"https://plugd.almoayyad.dev/","downloadUrl":"https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 12 or later","softwareVersion":"0.4.4","license":"https://www.gnu.org/licenses/gpl-3.0.html","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Almoayyad Abuljdail","url":"https://almoayyad.dev"}}
+</script>
+<!-- body -->
+<section id="tested">
+  <div class="wrap">
+    <h2 class="large">Works with</h2>
+    <span class="pill"><b>●</b> Reads and As-Built writes tested on a real Ford</span>
+    <p class="lead">The first table lists real tests. Tried it on your car? Plugd asks once after FORScan connects, or open an issue on GitHub.</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Car</th><th>Adapter</th><th>Reads</th><th>Writes</th><th>Readings and codes</th><th>Date</th></tr></thead>
+      <tbody>
+        <tr>
+          <td data-th="Car">2023 Ford Taurus, Middle East<br><span class="dim">Mondeo EVOS, 2.0L EcoBoost</span></td>
+          <td data-th="Adapter">ELM327 v1.5 (CH340), manual HS/MS switch</td>
+          <td data-th="Reads"><span class="ok">✓</span> 22+ modules</td>
+          <td data-th="Writes"><span class="ok">✓</span> features added, confirmed in the car</td>
+          <td data-th="Readings and codes"><span class="ok">✓</span> live readings, codes read, hands off to FORScan</td>
+          <td data-th="Date">Oct 2026</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+{{cars}}
+    <h3>Cars</h3>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>What</th><th>Which cars</th></tr></thead>
+      <tbody>
+        <tr><td>FORScan (settings, all modules)</td><td>Ford, Lincoln, Mercury, Mazda</td></tr>
+        <tr><td>Engine codes and Live readings</td><td>Any car with OBD-II (petrol cars from about 2001). Engine only, not ABS or body.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <h3>Adapters</h3>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Adapter</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>USB ELM327 with CH340 chip</td><td><span class="ok">✓</span> Tested, and works for users (10 reports)</td></tr>
+        <tr><td>USB with FTDI chip, like the OBDLink EX</td><td><span class="ok">✓</span> Works for users (29 reports)</td></tr>
+        <tr><td>USB with CP210x, PL2303 or another chip</td><td>Plugd finds any USB serial port.</td></tr>
+        <tr><td>Wi-Fi ELM327</td><td>New in 0.3.8: pick "Wi-Fi adapter" in Settings.</td></tr>
+        <tr><td>Bluetooth Classic, like the OBDLink MX+</td><td>Works for some users (4 reports: B-Max, Escape/Kuga 2017, Fiesta 2006, Mustang 2017)</td></tr>
+        <tr><td>Bluetooth LE only</td><td>Not yet: macOS gives them no serial port</td></tr>
+        <tr><td>J2534 tools (VCM II, VXDIAG)</td><td>No, they need Windows drivers</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <h2 class="large">FAQ</h2>
+    <details>
+      <summary>macOS says the app "cannot be opened"</summary>
+      <p>Download the latest version. Since 0.3.4, Plugd is notarized by Apple and opens like any other app.</p>
+      <p>Versions before 0.3.4 weren't notarized. To open one of those: open System Settings → Privacy &amp; Security, scroll down and click <b>Open Anyway</b> next to Plugd.</p>
+    </details>
+    <details>
+      <summary>How do I update Plugd?</summary>
+      <p>From 0.3.5 on, Plugd checks for a new version when it opens and once a day. When one is out, click <b>Update</b> and Plugd installs it and reopens. Each update is signed, and Plugd refuses one that isn't.</p>
+      <p>On 0.3.4 or older, download the latest version once and drag it into Applications. After that, updates are one click.</p>
+    </details>
+    <details id="adapters">
+      <summary>Which adapters work?</summary>
+      <p>USB adapters that show up as a serial port: ELM327 clones with CH340, FTDI, CP210x or PL2303 chips, OBDLink EX, vLinker FS USB. Plugd finds any USB serial port.</p>
+      <p>Bluetooth Classic adapters, like the OBDLink MX+, work for some users. Four reports so far: B-Max, Escape/Kuga 2017, Fiesta 2006 and Mustang 2017. Pair it in System Settings → Bluetooth, plug it into the car, then click <b>Connect</b> on My car in Plugd. If Plugd doesn't find it, pick it in Settings → Adapter. Bluetooth LE only adapters are not supported yet, because macOS gives them no serial port.</p>
+      <p>See <a href="#tested">Works with</a>. FORScan may warn that a cheap ELM327 is "not recommended"; ours still read and wrote fine.</p>
+    </details>
+    <details>
+      <summary>FORScan asks me to flip the HS/MS switch</summary>
+      <p>That's normal for adapters with a manual switch. Flip it and click OK in FORScan. Adapters like the OBDLink EX switch on their own.</p>
+    </details>
+    <details>
+      <summary>Do I need a FORScan license?</summary>
+      <p>Reading codes works with the free Standard license. Changing settings needs the Extended license (a free 2-month trial at forscan.org). The key is tied to the computer's hardware ID, so get a key for the hardware ID FORScan shows on your Mac. Drop the key into Plugd's Files box, then in FORScan open About → Load key and pick it from drive <b>O:</b>.</p>
+    </details>
+    <details>
+      <summary>Is it safe to write settings?</summary>
+      <p>Writing settings can break a module if it goes wrong. Save a backup of each module's As-Built data first, keep a battery charger on, and don't change values you don't understand. Plugd passes FORScan's commands through and doesn't change them, but you use it at your own risk.</p>
+    </details>
+    <details>
+      <summary>Does Plugd include FORScan?</summary>
+      <p>No. Plugd downloads the official installer from forscan.org on your Mac. FORScan's installer crashes inside Wine today, so Plugd unpacks that same installer and copies its files unchanged.</p>
+    </details>
+    <details>
+      <summary>Will it keep working on future macOS versions?</summary>
+      <p>Wine needs Rosetta to run FORScan. Apple has said Rosetta stays fully available through macOS 27 and is limited after that. If a future macOS breaks it, the GitHub page will say so.</p>
+    </details>
+  </div>
+</section>

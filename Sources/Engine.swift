@@ -108,6 +108,16 @@ final class Engine: ObservableObject {
     @Published var backupCars = UserDefaults.standard.dictionary(forKey: "backupCars") as? [String: String] ?? [:] {
         didSet { UserDefaults.standard.set(backupCars, forKey: "backupCars") }
     }
+    /// The cars FORScan has connected to, and the one shown on My car.
+    @Published var cars = UserDefaults.standard.data(forKey: "cars").flatMap { try? JSONDecoder().decode([Car].self, from: $0) } ?? [] {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(cars), forKey: "cars") }
+    }
+    @Published var carID = UserDefaults.standard.string(forKey: "carID") {
+        didSet { UserDefaults.standard.set(carID, forKey: "carID") }
+    }
+    /// How far findCars() has read FORScan's log.
+    var carLogRead: UInt64 = 0
+    var findingCars = false
     /// A real car has been connected once: Home then hides the "How to connect" card.
     @Published var hasConnected = UserDefaults.standard.bool(forKey: "hasConnected") {
         didSet { UserDefaults.standard.set(hasConnected, forKey: "hasConnected") }
@@ -398,6 +408,7 @@ final class Engine: ObservableObject {
 
     /// Sets `hasConnected` once FORScan's log shows a real car, or a backup was saved from one. Reads the log off the main thread.
     func checkConnected() {
+        findCars()
         if hasConnected { return }
         // A label ending in "*" is FORScan's demo car (0.4.0 saved it): it does not count.
         if backupCars.values.contains(where: { !$0.hasSuffix("*") }) { hasConnected = true; return }

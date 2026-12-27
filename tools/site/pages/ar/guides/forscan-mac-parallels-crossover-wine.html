@@ -1,0 +1,89 @@
+<title>FORScan على الماك: مقارنة Plugd و Parallels و CrossOver و Wine</title>
+<meta name="description" content="أربع طرق لتشغيل FORScan على الماك جنبًا إلى جنب: التكلفة والتجهيز والقطع والحدود في Plugd و Parallels (ويندوز وهمي) و CrossOver و Wine.">
+<link rel="canonical" href="https://plugd.almoayyad.dev/ar/guides/forscan-mac-parallels-crossover-wine.html">
+<link rel="alternate" hreflang="en" href="https://plugd.almoayyad.dev/guides/forscan-mac-parallels-crossover-wine.html">
+<link rel="alternate" hreflang="ar" href="https://plugd.almoayyad.dev/ar/guides/forscan-mac-parallels-crossover-wine.html">
+<link rel="alternate" hreflang="x-default" href="https://plugd.almoayyad.dev/guides/forscan-mac-parallels-crossover-wine.html">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:url" content="https://plugd.almoayyad.dev/ar/guides/forscan-mac-parallels-crossover-wine.html">
+<meta property="og:title" content="FORScan على الماك: مقارنة Plugd و Parallels و CrossOver و Wine">
+<meta property="og:description" content="أربع طرق لتشغيل FORScan على الماك جنبًا إلى جنب: التكلفة والتجهيز والقطع والحدود في Plugd و Parallels (ويندوز وهمي) و CrossOver و Wine.">
+<meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "هل Plugd مجرد Wine؟", "acceptedAnswer": {"@type": "Answer", "text": "يستخدم Plugd برنامج Wine، وهو الأساس نفسه الذي بُني عليه CrossOver. ويضيف التجهيز، وربط منفذ القطعة، والقرص O:‎، والتحقق من النسخ الاحتياطية، وقارئ أعطال المحرك، وعدادات مباشرة."}}, {"@type": "Question", "name": "هل أستطيع إبقاء Parallels واستخدام Plugd أيضًا؟", "acceptedAnswer": {"@type": "Answer", "text": "نعم، هما منفصلان. فقط لا تفتح FORScan في الاثنين معًا على القطعة نفسها. برنامج واحد فقط يستطيع استخدام القطعة في الوقت نفسه."}}, {"@type": "Question", "name": "هل يعمل مفتاح FORScan من ويندوز أو Parallels في Plugd؟", "acceptedAnswer": {"@type": "Answer", "text": "فقط إذا تطابق رقم الجهاز (hardware ID)، وغالبًا لا يتطابق. افحص رقم الجهاز في صفحة About في FORScan داخل Plugd واطلب مفتاحًا له. انظر دليل الترخيص."}}, {"@type": "Question", "name": "أي طريقة أسرع في التجهيز؟", "acceptedAnswer": {"@type": "Answer", "text": "Plugd: نزّله، واضغط تجهيز (دقيقتان تقريبًا ونحو 230 ميغابايت)، ووصّل القطعة، واضغط افتح FORScan. يستغرق Parallels وقتًا أطول لأنك تثبّت ويندوز أولًا."}}, {"@type": "Question", "name": "هل Plugd من صنع FORScan أو فورد؟", "acceptedAnswer": {"@type": "Answer", "text": "لا. Plugd مشروع مستقل ومفتوح المصدر. و FORScan من تطوير Alexey Savin وله ترخيصه الخاص."}}]}
+</script>
+<!-- body -->
+<header class="hero guide">
+    <p class="date">آخر تحديث ديسمبر 2026</p>
+    <h1>مقارنة Plugd و Parallels و CrossOver و Wine لبرنامج FORScan</h1>
+    <p class="answer">الطرق الأربع كلها تشغّل FORScan على الماك. يشغّل Parallels نسخة كاملة من ويندوز، فيتعامل مع أكثر الأجهزة، لكنه مدفوع ويحتاج ترخيص ويندوز. أما CrossOver و Wine فيشغّلان FORScan بدون ويندوز. CrossOver مدفوع، و Wine وحده يحتاج أوامر في Terminal وتعديلات في السجل لمنفذ القطعة. و Plugd مجاني ويجهّز Wine ويربط المنفذ بدلًا عنك، لكنه يشغّل FORScan فقط ويدعم أنواعًا أقل من القطع.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a>
+      <a class="btn" href="./">كل الأدلة</a>
+    </div>
+    <p class="req">تنزيل واحد لأجهزة Apple Silicon و Intel · نظام macOS 12 أو أحدث · مجاني ومفتوح المصدر</p>
+    <p class="req">عبر Homebrew: {{brew}}</p>
+  </header>
+<section>
+  <div class="wrap prose">
+    <h2>جنبًا إلى جنب</h2>
+    <div class="table-wrap"><table><thead><tr><th></th><th>Plugd</th><th>Parallels</th><th>CrossOver</th><th>Wine يدويًا</th></tr></thead><tbody><tr><td>التكلفة</td><td>مجاني ومفتوح المصدر</td><td>مدفوع</td><td>مدفوع، مع تجربة مجانية</td><td>مجاني</td></tr><tr><td>ترخيص ويندوز</td><td>لا</td><td>نعم</td><td>لا</td><td>لا</td></tr><tr><td>التجهيز</td><td>زر تجهيز واحد</td><td>تثبيت ويندوز ثم FORScan وتعريفات القطعة</td><td>تثبيت FORScan في bottle</td><td>أوامر في Terminal</td></tr><tr><td>ربط قطعة USB بمنفذ COM</td><td>تلقائي، ومن جديد عند تغيّر المنفذ</td><td>تمرير جهاز USB إلى ويندوز، ويحتاج تعريف ويندوز</td><td>يدويًا</td><td>يدويًا في سجل Wine</td></tr><tr><td>Bluetooth Classic و Wi-Fi</td><td>تعمل Bluetooth مع بعض المستخدمين، و Wi-Fi مدعومة</td><td>عبر ويندوز</td><td>يدويًا</td><td>يدويًا</td></tr><tr><td>أجهزة J2534</td><td>لا</td><td>إذا كان للجهاز تعريف لنسخة ويندوز تلك</td><td>لا</td><td>لا</td></tr><tr><td>برامج ويندوز أخرى</td><td>لا، FORScan فقط</td><td>نعم</td><td>نعم</td><td>نعم</td></tr><tr><td>المساحة</td><td>نحو 1 غيغابايت</td><td>تثبيت ويندوز كامل</td><td>Wine و FORScan</td><td>Wine و FORScan</td></tr></tbody></table></div>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>متى تناسبك كل طريقة</h2>
+    <ul>
+<li><b>Parallels أو أي نظام وهمي آخر</b> يناسبك إذا كان عندك أصلًا، أو تحتاج أجهزة J2534 أو برامج سيارات أخرى لويندوز. على Apple Silicon يعمل بنسخة ويندوز ARM، ويذكر بعض مستخدمي FORScan مشاكل في تعريفات القطع أو حاجتهم إلى تغيير ضبط المحاكاة في ويندوز لبرنامج FORScan.</li>
+<li><b>CrossOver</b> يناسبك إذا كنت تستخدمه لبرامج ويندوز أخرى. وهو مبني على Wine مثل Plugd. لدى CodeWeavers صفحة خاصة بـ FORScan، ويتبادل المستخدمون طريقة ضبط منفذ COM.</li>
+<li><b>Wine يدويًا</b> يناسبك إذا كنت تحب Terminal وتريد التحكم الكامل.</li>
+<li><b>Plugd</b> يناسبك إذا أردت FORScan مع قطعة USB أو Bluetooth Classic أو Wi-Fi، مجانًا، بدون تجهيز Wine بنفسك.</li>
+<li>وجهاز ويندوز قديم حل جيد أيضًا إذا كان عندك واحد.</li>
+</ul>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>ما يضيفه Plugd فوق Wine</h2>
+    <ul>
+<li>يثبّت Rosetta على Apple Silicon، وينزّل Wine ومثبّت FORScan الرسمي.</li>
+<li>يفكّ مثبّت FORScan، الذي يتعطل داخل Wine حاليًا، وينسخ ملفاته كما هي.</li>
+<li>يجد القطعة ويربطها بالمنفذ COM1، ويعيد الربط عند تغيّر اسم المنفذ.</li>
+<li>يشارك مجلدًا كالقرص O:‎ لمفاتيح الترخيص ونسخ As-Built.</li>
+<li>يقرأ أعطال المحرك ويعرض عدادات مباشرة و FORScan مغلق.</li>
+</ul>
+  </div>
+</section>
+<section id="faq">
+  <div class="wrap">
+    <h2>أسئلة</h2>
+    <details>
+      <summary>هل Plugd مجرد Wine؟</summary>
+      <p>يستخدم Plugd برنامج Wine، وهو الأساس نفسه الذي بُني عليه CrossOver. ويضيف التجهيز، وربط منفذ القطعة، والقرص O:‎، والتحقق من النسخ الاحتياطية، وقارئ أعطال المحرك، وعدادات مباشرة.</p>
+    </details>
+    <details>
+      <summary>هل أستطيع إبقاء Parallels واستخدام Plugd أيضًا؟</summary>
+      <p>نعم، هما منفصلان. فقط لا تفتح FORScan في الاثنين معًا على القطعة نفسها. برنامج واحد فقط يستطيع استخدام القطعة في الوقت نفسه.</p>
+    </details>
+    <details>
+      <summary>هل يعمل مفتاح FORScan من ويندوز أو Parallels في Plugd؟</summary>
+      <p>فقط إذا تطابق رقم الجهاز (hardware ID)، وغالبًا لا يتطابق. افحص رقم الجهاز في صفحة About في FORScan داخل Plugd واطلب مفتاحًا له. انظر <a href="forscan-license-mac.html">دليل الترخيص</a>.</p>
+    </details>
+    <details>
+      <summary>أي طريقة أسرع في التجهيز؟</summary>
+      <p>Plugd: نزّله، واضغط تجهيز (دقيقتان تقريبًا ونحو 230 ميغابايت)، ووصّل القطعة، واضغط افتح FORScan. يستغرق Parallels وقتًا أطول لأنك تثبّت ويندوز أولًا.</p>
+    </details>
+    <details>
+      <summary>هل Plugd من صنع FORScan أو فورد؟</summary>
+      <p>لا. Plugd مشروع مستقل ومفتوح المصدر. و FORScan من تطوير Alexey Savin وله ترخيصه الخاص.</p>
+    </details>
+  </div>
+</section>
+<section>
+  <div class="wrap prose">
+    <h2>أدلة أخرى</h2>
+    <ul><li><a href="forscan-on-mac.html">كيف تشغّل FORScan على الماك</a></li><li><a href="forscan-mac-adapter.html">أفضل قطعة OBD لبرنامج FORScan على الماك</a></li><li><a href="forscan-license-mac.html">ترخيص FORScan Extended على الماك</a></li><li><a href="forscan-enable-features-mac.html">غيّر إعدادات سيارتك فورد عبر FORScan على الماك</a></li></ul>
+  </div>
+</section>

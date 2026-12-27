@@ -20,6 +20,8 @@ extension Engine {
                 let pids = ELM.pids.filter { ids.contains($0.id) }
                 guard !pids.isEmpty else { return "No supported readings found." }
                 await MainActor.run { self.liveSupported = pids.map(\.id) }
+                let vin = e.vin()
+                await MainActor.run { self.recognize(vin: vin) }
                 var misses = 0
                 while !Task.isCancelled {
                     var got = false
@@ -118,45 +120,46 @@ struct DashboardPage: View {
     @State private var stopped = false
 
     var body: some View {
-        HStack(spacing: 14) {
-            if engine.liveTask != nil {
-                Button { stopped = true; Task { await engine.stopLive() } } label: { Label("Stop", systemImage: "stop.fill") }
-                    .buttonStyle(SoftButtonStyle(large: true))
-                if engine.liveSupported == nil {
-                    ProgressView().controlSize(.small)
-                    Text("Finding the car… up to 15 seconds.").foregroundStyle(Theme.soft)
-                } else {
-                    if let since = engine.recordingSince {
-                        Button { engine.stopRecording() } label: { Label("Stop Recording", systemImage: "stop.circle") }
-                            .buttonStyle(SoftButtonStyle(large: true))
-                        Text(since, style: .timer).font(.title3.monospacedDigit()).foregroundStyle(Theme.bad)
-                    } else {
-                        Button { engine.startRecording() } label: { Label("Record", systemImage: "record.circle") }
-                            .buttonStyle(SoftButtonStyle(large: true))
-                            .help("Saves every reading to a CSV file you can open in Numbers or Excel.")
-                    }
-                    Spacer()
-                    Circle().fill(Theme.lamp).frame(width: 9, height: 9)
-                    Text("Live").fontWeight(.semibold)
-                }
-            } else {
-                Button { stopped = false; engine.startLive() } label: { Label("Start", systemImage: "play.fill") }
-                    .buttonStyle(BrandButtonStyle(large: true))
-                    .disabled(!engine.canUseAdapter)
+        PageFrame(.dashboard) { actions } content: {
+            if engine.liveTask == nil {
                 Text(LocalizedStringKey(hint)).font(.system(size: 14)).foregroundStyle(engine.liveError == nil ? Theme.soft : Theme.warn)
                     .fixedSize(horizontal: false, vertical: true)
+            } else if engine.liveSupported == nil {
+                HStack(spacing: 10) {
+                    ProgressView().controlSize(.small)
+                    Text("Finding the car… up to 15 seconds.").foregroundStyle(Theme.soft)
+                }
+            }
+            Gauges(readings: engine.readings, ids: engine.liveSupported ?? [])
+            if engine.liveSupported != nil {
+                Text("Only the readings your car reports are shown. Oil life and the odometer need Ford-only requests; they come later.")
+                    .font(.callout).foregroundStyle(Theme.soft)
             }
         }
-        Gauges(readings: engine.readings, ids: engine.liveSupported ?? [])
-        if engine.liveSupported != nil {
-            Text("Only the readings your car reports are shown. Oil life and the odometer need Ford-only requests; they come later.")
-                .font(.callout).foregroundStyle(Theme.soft)
-        }
         // Starts by itself once the adapter is free (the window reads its version first). Stop and errors stay stopped.
-        Color.clear.frame(height: 0).task(id: engine.canUseAdapter) {
+        .task(id: engine.canUseAdapter) {
             if engine.canUseAdapter, !stopped, engine.liveError == nil { engine.startLive() }
         }
         .onDisappear { Task { await engine.stopLive() } }
+    }
+
+    @ViewBuilder private var actions: some View {
+        if engine.liveTask != nil {
+            if engine.liveSupported != nil {
+                if let since = engine.recordingSince {
+                    Text(since, style: .timer).font(.body.monospacedDigit()).foregroundStyle(Theme.bad)
+                    Button { engine.stopRecording() } label: { Label("Stop Recording", systemImage: "stop.circle") }
+                } else {
+                    Button { engine.startRecording() } label: { Label("Record", systemImage: "record.circle") }
+                        .help("Saves every reading to a CSV file you can open in Numbers or Excel.")
+                }
+            }
+            Button { stopped = true; Task { await engine.stopLive() } } label: { Label("Stop", systemImage: "stop.fill") }
+        } else {
+            Button { stopped = false; engine.startLive() } label: { Label("Start", systemImage: "play.fill") }
+                .buttonStyle(BrandButtonStyle())
+                .disabled(!engine.canUseAdapter)
+        }
     }
 
     private var hint: String {
@@ -190,7 +193,9 @@ private struct Gauges: View {
                 }
             }
             .environment(\.layoutDirection, .leftToRight)   // dials turn the same way in every language
-            let rest = ELM.pids.filter { p in ids.contains(p.id) && !Self.dials.contains { $0.id == p.id } }
+            // Before the car answers, the first six wait with a dash.
+            let small = ELM.pids.filter { p in !Self.dials.contains { $0.id == p.id } }
+            let rest = ids.isEmpty ? Array(small.prefix(6)) : small.filter { ids.contains($0.id) }
             if !rest.isEmpty {
                 LazyVGrid(columns: columns, spacing: 0) {
                     ForEach(rest, id: \.id) { pid in

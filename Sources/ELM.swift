@@ -341,13 +341,13 @@ struct ELM {
 
     /// Reads stored (mode 03) and pending (mode 07) OBD-II codes. Only emission-related modules answer these.
     /// With a stored code, also reads its freeze frame. Always reads the self-checks.
-    static func readCodes(_ path: String) -> (codes: Codes, freeze: Freeze?, readiness: Readiness?) {
-        guard let e = open(path) else { return (.failed("The adapter did not answer. Unplug it and plug it back in."), nil, nil) }
+    static func readCodes(_ path: String) -> (codes: Codes, freeze: Freeze?, readiness: Readiness?, vin: String?) {
+        guard let e = open(path) else { return (.failed("The adapter did not answer. Unplug it and plug it back in."), nil, nil, nil) }
         defer { e.close() }
         _ = e.send("ATSP0")
         // The first request makes the adapter search for the car's protocol; that can take 10 s.
         guard e.send("0100", timeout: 15).contains("41 00") else {
-            return (.failed("No answer from the car. Turn the ignition on and set the adapter switch to HS."), nil, nil)
+            return (.failed("No answer from the car. Turn the ignition on and set the adapter switch to HS."), nil, nil, nil)
         }
         let proto = e.send("ATDPN").elmLines.first ?? ""
         let can = "6789ABC".contains(proto.uppercased().last ?? "0")
@@ -355,14 +355,14 @@ struct ELM {
         let storedRaw = e.send("03", timeout: 5)
         let pendingRaw = e.send("07", timeout: 5)
         _ = e.send("ATH0")
-        if let err = DTC.errorMessage(storedRaw) { return (.failed(err), nil, nil) }
+        if let err = DTC.errorMessage(storedRaw) { return (.failed(err), nil, nil, nil) }
         // Part of a long reply never arrived: showing the codes that did would hide the others.
-        if can, DTC.cutShort(storedRaw) { return (.failed("The adapter cut the reply short. Try again."), nil, nil) }
+        if can, DTC.cutShort(storedRaw) { return (.failed("The adapter cut the reply short. Try again."), nil, nil, nil) }
         let stored = DTC.parse(storedRaw, mode: 0x43, can: can)
         // A car that rejects the pending request still has its stored codes: show those, with no pending ones.
         let pending = DTC.errorMessage(pendingRaw) == nil && !(can && DTC.cutShort(pendingRaw)) ? DTC.parse(pendingRaw, mode: 0x47, can: can) : []
         let readiness = Readiness.best(e.send("0101", timeout: 3))
-        return (.ok(stored: stored, pending: pending), stored.isEmpty ? nil : e.freezeFrame(), readiness)
+        return (.ok(stored: stored, pending: pending), stored.isEmpty ? nil : e.freezeFrame(), readiness, e.vin())
     }
 
     /// Clears the engine's stored codes and freeze frame (mode 04). Returns what went wrong, or nil.

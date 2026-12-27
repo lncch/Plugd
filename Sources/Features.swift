@@ -95,10 +95,13 @@ extension Engine {
         freeze = nil
         readiness = nil
         let log = forscanLog()
-        let (result, frame, ready, car) = await Task.detached {
+        let known = cars
+        let (result, frame, ready, car, vin) = await Task.detached {
             let r = ELM.readCodes(port)
-            let car = log.flatMap { try? Data(contentsOf: $0) }.flatMap { Engine.carLabel(log: String(decoding: $0, as: UTF8.self)) }
-            return (r.codes, r.freeze, r.readiness, car)
+            var car = log.flatMap { try? Data(contentsOf: $0) }.flatMap { Engine.carLabel(log: String(decoding: $0, as: UTF8.self)) }
+            // The car's own VIN beats FORScan's last car: this may be another one.
+            if let vin = r.vin { car = Engine.known(vin: vin, in: known)?.id }
+            return (r.codes, r.freeze, r.readiness, car, r.vin)
         }.value
         // The adapter was unplugged or changed meanwhile: drop the answer, and don't leave "checking" up.
         guard self.port == port else { if codes == .checking { codes = nil }; return }
@@ -106,6 +109,7 @@ extension Engine {
         freeze = frame
         readiness = ready
         codesCar = car
+        recognize(vin: vin)
         codesCheckedAt = Date()
         switch result {
         case .ok(let s, let p):

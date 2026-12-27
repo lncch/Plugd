@@ -7,6 +7,9 @@ enum Theme {
     static let side = color(0xF2EEE6, 0x271E18)
     static let panel = color(0xF2EEE6, 0x2B221C)
     static let sheet = color(0xFBF9F5, 0x2A211B)
+    /// Where the car stands on Home, and the floor under it.
+    static let stage = color(0xE9E0D1, 0x2A2019), ground = color(0xDCD0BC, 0x211913)
+    static let headlight = Color(red: 1, green: 0.8, blue: 0.42)
     static let ink = color(0x3A2618, 0xEDE8DC)
     static let soft = color(0x6F5E51, 0xB8ADA0)
     static let line = color(0xE1DACE, 0x3E332B)
@@ -129,6 +132,8 @@ extension Animation {
     static var press: Animation? { still ? nil : .easeOut(duration: 0.12) }
     /// The cable joining up, the one slow movement in the app.
     static var join: Animation? { still ? nil : .timingCurve(0.65, 0, 0.35, 1, duration: 0.55) }
+    /// The dust cover coming off, once Plugd knows the car.
+    static var uncover: Animation? { still ? nil : .timingCurve(0.65, 0, 0.35, 1, duration: 0.7) }
     /// The headlights and the check mark, once the cable has reached the Mac.
     static var lights: Animation? { plugd?.delay(0.8) }
 }
