@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Builds the website in docs/ from tools/site/: python3 tools/site/build.py
-Texts of the home page are in home.py, every other text in pages/.
-The "Reported by Plugd users" table that tools/cars.py writes into docs/ is kept."""
+Texts of the home page are in home.py, every other text in pages/."""
 import hashlib, os, re
 from home import HOME, FRAME
 
@@ -43,12 +42,11 @@ def footer(t, lang, path, up):
   <div class="wrap small">{"".join(f"<p>{x}</p>" for x in t["credits"])}</div>
 </footer>'''
 
-def home(t, f, tested_faq):
+def home(t, f, faq):
     img = lambda n, a: f'<img class="shot" src="{{{{up}}}}img/{f["img"]}{n}.png?v=0.5.0" width="1760" height="1224" alt="{a}" loading="lazy">'
     photo = lambda n, w, h, a="", cls="", late=False: f'<img src="{{{{up}}}}img/{n}.webp?v=0.5.0" width="{w}" height="{h}" alt="{a}"{f" class={chr(34)}{cls}{chr(34)}" if cls else ""}{" loading=lazy" if late else ""}>'
     # phones get their own photo, taller, with the laptop in front of the car
     tall = lambda n, *a: f'<picture><source media="(max-width: 700px)" srcset="{{{{up}}}}img/{f["img"]}{n}-tall.webp?v=0.5.0">{photo(f["img"] + n, 2400, 1350, *a)}</picture>'
-    tested, faq = tested_faq.split("\n\n", 1)
     return f'''<div class="hero-photo dark">
   <div class="wrap intro">
     <h1>{t["h1"]}</h1>
@@ -83,8 +81,6 @@ def home(t, f, tested_faq):
   <dl class="feats">{"".join(f"<div><dt>{a}</dt><dd>{b}</dd></div>" for a, b in t["feats"])}</dl>
 </div></section>
 
-{tested}
-
 {faq.strip()}
 
 <section class="end dark"><div class="wrap">
@@ -107,8 +103,7 @@ def build():
             up = "../" * (path.count("/") + (lang == "ar"))
             out = os.path.join(DOCS, "ar" if lang == "ar" else "", path)
             if path == "index.html":
-                kept = re.search(r"<!-- cars:start -->.*?<!-- cars:end -->", read(out), re.S) if os.path.exists(out) else None
-                body = home(HOME[lang], f, body).replace("{{cars}}", kept[0] if kept else "<!-- cars:start --><!-- cars:end -->").replace("{{up}}", up)
+                body = home(HOME[lang], f, body).replace("{{up}}", up)
             kind = "home" if path == "index.html" else "guide" if path.startswith("guides/") else "legal"
             if kind == "legal": body = f'<div class="wrap prose">\n{body}</div>\n'
             fonts = "" if lang == "ar" else ('<link rel="preconnect" href="https://fonts.googleapis.com">\n<link href="https://fonts.googleapis.com/css2?'
@@ -120,7 +115,7 @@ def build():
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0B0B0B">
-{head}<link rel="icon" href="{up}img/icon.png?v=0.3.2">
+{head}<link rel="icon" href="{up}img/icon.png?v=0.5.0">
 {fonts}<link rel="stylesheet" href="{up}site.css?v={ver}">
 <script src="{up}site.js?v={ver}" defer></script>
 </head>

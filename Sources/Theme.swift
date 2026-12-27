@@ -94,13 +94,18 @@ private struct Underline: ViewModifier {
 }
 
 /// A whole line that can be clicked: a little brighter under the pointer.
+/// With `glide`, the mark of the selected line slides to the next one that is picked.
 struct RowButtonStyle: ButtonStyle {
     var selected = false
+    var glide: Namespace.ID?
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .contentShape(Rectangle())
-            .modifier(Hover(base: selected ? 0.10 : 0))
+            .modifier(Hover(base: selected && glide == nil ? 0.10 : 0))
+            .background {
+                if selected, let glide { RoundedRectangle(cornerRadius: 8).fill(Theme.ink.opacity(0.10)).matchedGeometryEffect(id: "selected", in: glide) }
+            }
             .opacity(configuration.isPressed ? 0.7 : 1)
             .animation(.press, value: configuration.isPressed)
     }
@@ -148,7 +153,19 @@ extension Animation {
     static var lights: Animation? { plugd?.delay(0.8) }
 }
 
+extension View {
+    /// A text that changes in place fades from the old words to the new ones (macOS 13).
+    @ViewBuilder func fadesWhenChanged() -> some View {
+        if #available(macOS 13, *) { contentTransition(.opacity) } else { self }
+    }
+}
+
 extension AnyTransition {
+    /// A page or a result coming in: fades and settles a few points upward. `after` puts lines of a list one behind the other.
+    static func rise(after i: Int = 0) -> AnyTransition {
+        .asymmetric(insertion: .offset(y: 8).combined(with: .opacity).animation(.plugd?.delay(Double(min(i, 8)) * 0.04)), removal: .identity)
+    }
+
     /// Welcome and What's New: pages slide the way you go.
     static func page(forward: Bool) -> AnyTransition {
         .asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),

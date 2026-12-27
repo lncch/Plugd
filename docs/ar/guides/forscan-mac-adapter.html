@@ -21,17 +21,17 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "هل تعمل OBDLink MX+ على الماك؟", "acceptedAnswer": {"@type": "Answer", "text": "قطعة MX+ تعمل عبر Bluetooth Classic، فيعطيها macOS منفذًا تسلسليًا بعد الاقتران. يدعمها Plugd منذ 0.3.5."}}, {"@type": "Question", "name": "لماذا لا تعمل قطع Bluetooth LE؟", "acceptedAnswer": {"@type": "Answer", "text": "كثير من القطع المبيعة للآيفون تستخدم Bluetooth LE فقط. ولا يعطيها macOS منفذًا تسلسليًا، فلا يجد Wine و FORScan شيئًا يتصلان به."}}, {"@type": "Question", "name": "يقول FORScan إن قطعتي «غير موصى بها»", "acceptedAnswer": {"@type": "Answer", "text": "ينبّه FORScan على كثير من نسخ ELM327 الرخيصة. يمكنك المتابعة. قطعتنا بشريحة CH340 قرأت وكتبت بلا مشاكل، لكن لكتابة الإعدادات تبقى القطعة المعروفة أكثر أمانًا."}}, {"@type": "Question", "name": "يطلب FORScan تحويل مفتاح HS/MS", "acceptedAnswer": {"@type": "Answer", "text": "هذا طبيعي في القطع ذات المفتاح اليدوي. حوّل المفتاح واضغط OK في FORScan. قطع مثل OBDLink EX تحوّل بنفسها."}}, {"@type": "Question", "name": "هل أستطيع استخدام جهاز J2534 مثل VCM II؟", "acceptedAnswer": {"@type": "Answer", "text": "ليس مع Plugd. أجهزة J2534 تحتاج تعريفات ويندوز. لها استخدم جهاز ويندوز أو نظام ويندوز وهميًا."}}, {"@type": "Question", "name": "هل يعمل مع سيارتي؟", "acceptedAnswer": {"@type": "Answer", "text": "يعمل FORScan نفسه مع فورد ولينكولن وميركوري ومازدا. أما أعطال المحرك والقراءات المباشرة في Plugd فتعمل مع أي سيارة فيها OBD-II، للمحرك فقط."}}]}
 </script>
-<link rel="icon" href="../../img/icon.png?v=0.3.2">
-<link rel="stylesheet" href="../../site.css?v=9f30bd4c">
-<script src="../../site.js?v=9f30bd4c" defer></script>
+<link rel="icon" href="../../img/icon.png?v=0.5.0">
+<link rel="stylesheet" href="../../site.css?v=58b974ca">
+<script src="../../site.js?v=58b974ca" defer></script>
 </head>
 <body class="guide">
 <a class="skip" href="#main">انتقل إلى المحتوى</a>
 <header class="bar"><div class="wrap">
   <a class="brand" href="../../ar/"><i></i>Plugd</a>
-  <nav class="links" aria-label="القائمة"><a href="../../ar/#how">طريقة العمل</a><a href="../../ar/#tested">التوافق</a><a href="../../ar/#faq">أسئلة شائعة</a><a href="../../ar/guides/">الأدلة</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="../../guides/forscan-mac-adapter.html" lang="en" hreflang="en">English</a></nav>
+  <nav class="links" aria-label="القائمة"><a href="../../ar/#how">طريقة العمل</a><a href="../../ar/#faq">أسئلة شائعة</a><a href="../../ar/guides/">الأدلة</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="../../guides/forscan-mac-adapter.html" lang="en" hreflang="en">English</a></nav>
   <a class="btn primary get" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل</a>
-  <details class="menu"><summary>القائمة</summary><nav aria-label="القائمة"><a href="../../ar/#how">طريقة العمل</a><a href="../../ar/#tested">التوافق</a><a href="../../ar/#faq">أسئلة شائعة</a><a href="../../ar/guides/">الأدلة</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="../../guides/forscan-mac-adapter.html" lang="en" hreflang="en">English</a></nav></details>
+  <details class="menu"><summary>القائمة</summary><nav aria-label="القائمة"><a href="../../ar/#how">طريقة العمل</a><a href="../../ar/#faq">أسئلة شائعة</a><a href="../../ar/guides/">الأدلة</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="../../guides/forscan-mac-adapter.html" lang="en" hreflang="en">English</a></nav></details>
 </div></header>
 <main id="main">
 <header class="hero guide">
@@ -113,7 +113,7 @@
 </section>
 </main>
 <footer class="dark">
-  <div class="wrap cols"><a class="brand" href="../../ar/"><i></i>Plugd</a><div><h2>Plugd</h2><ul><li><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a></li><li><a href="../../ar/#how">طريقة العمل</a></li><li><a href="../../ar/#tested">التوافق</a></li><li><a href="https://github.com/lncch/Plugd">الكود على GitHub</a></li><li><a href="https://github.com/sponsors/lncch">ادعم Plugd</a></li></ul></div><div><h2>المساعدة</h2><ul><li><a href="../../ar/guides/">الأدلة</a></li><li><a href="../../ar/guides/forscan-mac-adapter.html">أي قطعة أحتاج؟</a></li><li><a href="../../ar/#faq">أسئلة شائعة</a></li><li><a href="https://github.com/lncch/Plugd/issues">الإبلاغ عن مشكلة</a></li><li><a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a></li></ul></div><div><h2>قانوني</h2><ul><li><a href="../../ar/privacy.html">الخصوصية</a></li><li><a href="../../ar/terms.html">الشروط</a></li></ul></div></div>
+  <div class="wrap cols"><a class="brand" href="../../ar/"><i></i>Plugd</a><div><h2>Plugd</h2><ul><li><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a></li><li><a href="../../ar/#how">طريقة العمل</a></li><li><a href="https://github.com/lncch/Plugd">الكود على GitHub</a></li><li><a href="https://github.com/sponsors/lncch">ادعم Plugd</a></li></ul></div><div><h2>المساعدة</h2><ul><li><a href="../../ar/guides/">الأدلة</a></li><li><a href="../../ar/guides/forscan-mac-adapter.html">أي قطعة أحتاج؟</a></li><li><a href="../../ar/#faq">أسئلة شائعة</a></li><li><a href="https://github.com/lncch/Plugd/issues">الإبلاغ عن مشكلة</a></li><li><a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a></li></ul></div><div><h2>قانوني</h2><ul><li><a href="../../ar/privacy.html">الخصوصية</a></li><li><a href="../../ar/terms.html">الشروط</a></li></ul></div></div>
   <div class="wrap small"><p>FORScan من تطوير Alexey Savin (forscan.org). و Plugd مشروع مستقل، لا علاقة له بـ FORScan أو فورد أو مازدا.</p><p>من تطوير المؤيد أبو الجدايل، <a href="https://almoayyad.dev">almoayyad.dev</a>. مشاريع أخرى قادمة. تابعني على <a href="https://github.com/lncch">GitHub</a> أو <a href="https://x.com/1lnch">X (@1lnch)</a>.</p><p>صور السيارات مبنية على <a href="https://sketchfab.com/3d-models/20f9af9b8a404d5cb022ac6fe87f21f5">Generic passenger car pack</a> من Comrade1280 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)، مع تعديل الأشكال والألوان.</p></div>
 </footer>
 </body>

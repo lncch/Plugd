@@ -20,19 +20,19 @@
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does the OBDLink MX+ work on a Mac?", "acceptedAnswer": {"@type": "Answer", "text": "The MX+ is a Bluetooth Classic adapter, so macOS gives it a serial port after you pair it. Plugd supports it since 0.3.5."}}, {"@type": "Question", "name": "Why don't Bluetooth LE adapters work?", "acceptedAnswer": {"@type": "Answer", "text": "Many adapters sold for iPhone use only Bluetooth LE. macOS gives those no serial port, so Wine and FORScan have nothing to connect to."}}, {"@type": "Question", "name": "FORScan says my adapter is \"not recommended\"", "acceptedAnswer": {"@type": "Answer", "text": "FORScan warns about many cheap ELM327 clones. You can go on. Our CH340 adapter still read and wrote fine, but for writing settings a known adapter is the safer pick."}}, {"@type": "Question", "name": "FORScan asks me to flip the HS/MS switch", "acceptedAnswer": {"@type": "Answer", "text": "That's normal for adapters with a manual switch. Flip it and click OK in FORScan. Adapters like the OBDLink EX switch on their own."}}, {"@type": "Question", "name": "Can I use a J2534 tool like a VCM II?", "acceptedAnswer": {"@type": "Answer", "text": "Not with Plugd. J2534 tools need Windows drivers. For those, use a Windows PC or a Windows virtual machine."}}, {"@type": "Question", "name": "Does it work with my car?", "acceptedAnswer": {"@type": "Answer", "text": "FORScan itself works with Ford, Lincoln, Mercury and Mazda. Plugd's own engine codes and live readings work with any car with OBD-II, engine only."}}]}
 </script>
-<link rel="icon" href="../img/icon.png?v=0.3.2">
+<link rel="icon" href="../img/icon.png?v=0.5.0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../site.css?v=9f30bd4c">
-<script src="../site.js?v=9f30bd4c" defer></script>
+<link rel="stylesheet" href="../site.css?v=58b974ca">
+<script src="../site.js?v=58b974ca" defer></script>
 </head>
 <body class="guide">
 <a class="skip" href="#main">Skip to the page</a>
 <header class="bar"><div class="wrap">
   <a class="brand" href="../"><i></i>Plugd</a>
-  <nav class="links" aria-label="Menu"><a href="../#how">How it works</a><a href="../#tested">Tested</a><a href="../#faq">FAQ</a><a href="../guides/">Guides</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="../ar/guides/forscan-mac-adapter.html" lang="ar" hreflang="ar">العربية</a></nav>
+  <nav class="links" aria-label="Menu"><a href="../#how">How it works</a><a href="../#faq">FAQ</a><a href="../guides/">Guides</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="../ar/guides/forscan-mac-adapter.html" lang="ar" hreflang="ar">العربية</a></nav>
   <a class="btn primary get" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download</a>
-  <details class="menu"><summary>Menu</summary><nav aria-label="Menu"><a href="../#how">How it works</a><a href="../#tested">Tested</a><a href="../#faq">FAQ</a><a href="../guides/">Guides</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="../ar/guides/forscan-mac-adapter.html" lang="ar" hreflang="ar">العربية</a></nav></details>
+  <details class="menu"><summary>Menu</summary><nav aria-label="Menu"><a href="../#how">How it works</a><a href="../#faq">FAQ</a><a href="../guides/">Guides</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="../ar/guides/forscan-mac-adapter.html" lang="ar" hreflang="ar">العربية</a></nav></details>
 </div></header>
 <main id="main">
 <header class="hero guide">
@@ -114,7 +114,7 @@
 </section>
 </main>
 <footer class="dark">
-  <div class="wrap cols"><a class="brand" href="../"><i></i>Plugd</a><div><h2>Plugd</h2><ul><li><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download for Mac</a></li><li><a href="../#how">How it works</a></li><li><a href="../#tested">Works with</a></li><li><a href="https://github.com/lncch/Plugd">Source on GitHub</a></li><li><a href="https://github.com/sponsors/lncch">Support Plugd</a></li></ul></div><div><h2>Help</h2><ul><li><a href="../guides/">Guides</a></li><li><a href="../guides/forscan-mac-adapter.html">Which adapter?</a></li><li><a href="../#faq">FAQ</a></li><li><a href="https://github.com/lncch/Plugd/issues">Report a problem</a></li><li><a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a></li></ul></div><div><h2>Legal</h2><ul><li><a href="../privacy.html">Privacy</a></li><li><a href="../terms.html">Terms</a></li></ul></div></div>
+  <div class="wrap cols"><a class="brand" href="../"><i></i>Plugd</a><div><h2>Plugd</h2><ul><li><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download for Mac</a></li><li><a href="../#how">How it works</a></li><li><a href="https://github.com/lncch/Plugd">Source on GitHub</a></li><li><a href="https://github.com/sponsors/lncch">Support Plugd</a></li></ul></div><div><h2>Help</h2><ul><li><a href="../guides/">Guides</a></li><li><a href="../guides/forscan-mac-adapter.html">Which adapter?</a></li><li><a href="../#faq">FAQ</a></li><li><a href="https://github.com/lncch/Plugd/issues">Report a problem</a></li><li><a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a></li></ul></div><div><h2>Legal</h2><ul><li><a href="../privacy.html">Privacy</a></li><li><a href="../terms.html">Terms</a></li></ul></div></div>
   <div class="wrap small"><p>FORScan is made by Alexey Savin (forscan.org). Plugd is an independent project, not affiliated with FORScan, Ford or Mazda.</p><p>Built by Almoayyad Abuljdail, <a href="https://almoayyad.dev">almoayyad.dev</a>. More projects coming. Follow me on <a href="https://github.com/lncch">GitHub</a> or <a href="https://x.com/1lnch">X (@1lnch)</a>.</p><p>The cars are made from <a href="https://sketchfab.com/3d-models/20f9af9b8a404d5cb022ac6fe87f21f5">Generic passenger car pack</a> by Comrade1280 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), with changed shapes and paint.</p></div>
 </footer>
 </body>

@@ -14,7 +14,10 @@ enum Settings {
     static let wifiChoice = "wifi", wifiDefault = "192.168.0.10:35000"
     static var wifiAddress: String { UserDefaults.standard.string(forKey: "wifiAddress") ?? wifiDefault }
 
-    /// The language picked for Plugd alone ("en", "ar"), or "" to follow the Mac. macOS reads it when the app starts.
+    /// The languages Plugd has, each by its own name. "pt" is Brazilian. Also in build.sh (CFBundleLocalizations).
+    static let languages = [("en", "English"), ("de", "Deutsch"), ("es", "Español"), ("fr", "Français"), ("pt", "Português (Brasil)"), ("ru", "Русский"), ("ar", "العربية")]
+
+    /// The language picked for Plugd alone (a code from `languages`), or "" to follow the Mac. macOS reads it when the app starts.
     static var language: String {
         get {
             let own = Bundle.main.bundleIdentifier.flatMap { UserDefaults.standard.persistentDomain(forName: $0) }
@@ -30,7 +33,7 @@ enum Settings {
     /// Reads the Mac-wide list, so a language picked in Plugd doesn't change the answer.
     static var automaticLanguage: String {
         let mac = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLanguages"] as? [String] ?? Locale.preferredLanguages
-        return Bundle.preferredLocalizations(from: ["en", "ar"], forPreferences: mac).first ?? "en"
+        return Bundle.preferredLocalizations(from: languages.map(\.0), forPreferences: mac).first ?? "en"
     }
 
     /// The language Plugd started in. Read once: the picker saves at once, but the window changes only after a reopen.
@@ -109,9 +112,8 @@ struct SettingsPage: View {
                 row("Language", language == languageAtStart ? "Plugd uses your Mac's language when it has it, and English otherwise." : "Reopen Plugd to change the language.") {
                     if language != languageAtStart { Button("Reopen Plugd") { Settings.reopen() } }
                     Picker("Language", selection: $language) {
-                        Text("Automatic (\(Settings.automaticLanguage == "ar" ? "العربية" : "English"))").tag("")
-                        Text(verbatim: "English").tag("en")
-                        Text(verbatim: "العربية").tag("ar")
+                        Text("Automatic (\(Settings.languages.first { $0.0 == Settings.automaticLanguage }?.1 ?? "English"))").tag("")
+                        ForEach(Settings.languages, id: \.0) { Text(verbatim: $0.1).tag($0.0) }
                     }
                     .labelsHidden()
                     .frame(maxWidth: 200, alignment: .trailing)

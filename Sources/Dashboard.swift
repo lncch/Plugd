@@ -216,24 +216,13 @@ private struct Dial: View {
     var body: some View {
         ZStack {
             Face(top: top, step: step, scale: scale).equatable()
-            Canvas { c, size in
-                let o = CGPoint(x: size.width / 2, y: size.height / 2), r = size.width / 2
-                let a = Face.angle(min(max((value ?? 0) / top, 0), 1))
-                var arc = Path()
-                arc.addArc(center: o, radius: r - 5, startAngle: .degrees(Face.angle(0)), endAngle: .degrees(a), clockwise: false)
-                if value != nil { c.stroke(arc, with: .color(Theme.amber), style: StrokeStyle(lineWidth: 7, lineCap: .round)) }
-                var needle = Path()
-                needle.move(to: Face.point(o, a + 180, r * 0.12))
-                needle.addLine(to: Face.point(o, a, r * 0.5))
-                c.stroke(needle, with: .color(value == nil ? Theme.soft : Theme.amber), style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                c.fill(Path(ellipseIn: CGRect(x: o.x - 9, y: o.y - 9, width: 18, height: 18)), with: .color(Theme.ink))
-            }
+            Needle(part: value.map { min(max($0 / top, 0), 1) })
             if scale > 1 {
                 Text(verbatim: "\u{2066}× \(Int(scale))\u{2069}").font(.callout).foregroundStyle(Theme.soft).offset(y: 34)
             }
             VStack(spacing: 0) {
                 Text(verbatim: value.map { "\u{2066}\(pid.format($0))\u{2069}" } ?? "–").font(.system(size: 32, weight: .bold).monospacedDigit())
-                Text(pid.unit).font(.callout).foregroundStyle(Theme.soft)
+                Text(L(pid.unit)).font(.callout).foregroundStyle(Theme.soft)
             }
             .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 4)
         }
@@ -241,7 +230,97 @@ private struct Dial: View {
         .frame(maxWidth: 236).frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(LocalizedStringKey(pid.name)))
-        .accessibilityValue(Text(verbatim: value.map { "\(pid.format($0)) \(pid.unit)" } ?? "–"))
+        .accessibilityValue(Text(verbatim: value.map { "\(pid.format($0)) \(L(pid.unit))" } ?? "–"))
+    }
+}
+
+/// The needle and the amber arc behind it. They glide to each new reading. Core Animation moves them outside Plugd,
+/// so it costs almost no processor time; a SwiftUI animation here would draw the dial 60 times a second.
+private struct Needle: NSViewRepresentable {
+    /// 0…1 along the dial, or nil before the first reading.
+    let part: Double?
+
+    func makeNSView(context: Context) -> NeedleView { NeedleView() }
+    func updateNSView(_ v: NeedleView, context: Context) { v.show(part) }
+}
+
+private final class NeedleView: NSView {
+    private let arc = CAShapeLayer(), needle = CAShapeLayer(), hub = CAShapeLayer()
+    private var part: Double?
+    override var isFlipped: Bool { true }   // y goes down, as in Face
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        for l in [arc, needle, hub] { l.fillColor = nil; l.lineCap = .round; layer?.addSublayer(l) }
+        arc.lineWidth = 7
+        needle.lineWidth = 4
+    }
+    required init?(coder: NSCoder) { nil }
+
+    func show(_ new: Double?) {
+        guard new != part else { return }
+        let first = part == nil
+        part = new
+        if first || new == nil { color() }
+        // The needle points up in its own picture, so the dial is -130° to 130° and never passes the half turn where angles jump.
+        move(needle, "transform.rotation.z", to: ((new ?? 0) * 260 - 130) * .pi / 180)
+        move(arc, "strokeEnd", to: new ?? 0)
+    }
+
+    /// From where it is on screen right now, also in the middle of the last move.
+    private func move(_ l: CALayer, _ key: String, to end: Double) {
+        let from = l.presentation()?.value(forKeyPath: key) ?? l.value(forKeyPath: key)
+        still { l.setValue(end, forKeyPath: key) }
+        guard !Animation.still, window != nil else { return }
+        let a = CABasicAnimation(keyPath: key)
+        a.fromValue = from
+        a.toValue = end
+        a.duration = 0.5
+        a.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0, 0.2, 1)
+        l.add(a, forKey: key)
+    }
+
+    private func still(_ change: () -> Void) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        change()
+        CATransaction.commit()
+    }
+
+    override func layout() {
+        super.layout()
+        let o = CGPoint(x: bounds.midX, y: bounds.midY), r = bounds.width / 2
+        still {
+            for l in [arc, needle, hub] { l.bounds = bounds; l.position = o }
+            let ring = CGMutablePath()
+            ring.addArc(center: o, radius: max(r - 5, 0), startAngle: Face.angle(0) * .pi / 180, endAngle: Face.angle(1) * .pi / 180, clockwise: false)
+            arc.path = ring
+            arc.strokeEnd = part ?? 0
+            let line = CGMutablePath()
+            line.move(to: Face.point(o, 90, r * 0.12))
+            line.addLine(to: Face.point(o, -90, r * 0.5))
+            needle.path = line
+            needle.setValue(((part ?? 0) * 260 - 130) * .pi / 180, forKeyPath: "transform.rotation.z")
+            hub.path = CGPath(ellipseIn: CGRect(x: o.x - 9, y: o.y - 9, width: 18, height: 18), transform: nil)
+        }
+        color()
+    }
+
+    override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); color() }
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        for l in [arc, needle, hub] { l.contentsScale = window?.backingScaleFactor ?? 2 }
+    }
+
+    private func color() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            still {
+                arc.strokeColor = part == nil ? nil : NSColor(Theme.amber).cgColor
+                needle.strokeColor = NSColor(part == nil ? Theme.soft : Theme.amber).cgColor
+                hub.fillColor = NSColor(Theme.ink).cgColor
+            }
+        }
     }
 }
 
@@ -287,7 +366,7 @@ private struct Gauge: View {
                     Text(LocalizedStringKey(pid.name)).font(.callout).foregroundStyle(Theme.soft).lineLimit(1)
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(verbatim: value.map { "\u{2066}\(pid.format($0))\u{2069}" } ?? "–").font(.system(size: 22, weight: .bold).monospacedDigit())
-                        Text(pid.unit).font(.callout).foregroundStyle(Theme.soft)
+                        Text(L(pid.unit)).font(.callout).foregroundStyle(Theme.soft)
                     }
                     .environment(\.layoutDirection, .leftToRight)
                 }

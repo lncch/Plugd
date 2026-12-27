@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Writes Localization/ar.lproj/Localizable.strings from the table below.
+"""Writes Localization/*.lproj/Localizable.strings: Arabic from the table below, the others from tools/lang/*.json.
 The key is the English text exactly as the code has it (%@ = a text, %lld = a number).
-Run after changing any text: python3 tools/strings.py"""
+Run after changing any text: python3 tools/strings.py (-v lists the texts a language still shows in English)"""
+import json
 import os
+import re
+import sys
+LANGUAGES = {"es": "Spanish", "de": "German", "fr": "French", "pt": "Portuguese (Brazil)", "ru": "Russian"}
 AR = {
 # menus and window
 "About Plugd": "عن Plugd",
@@ -281,7 +285,7 @@ AR = {
 "Extended license until %@": "ترخيص Extended حتى %@",
 "Standard license": "ترخيص Standard",
 # codes
-" ago": "\u200b",
+"%@ ago": "منذ %@",
 "· ": "· قبل ",
 "Clear…": "مسح…",
 "Erase the engine's codes and turn the check engine light off.": "يمسح أعطال المحرك ويطفئ ضوء فحص المحرك.",
@@ -376,7 +380,7 @@ AR = {
 "Send": "إرسال",
 "Did it work?": "هل نجح الاتصال؟",
 "Did FORScan connect to your %@?": "هل اتصل FORScan بسيارتك %@؟",
-"Yes sends only the car's model and year, your adapter type and Plugd's version. It shows other owners which cars work.": "الإجابة بنعم ترسل فقط طراز السيارة وسنة الصنع ونوع القطعة وإصدار Plugd، لتعرف بقية الملّاك أي السيارات تعمل.",
+"Yes sends only the car's model and year, your adapter type and Plugd's version. It helps make Plugd work with more cars.": "الإجابة بنعم ترسل فقط طراز السيارة وسنة الصنع ونوع القطعة وإصدار Plugd. يساعد ذلك على أن يعمل Plugd مع سيارات أكثر.",
 "Don't Ask Again": "لا تسأل مجددًا",
 "Don't Remind Me Again": "لا تذكّرني مجددًا",
 "Remind me to back up": "التذكير بحفظ نسخة احتياطية",
@@ -487,7 +491,6 @@ AR = {
 
 # Code meanings (Sources/Codes.swift). Most are "<part> <state>", so a part table and a state table cover them;
 # the rest are whole lines in WHOLE. A meaning with no Arabic stops this script, so none is left English by accident.
-import re, sys
 PARTS = {
 "Intake camshaft position actuator": "مشغّل عمود كامات السحب",
 "Exhaust camshaft position actuator": "مشغّل عمود كامات العادم",
@@ -675,36 +678,59 @@ WHOLE = {
 "Transmission control light circuit": "دائرة ضوء التحكم بناقل الحركة",
 "Transmission too hot": "ناقل الحركة ساخن أكثر من اللازم",
 }
-def meaning_ar(text):
-    """Arabic for one code meaning, or None."""
-    where = ""
+def meaning(text, whole, parts, states, numbered, where):
+    """One code meaning in another language, or None."""
+    end = ""
     m = re.search(r" \(bank (\d)(?:, sensor (\w))?\)$", text)
     if m:
         text = text[:m.start()]
-        where = " (الصف %s%s)" % (m.group(1), "، الحساس %s" % m.group(2) if m.group(2) else "")
-    if text in WHOLE: return WHOLE[text] + where
-    for en, ar in NUMBERED:
-        if text.startswith(en) and len(text) == len(en) + 1: return ar + text[-1] + where
-    for part in sorted(PARTS, key=len, reverse=True):   # longest first: "Oxygen sensor heater" before "Oxygen sensor"
+        end = where[1] % m.groups() if m.group(2) else where[0] % m.group(1)
+    if text in whole: return whole[text] + end
+    for en, own in numbered:
+        if text.startswith(en) and len(text) == len(en) + 1: return own + text[-1] + end
+    for part in sorted(parts, key=len, reverse=True):   # longest first: "Oxygen sensor heater" before "Oxygen sensor"
         if text.startswith(part):
-            for en, ar in STATES:
-                if text[len(part):] == en: return ar % PARTS[part] + where
+            for en, own in states:
+                if text[len(part):] == en: return own % parts[part] + end
     return None
-_here = os.path.dirname(os.path.abspath(__file__))
-_codes = re.findall(r'^\s+"[PCBU][0-9A-F]{4}": "(.*)",$', open(os.path.join(_here, "..", "Sources", "Codes.swift"), encoding="utf-8").read(), re.M)
-_missing = [t for t in _codes if meaning_ar(t) is None]
-if _missing or len(_codes) < 150:
-    sys.exit("strings.py: %d code meanings read, no Arabic for: %s" % (len(_codes), _missing))
-AR.update({t: meaning_ar(t) for t in _codes})
+here = os.path.dirname(os.path.abspath(__file__))
+codes = re.findall(r'^\s+"[PCBU][0-9A-F]{4}": "(.*)",$', open(os.path.join(here, "..", "Sources", "Codes.swift"), encoding="utf-8").read(), re.M)
+if len(codes) < 150: sys.exit("strings.py: only %d code meanings read" % len(codes))
+def add_codes(name, table, *how):
+    found = {t: meaning(t, *how) for t in codes}
+    missing = [t for t, own in found.items() if own is None]
+    if missing: sys.exit("strings.py: no %s for: %s" % (name, missing))
+    table.update(found)
 def esc(s): return s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
 def rtl(v):
     """A text that starts with a Latin word (Plugd, FORScan) would be laid out left to right; a mark in front keeps it right to left."""
     return "\u200f" + v if v[:1].isascii() and v[:1].isalpha() else v
-here = os.path.dirname(os.path.abspath(__file__))
-out = os.path.join(here, "..", "Localization", "ar.lproj", "Localizable.strings")
-with open(out, "w", encoding="utf-8") as f:
-    f.write("/* Arabic. Made by tools/strings.py: change the table there, not this file. */\n")
-    for k, v in AR.items(): f.write('"%s" = "%s";\n' % (esc(k), esc(rtl(v))))
-with open(os.path.join(here, "..", "Localization", "en.lproj", "Localizable.strings"), "w", encoding="utf-8") as f:
-    f.write("/* English is the text in the code itself; this file only tells macOS that English is offered. */\n")
-print(len(AR), "Arabic texts written")
+def write(code, comment, table):
+    folder = os.path.join(here, "..", "Localization", code + ".lproj")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "Localizable.strings"), "w", encoding="utf-8") as f:
+        f.write("/* %s */\n" % comment)
+        for k, v in table.items(): f.write('"%s" = "%s";\n' % (esc(k), esc(v)))
+
+interface = list(AR)   # every text except the code meanings
+UNITS = ["rpm", "km/h", "kPa", "g/s", "L/h", "min", "km"]   # only where a language writes them differently
+add_codes("Arabic", AR, WHOLE, PARTS, STATES, NUMBERED, (" (الصف %s)", " (الصف %s، الحساس %s)"))
+write("ar", "Arabic. Made by tools/strings.py: change the table there, not this file.", {k: rtl(v) for k, v in AR.items()})
+write("en", "English is the text in the code itself; this file only tells macOS that English is offered.", {})
+
+# The other languages: tools/lang/<code>.json, English text to translation. Code meanings are put together
+# from the same parts as the Arabic ones ("%s circuit low" with "Oxygen sensor").
+slots = lambda s: re.findall(r"%(?:lld|@)", s)
+for code, name in LANGUAGES.items():
+    own = json.load(open(os.path.join(here, "lang", code + ".json"), encoding="utf-8"))
+    parts = {p: own[p] for p in PARTS if p in own}
+    parts.update({"Ignition coil " + c: own["Ignition coil %s"] % c for c in "ABCDEF"})
+    table = {k: own[k] for k in interface + UNITS if k in own}
+    wrong = [k for k, v in table.items() if slots(k) != slots(v) or k.count("\n") != v.count("\n")]
+    if wrong: sys.exit("strings.py: %s has other %%@, %%lld or line breaks than the English: %s" % (name, wrong))
+    add_codes(name, table, own, parts, [(s, own["%s" + s]) for s, _ in STATES], [(n, own[n]) for n, _ in NUMBERED],
+              (own[" (bank %s)"], own[" (bank %s, sensor %s)"]))
+    write(code, name + ". Made by tools/strings.py: change tools/lang/%s.json, not this file." % code, table)
+    english = [k for k in interface if k not in own]
+    print("%s: %d texts, %d still in English%s" % (name, len(table), len(english), "".join("\n  " + k[:90] for k in english) if "-v" in sys.argv else ""))
+print("Arabic: %d texts" % len(AR))

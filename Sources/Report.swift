@@ -303,7 +303,7 @@ struct WorkedSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Did it work?").font(.title2.weight(.bold))
             Text("Did FORScan connect to your \(name)?")
-            Text("Yes sends only the car's model and year, your adapter type and Plugd's version. It shows other owners which cars work.")
+            Text("Yes sends only the car's model and year, your adapter type and Plugd's version. It helps make Plugd work with more cars.")
                 .font(.callout).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Don't Ask Again") { answer(nil) }

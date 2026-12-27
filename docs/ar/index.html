@@ -18,17 +18,17 @@
 <meta property="og:description" content="FORScan على الماك بضغطة واحدة. يجهّز Wine، ويجد قطعة OBD، ويفتح FORScan. مجاني ومفتوح المصدر.">
 <meta property="og:image" content="https://plugd.almoayyad.dev/img/social-preview.png?v=0.5.0">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="../img/icon.png?v=0.3.2">
-<link rel="stylesheet" href="../site.css?v=9f30bd4c">
-<script src="../site.js?v=9f30bd4c" defer></script>
+<link rel="icon" href="../img/icon.png?v=0.5.0">
+<link rel="stylesheet" href="../site.css?v=58b974ca">
+<script src="../site.js?v=58b974ca" defer></script>
 </head>
 <body class="home">
 <a class="skip" href="#main">انتقل إلى المحتوى</a>
 <header class="bar dark"><div class="wrap">
   <a class="brand" href="#"><i></i>Plugd</a>
-  <nav class="links" aria-label="القائمة"><a href="#how">طريقة العمل</a><a href="#tested">التوافق</a><a href="#faq">أسئلة شائعة</a><a href="../ar/guides/">الأدلة</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="../" lang="en" hreflang="en">English</a></nav>
+  <nav class="links" aria-label="القائمة"><a href="#how">طريقة العمل</a><a href="#faq">أسئلة شائعة</a><a href="../ar/guides/">الأدلة</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="../" lang="en" hreflang="en">English</a></nav>
   <a class="btn primary get" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل</a>
-  <details class="menu"><summary>القائمة</summary><nav aria-label="القائمة"><a href="#how">طريقة العمل</a><a href="#tested">التوافق</a><a href="#faq">أسئلة شائعة</a><a href="../ar/guides/">الأدلة</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="../" lang="en" hreflang="en">English</a></nav></details>
+  <details class="menu"><summary>القائمة</summary><nav aria-label="القائمة"><a href="#how">طريقة العمل</a><a href="#faq">أسئلة شائعة</a><a href="../ar/guides/">الأدلة</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="../" lang="en" hreflang="en">English</a></nav></details>
 </div></header>
 <main id="main">
 <div class="hero-photo dark">
@@ -65,55 +65,6 @@
   <dl class="feats"><div><dt>الملفات على القرص O:‎</dt><dd>اسحب مفاتيح الترخيص أو نسخ As-Built أو ملفات السيارات إلى Plugd، فيراها FORScan على القرص O:‎. وكل ما يحفظه هناك تجده في Documents/Plugd على الماك.</dd></div><div><dt>النسخ الاحتياطية أمامك</dt><dd>نسخ As-Built حسب التاريخ والسيارة. وينبّهك Plugd إن لم توجد نسخة قبل أن تغيّر أي إعداد.</dd></div><div><dt>دائمًا محدَّث</dt><dd>يعرض موعد انتهاء ترخيص Extended، ويحدّث FORScan من forscan.org بضغطة واحدة.</dd></div><div><dt>في شريط القوائم</dt><dd>حالة القطعة وزر افتح FORScan وأعطال المحرك. يمكن تشغيله عند تسجيل الدخول وإخفاؤه من Dock. يحتاج macOS 13 أو أحدث.</dd></div></dl>
 </div></section>
 
-<section id="tested">
-  <div class="wrap">
-    <h2 class="large">التوافق</h2>
-    <span class="pill"><b>●</b> القراءة وكتابة As-Built مجرّبتان على سيارة فورد حقيقية</span>
-    <p class="lead">الجدول الأول فيه تجارب حقيقية فقط. جرّبته على سيارتك؟ يسألك Plugd مرة واحدة بعد اتصال FORScan، أو افتح Issue في GitHub.</p>
-    <div class="table-wrap">
-    <table>
-      <thead><tr><th>السيارة</th><th>القطعة</th><th>القراءة</th><th>الكتابة</th><th>القراءات والأعطال</th><th>التاريخ</th></tr></thead>
-      <tbody>
-        <tr>
-          <td data-th="السيارة">فورد توروس 2023، الشرق الأوسط<br><span class="dim">Mondeo EVOS، محرك 2.0L EcoBoost</span></td>
-          <td data-th="القطعة">ELM327 v1.5 (CH340) بمفتاح HS/MS يدوي</td>
-          <td data-th="القراءة"><span class="ok">✓</span> أكثر من 22 وحدة</td>
-          <td data-th="الكتابة"><span class="ok">✓</span> أُضيفت مزايا وتأكّد عملها في السيارة</td>
-          <td data-th="القراءات والأعطال"><span class="ok">✓</span> قراءات مباشرة وقراءة الأعطال والفحوصات الذاتية، ثم الانتقال إلى FORScan</td>
-          <td data-th="التاريخ">أكتوبر 2026</td>
-        </tr>
-      </tbody>
-    </table>
-    </div>
-<!-- cars:start --><!-- cars:end -->
-    <h3>السيارات</h3>
-    <div class="table-wrap">
-    <table>
-      <thead><tr><th>الوظيفة</th><th>السيارات</th></tr></thead>
-      <tbody>
-        <tr><td>FORScan (الإعدادات وكل الوحدات)</td><td>فورد، لينكولن، ميركوري، مازدا</td></tr>
-        <tr><td>أعطال المحرك والقراءات المباشرة</td><td>أي سيارة فيها OBD-II (سيارات البنزين من عام 2001 تقريبًا). المحرك فقط، بدون ABS أو وحدات الهيكل.</td></tr>
-      </tbody>
-    </table>
-    </div>
-    <h3>القطع</h3>
-    <div class="table-wrap">
-    <table>
-      <thead><tr><th>القطعة</th><th>الحالة</th></tr></thead>
-      <tbody>
-        <tr><td>ELM327 عبر USB بشريحة CH340</td><td><span class="ok">✓</span> مجرّبة، وتعمل مع المستخدمين (10 تقارير)</td></tr>
-        <tr><td>USB بشريحة FTDI، مثل <bdi>OBDLink EX</bdi></td><td><span class="ok">✓</span> تعمل مع المستخدمين (29 تقريرًا)</td></tr>
-        <tr><td>USB بشريحة CP210x أو PL2303 أو غيرها</td><td>يجد Plugd أي منفذ تسلسلي عبر USB.</td></tr>
-        <tr><td>ELM327 عبر Wi-Fi</td><td>اختر «قطعة Wi-Fi» من الإعدادات.</td></tr>
-        <tr><td>Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi></td><td>تعمل مع بعض المستخدمين، وقد وصلتنا 4 تقارير (B-Max و Escape/Kuga 2017 و Fiesta 2006 و Mustang 2017)</td></tr>
-        <tr><td>Bluetooth LE فقط</td><td>لا تعمل بعد، لأن macOS لا يعطيها منفذًا تسلسليًا</td></tr>
-        <tr><td>أجهزة J2534 (مثل VCM II و VXDIAG)</td><td>لا تعمل، لأنها تحتاج تعريفات ويندوز</td></tr>
-      </tbody>
-    </table>
-    </div>
-  </div>
-</section>
-
 <section id="faq">
   <div class="wrap">
     <h2 class="large">أسئلة شائعة</h2>
@@ -140,7 +91,7 @@
       <p>قطع USB التي تظهر كمنفذ تسلسلي: ELM327 بشرائح CH340 أو FTDI أو CP210x أو PL2303، و OBDLink EX، و vLinker FS USB. إذا احتاجت القطعة تعريفًا غير موجود في macOS، يخبرك Plugd ويعطيك رابطه. يجد Plugd أي منفذ تسلسلي عبر USB.</p>
       <p>قطع Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi>، تعمل مع بعض المستخدمين، وقد وصلتنا 4 تقارير حتى الآن (B-Max و Escape/Kuga 2017 و Fiesta 2006 و Mustang 2017). اقرنها من إعدادات النظام ← Bluetooth، وركّبها في السيارة، ثم اضغط <b>اتصال</b> في صفحة سيارتي في Plugd. إن لم يجدها Plugd فاخترها من الإعدادات ← القطعة. قطع Bluetooth LE فقط لا تعمل بعد، لأن macOS لا يعطيها منفذًا تسلسليًا.</p>
       <p>قطع Wi-Fi جديدة في 0.3.8: اتصل بشبكة القطعة أولًا، ثم اختر «قطعة Wi-Fi» من الإعدادات ← القطعة.</p>
-      <p>انظر <a href="#tested">التوافق</a>. قد ينبّهك FORScan أن قطعة ELM327 الرخيصة «غير موصى بها»، وقطعتنا قرأت وكتبت بلا مشاكل.</p>
+      <p>القائمة الكاملة في <a href="guides/forscan-mac-adapter.html">دليل القطع</a>. قد ينبّهك FORScan أن قطعة ELM327 الرخيصة «غير موصى بها»، وقطعتنا قرأت وكتبت بلا مشاكل.</p>
     </details>
     <details>
       <summary>يطلب FORScan تحويل مفتاح HS/MS</summary>
@@ -174,7 +125,7 @@
 <div class="photo"><img src="../img/tail.webp?v=0.5.0" width="2400" height="1200" alt="" loading=lazy></div></section>
 </main>
 <footer class="dark">
-  <div class="wrap cols"><a class="brand" href="#"><i></i>Plugd</a><div><h2>Plugd</h2><ul><li><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a></li><li><a href="#how">طريقة العمل</a></li><li><a href="#tested">التوافق</a></li><li><a href="https://github.com/lncch/Plugd">الكود على GitHub</a></li><li><a href="https://github.com/sponsors/lncch">ادعم Plugd</a></li></ul></div><div><h2>المساعدة</h2><ul><li><a href="../ar/guides/">الأدلة</a></li><li><a href="../ar/guides/forscan-mac-adapter.html">أي قطعة أحتاج؟</a></li><li><a href="#faq">أسئلة شائعة</a></li><li><a href="https://github.com/lncch/Plugd/issues">الإبلاغ عن مشكلة</a></li><li><a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a></li></ul></div><div><h2>قانوني</h2><ul><li><a href="../ar/privacy.html">الخصوصية</a></li><li><a href="../ar/terms.html">الشروط</a></li></ul></div></div>
+  <div class="wrap cols"><a class="brand" href="#"><i></i>Plugd</a><div><h2>Plugd</h2><ul><li><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a></li><li><a href="#how">طريقة العمل</a></li><li><a href="https://github.com/lncch/Plugd">الكود على GitHub</a></li><li><a href="https://github.com/sponsors/lncch">ادعم Plugd</a></li></ul></div><div><h2>المساعدة</h2><ul><li><a href="../ar/guides/">الأدلة</a></li><li><a href="../ar/guides/forscan-mac-adapter.html">أي قطعة أحتاج؟</a></li><li><a href="#faq">أسئلة شائعة</a></li><li><a href="https://github.com/lncch/Plugd/issues">الإبلاغ عن مشكلة</a></li><li><a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a></li></ul></div><div><h2>قانوني</h2><ul><li><a href="../ar/privacy.html">الخصوصية</a></li><li><a href="../ar/terms.html">الشروط</a></li></ul></div></div>
   <div class="wrap small"><p>FORScan من تطوير Alexey Savin (forscan.org). و Plugd مشروع مستقل، لا علاقة له بـ FORScan أو فورد أو مازدا.</p><p>من تطوير المؤيد أبو الجدايل، <a href="https://almoayyad.dev">almoayyad.dev</a>. مشاريع أخرى قادمة. تابعني على <a href="https://github.com/lncch">GitHub</a> أو <a href="https://x.com/1lnch">X (@1lnch)</a>.</p><p>صور السيارات مبنية على <a href="https://sketchfab.com/3d-models/20f9af9b8a404d5cb022ac6fe87f21f5">Generic passenger car pack</a> من Comrade1280 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)، مع تعديل الأشكال والألوان.</p></div>
 </footer>
 </body>

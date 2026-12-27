@@ -417,6 +417,7 @@ struct ContentView: View {
     // PLUGD_PAGE opens a page directly, for screenshots.
     @State private var page: Page? = Page(rawValue: ProcessInfo.processInfo.environment["PLUGD_PAGE"] ?? "") ?? .home
     @State private var dropTargeted = false
+    @Namespace private var marked
 
     var body: some View {
         Group {
@@ -515,7 +516,7 @@ struct ContentView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 3) {
-            CarRow(car: engine.car, scene: engine.scene, selected: (page ?? .home) == .home) { page = .home }
+            CarRow(car: engine.car, scene: engine.scene, selected: (page ?? .home) == .home, glide: marked) { page = .home }
                 .padding(.bottom, 14)
             ForEach([Page.dashboard, .codes, .files]) { item($0) }
             Spacer()
@@ -536,6 +537,7 @@ struct ContentView: View {
         }
         .padding(.horizontal, 12).padding(.top, 50).padding(.bottom, 12)
         .frame(maxHeight: .infinity)
+        .animation(.plugd, value: page)
         .background(Theme.side)
     }
 
@@ -550,7 +552,7 @@ struct ContentView: View {
             .foregroundStyle(selected ? Theme.ink : Theme.soft)
             .padding(.horizontal, 10).padding(.vertical, 8)
         }
-        .buttonStyle(RowButtonStyle(selected: selected))
+        .buttonStyle(RowButtonStyle(selected: selected, glide: marked))
         .keyboardShortcut(KeyEquivalent(Character("\((Page.allCases.firstIndex(of: p) ?? 0) + 1)")))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -585,12 +587,13 @@ struct ContentView: View {
                     }
                 }
                 .id(current)
-                .transition(.asymmetric(insertion: .opacity, removal: .identity))
+                .transition(.rise())
             }
-            .animation(.plugd, value: current)
             .frame(maxHeight: .infinity)
-            if current != .home { ConnectionBar() }   // My car shows the same thing, large
+            if current != .home { ConnectionBar().transition(.move(edge: .bottom)) }   // My car shows the same thing, large
         }
+        .animation(.plugd, value: current)
+        .clipped()
         .navigationTitle(LocalizedStringKey(current.title))
     }
 
@@ -668,7 +671,7 @@ struct PageFrame<Actions: View, Content: View>: View {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(LocalizedStringKey(page.title)).font(.system(size: 28, weight: .bold)).accessibilityAddTraits(.isHeader)
+                    Text(LocalizedStringKey(page.title)).font(.system(size: 28, weight: .bold)).lineLimit(1).minimumScaleFactor(0.75).accessibilityAddTraits(.isHeader)
                     Text(LocalizedStringKey(page.subtitle)).font(.system(size: 13.5)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 16)
@@ -724,7 +727,7 @@ struct ConnectionBar: View {
             Line()
             HStack(spacing: 14) {
                 MiniCable(scene: engine.scene)
-                Text(engine.headline).font(.callout.weight(.medium)).lineLimit(1)
+                Text(engine.headline).font(.callout.weight(.medium)).lineLimit(1).fadesWhenChanged()
                 if let a = engine.adapter, a.inCar, let volts = a.volts, !engine.running {
                     Text(verbatim: "\u{2066}\(volts)\u{2069}").font(.callout.monospacedDigit()).foregroundStyle(a.lowBattery ? Theme.warn : Theme.soft)
                 }
@@ -749,6 +752,7 @@ struct CarRow: View {
     let car: Car
     let scene: ConnectionScene
     let selected: Bool
+    let glide: Namespace.ID
     let action: () -> Void
     @EnvironmentObject var engine: Engine
     @State private var removing: Car?
@@ -768,7 +772,7 @@ struct CarRow: View {
             }
             .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 11)
         }
-        .buttonStyle(RowButtonStyle(selected: selected))
+        .buttonStyle(RowButtonStyle(selected: selected, glide: glide))
         .keyboardShortcut("1")
         .accessibilityLabel(Text("My car") + Text(verbatim: ": \(car.title)"))
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -797,6 +801,7 @@ struct CarRow: View {
 struct CarLook: View {
     @EnvironmentObject var engine: Engine
     var columns = 4
+    @Namespace private var marked
 
     var body: some View {
         let car = engine.car
@@ -810,7 +815,7 @@ struct CarLook: View {
                         }
                         .frame(maxWidth: .infinity).padding(.vertical, 9)
                     }
-                    .buttonStyle(RowButtonStyle(selected: s == car.shape))
+                    .buttonStyle(RowButtonStyle(selected: s == car.shape, glide: marked))
                     .accessibilityAddTraits(s == car.shape ? .isSelected : [])
                 }
             }
@@ -819,13 +824,14 @@ struct CarLook: View {
                     Button { engine.edit { $0.paint = p } } label: {
                         Circle().fill(p.color).overlay(Circle().strokeBorder(Theme.ink.opacity(0.25)))
                             .frame(width: 24, height: 24).padding(4)
-                            .overlay(Circle().strokeBorder(Theme.ink, lineWidth: 2).opacity(p == car.paint ? 1 : 0))
+                            .overlay { if p == car.paint { Circle().strokeBorder(Theme.ink, lineWidth: 2).matchedGeometryEffect(id: "paint", in: marked) } }
                     }
                     .buttonStyle(.plain).help(LocalizedStringKey(p.title)).accessibilityLabel(LocalizedStringKey(p.title))
                     .accessibilityAddTraits(p == car.paint ? .isSelected : [])
                 }
             }
         }
+        .animation(.plugd, value: car.shape).animation(.plugd, value: car.paint)
     }
 }
 
@@ -968,6 +974,7 @@ struct HomePage: View {
         }
         .font(.callout)
         .foregroundStyle(Theme.soft)
+        .animation(.plugd, value: showLog)
     }
 
     private var backups: Int { engine.carBackups }
@@ -1047,8 +1054,9 @@ struct HomeFact: View {
                 Image(systemName: icon).font(.system(size: 19)).foregroundStyle(Theme.soft).frame(width: 28)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(LocalizedStringKey(title)).font(.callout).foregroundStyle(Theme.soft)
-                    Text(value).font(.system(size: 14, weight: .semibold)).foregroundStyle(warn ? Theme.warn : Theme.ink)
+                    Text(value).font(.system(size: 14, weight: .semibold)).foregroundStyle(warn ? Theme.warn : Theme.ink).fadesWhenChanged()
                 }
+                .lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward").font(.callout.weight(.semibold)).foregroundStyle(Theme.soft.opacity(0.6))
             }
@@ -1105,7 +1113,7 @@ struct WelcomeView: View {
                 Spacer()
                 HStack(spacing: 8) {
                     ForEach(0...last, id: \.self) { i in
-                        Circle().fill(i == step ? Theme.ink : Theme.soft.opacity(0.35)).frame(width: 7, height: 7)
+                        Capsule().fill(i == step ? Theme.ink : Theme.soft.opacity(0.35)).frame(width: i == step ? 20 : 7, height: 7)
                     }
                 }
                 .accessibilityLabel("Page \(step + 1) of \(last + 1)")
@@ -1271,6 +1279,7 @@ struct GuideTopic: View {
             }
             Line()
         }
+        .clipped()   // the steps are uncovered as the line below moves down, not drawn over it
     }
 }
 
@@ -1613,18 +1622,20 @@ struct CodesCard: View {
                 Image(systemName: OS.engineSymbol).font(.system(size: 46)).foregroundStyle(lamp).frame(width: 84, height: 54)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(summary).font(.system(size: 24, weight: .bold))
+                    Text(summary).font(.system(size: 24, weight: .bold)).fadesWhenChanged()
                     if let hint { Text(LocalizedStringKey(hint)).font(.system(size: 14)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true) }
                     if let at = engine.codesCheckedAt, engine.codes != .checking {
-                        // Arabic says "since" before the time, English says "ago" after it.
-                        (Settings.rightToLeft ? Text(verbatim: "منذ ") + Text(at, style: .relative) : Text(at, style: .relative) + Text(" ago")).font(.callout).foregroundStyle(Theme.soft)
+                        // The time counts by itself, so it goes between the words: "5 min ago", "hace 5 min".
+                        let words = L("%@ ago").components(separatedBy: "%@")
+                        (Text(verbatim: words[0]) + Text(at, style: .relative) + Text(verbatim: words.last ?? "")).font(.callout).foregroundStyle(Theme.soft)
                             .environment(\.locale, OS.westernDigits)
                     }
                 }
+                .layoutPriority(1)   // the car gives way, so "No codes" stays on one line in every language
                 Spacer(minLength: 0)
                 if !hasCodes {   // nothing to list: your car, with its lights on once the check is clean
                     CarView(shape: engine.car.shape, paint: engine.car.paint, lights: isClean).equatable()
-                        .scaleEffect(x: Settings.rightToLeft ? -1 : 1).frame(width: 270)
+                        .scaleEffect(x: Settings.rightToLeft ? -1 : 1).frame(maxWidth: 270)
                 }
             }
             .padding(hasCodes ? 0 : 20).padding(.top, hasCodes ? 0 : 14)
@@ -1637,10 +1648,13 @@ struct CodesCard: View {
             case .ok(let stored, let pending) where !(stored.isEmpty && pending.isEmpty):
                 VStack(spacing: 0) {
                     Line()
-                    ForEach(stored, id: \.self) { row($0, "Stored") }
-                    ForEach(pending.filter { !stored.contains($0) }, id: \.self) { row($0, "Pending") }
+                    let found = stored.map { ($0, "Stored") } + pending.filter { !stored.contains($0) }.map { ($0, "Pending") }
+                    ForEach(Array(found.enumerated()), id: \.element.0) { i, code in
+                        row(code.0, code.1).transition(.rise(after: i))
+                    }
                 }
-                if let freeze = engine.freeze { FreezeView(freeze: freeze) }
+                // The car saves readings for one code. When that code is not in the list, they stand below it.
+                if let freeze = engine.freeze, !(stored + pending).contains(freeze.code) { FreezeView(freeze: freeze) }
                 // A car that does not give its VIN is taken to be the last one FORScan connected to.
                 if let car = engine.codesCar {
                     Text(String(format: L("History and Ford meanings are for %@."), car))
@@ -1696,7 +1710,7 @@ struct CodesCard: View {
             .help("Copy the codes, their meanings and the saved readings as text.")
         }
         if hasCodes {
-            Button("Clear…") { confirmClear = true }
+            Button("Clear…", role: .destructive) { confirmClear = true }
                 .buttonStyle(SoftButtonStyle())
                 .disabled(!engine.canUseAdapter)
                 .help("Erase the engine's codes and turn the check engine light off.")
@@ -1757,6 +1771,7 @@ struct CodesCard: View {
                 Link("Look up", destination: URL(string: "https://www.google.com/search?q=\(code)+OBD2")!).buttonStyle(TextButtonStyle())
             }
             .padding(.vertical, 9)
+            if let freeze = engine.freeze, freeze.code == code { FreezeView(freeze: freeze).padding(.bottom, 12) }
             Line()
         }
     }
@@ -1785,7 +1800,7 @@ private struct FreezeView: View {
                     HStack(spacing: 4) {
                         Text(LocalizedStringKey(pid.name)).foregroundStyle(Theme.soft)
                         // The marks keep "40 %" in that order when the page is Arabic.
-                        Text(verbatim: "\u{2066}\(pid.format(freeze.values[pid.id] ?? 0)) \(pid.unit)\u{2069}").monospacedDigit()
+                        Text(verbatim: "\u{2066}\(pid.format(freeze.values[pid.id] ?? 0)) \(L(pid.unit))\u{2069}").monospacedDigit()
                     }
                     .font(.callout)
                 }

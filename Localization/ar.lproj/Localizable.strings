@@ -264,7 +264,7 @@
 "Extended license expired" = "انتهى ترخيص Extended";
 "Extended license until %@" = "ترخيص Extended حتى %@";
 "Standard license" = "ترخيص Standard";
-" ago" = "​";
+"%@ ago" = "منذ %@";
 "· " = "· قبل ";
 "Clear…" = "مسح…";
 "Erase the engine's codes and turn the check engine light off." = "يمسح أعطال المحرك ويطفئ ضوء فحص المحرك.";
@@ -358,7 +358,7 @@
 "Send" = "إرسال";
 "Did it work?" = "هل نجح الاتصال؟";
 "Did FORScan connect to your %@?" = "هل اتصل FORScan بسيارتك %@؟";
-"Yes sends only the car's model and year, your adapter type and Plugd's version. It shows other owners which cars work." = "الإجابة بنعم ترسل فقط طراز السيارة وسنة الصنع ونوع القطعة وإصدار Plugd، لتعرف بقية الملّاك أي السيارات تعمل.";
+"Yes sends only the car's model and year, your adapter type and Plugd's version. It helps make Plugd work with more cars." = "الإجابة بنعم ترسل فقط طراز السيارة وسنة الصنع ونوع القطعة وإصدار Plugd. يساعد ذلك على أن يعمل Plugd مع سيارات أكثر.";
 "Don't Ask Again" = "لا تسأل مجددًا";
 "Don't Remind Me Again" = "لا تذكّرني مجددًا";
 "Remind me to back up" = "التذكير بحفظ نسخة احتياطية";

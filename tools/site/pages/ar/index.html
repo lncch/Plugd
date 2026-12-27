@@ -12,55 +12,6 @@
 <meta property="og:image" content="https://plugd.almoayyad.dev/img/social-preview.png?v=0.5.0">
 <meta name="twitter:card" content="summary_large_image">
 <!-- body -->
-<section id="tested">
-  <div class="wrap">
-    <h2 class="large">التوافق</h2>
-    <span class="pill"><b>●</b> القراءة وكتابة As-Built مجرّبتان على سيارة فورد حقيقية</span>
-    <p class="lead">الجدول الأول فيه تجارب حقيقية فقط. جرّبته على سيارتك؟ يسألك Plugd مرة واحدة بعد اتصال FORScan، أو افتح Issue في GitHub.</p>
-    <div class="table-wrap">
-    <table>
-      <thead><tr><th>السيارة</th><th>القطعة</th><th>القراءة</th><th>الكتابة</th><th>القراءات والأعطال</th><th>التاريخ</th></tr></thead>
-      <tbody>
-        <tr>
-          <td data-th="السيارة">فورد توروس 2023، الشرق الأوسط<br><span class="dim">Mondeo EVOS، محرك 2.0L EcoBoost</span></td>
-          <td data-th="القطعة">ELM327 v1.5 (CH340) بمفتاح HS/MS يدوي</td>
-          <td data-th="القراءة"><span class="ok">✓</span> أكثر من 22 وحدة</td>
-          <td data-th="الكتابة"><span class="ok">✓</span> أُضيفت مزايا وتأكّد عملها في السيارة</td>
-          <td data-th="القراءات والأعطال"><span class="ok">✓</span> قراءات مباشرة وقراءة الأعطال والفحوصات الذاتية، ثم الانتقال إلى FORScan</td>
-          <td data-th="التاريخ">أكتوبر 2026</td>
-        </tr>
-      </tbody>
-    </table>
-    </div>
-{{cars}}
-    <h3>السيارات</h3>
-    <div class="table-wrap">
-    <table>
-      <thead><tr><th>الوظيفة</th><th>السيارات</th></tr></thead>
-      <tbody>
-        <tr><td>FORScan (الإعدادات وكل الوحدات)</td><td>فورد، لينكولن، ميركوري، مازدا</td></tr>
-        <tr><td>أعطال المحرك والقراءات المباشرة</td><td>أي سيارة فيها OBD-II (سيارات البنزين من عام 2001 تقريبًا). المحرك فقط، بدون ABS أو وحدات الهيكل.</td></tr>
-      </tbody>
-    </table>
-    </div>
-    <h3>القطع</h3>
-    <div class="table-wrap">
-    <table>
-      <thead><tr><th>القطعة</th><th>الحالة</th></tr></thead>
-      <tbody>
-        <tr><td>ELM327 عبر USB بشريحة CH340</td><td><span class="ok">✓</span> مجرّبة، وتعمل مع المستخدمين (10 تقارير)</td></tr>
-        <tr><td>USB بشريحة FTDI، مثل <bdi>OBDLink EX</bdi></td><td><span class="ok">✓</span> تعمل مع المستخدمين (29 تقريرًا)</td></tr>
-        <tr><td>USB بشريحة CP210x أو PL2303 أو غيرها</td><td>يجد Plugd أي منفذ تسلسلي عبر USB.</td></tr>
-        <tr><td>ELM327 عبر Wi-Fi</td><td>اختر «قطعة Wi-Fi» من الإعدادات.</td></tr>
-        <tr><td>Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi></td><td>تعمل مع بعض المستخدمين، وقد وصلتنا 4 تقارير (B-Max و Escape/Kuga 2017 و Fiesta 2006 و Mustang 2017)</td></tr>
-        <tr><td>Bluetooth LE فقط</td><td>لا تعمل بعد، لأن macOS لا يعطيها منفذًا تسلسليًا</td></tr>
-        <tr><td>أجهزة J2534 (مثل VCM II و VXDIAG)</td><td>لا تعمل، لأنها تحتاج تعريفات ويندوز</td></tr>
-      </tbody>
-    </table>
-    </div>
-  </div>
-</section>
-
 <section id="faq">
   <div class="wrap">
     <h2 class="large">أسئلة شائعة</h2>
@@ -87,7 +38,7 @@
       <p>قطع USB التي تظهر كمنفذ تسلسلي: ELM327 بشرائح CH340 أو FTDI أو CP210x أو PL2303، و OBDLink EX، و vLinker FS USB. إذا احتاجت القطعة تعريفًا غير موجود في macOS، يخبرك Plugd ويعطيك رابطه. يجد Plugd أي منفذ تسلسلي عبر USB.</p>
       <p>قطع Bluetooth Classic، مثل <bdi>OBDLink MX+</bdi>، تعمل مع بعض المستخدمين، وقد وصلتنا 4 تقارير حتى الآن (B-Max و Escape/Kuga 2017 و Fiesta 2006 و Mustang 2017). اقرنها من إعدادات النظام ← Bluetooth، وركّبها في السيارة، ثم اضغط <b>اتصال</b> في صفحة سيارتي في Plugd. إن لم يجدها Plugd فاخترها من الإعدادات ← القطعة. قطع Bluetooth LE فقط لا تعمل بعد، لأن macOS لا يعطيها منفذًا تسلسليًا.</p>
       <p>قطع Wi-Fi جديدة في 0.3.8: اتصل بشبكة القطعة أولًا، ثم اختر «قطعة Wi-Fi» من الإعدادات ← القطعة.</p>
-      <p>انظر <a href="#tested">التوافق</a>. قد ينبّهك FORScan أن قطعة ELM327 الرخيصة «غير موصى بها»، وقطعتنا قرأت وكتبت بلا مشاكل.</p>
+      <p>القائمة الكاملة في <a href="guides/forscan-mac-adapter.html">دليل القطع</a>. قد ينبّهك FORScan أن قطعة ELM327 الرخيصة «غير موصى بها»، وقطعتنا قرأت وكتبت بلا مشاكل.</p>
     </details>
     <details>
       <summary>يطلب FORScan تحويل مفتاح HS/MS</summary>

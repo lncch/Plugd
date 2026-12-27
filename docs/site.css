@@ -20,7 +20,6 @@ p { text-wrap: pretty; }
 .wrap { max-width: 1200px; margin: 0 auto; padding: 0 40px; }
 .skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip:focus { position: fixed; z-index: 9; inset: 12px auto auto 12px; background: #fff; color: #141414; padding: 10px 16px; border-radius: 8px; }
-.dim { color: var(--dim); }
 .ltr, code { direction: ltr; unicode-bidi: isolate; }
 
 /* Header: takes the color of what is under it */
@@ -102,18 +101,11 @@ figcaption { color: var(--dim); font-size: 14px; margin-top: 14px; }
 .feats dt { font-weight: 620; font-size: 18px; }
 .feats dd { margin-top: 4px; }
 
-.pill { display: block; font-weight: 570; margin-top: 24px; }
-.pill b, .ok { color: var(--ok); }
-.pill + .lead { margin-top: 6px; }
-#tested h3 { font-size: 23px; margin-top: 64px; }
+.ok { color: var(--ok); }
 .table-wrap { overflow-x: auto; margin-top: 14px; }
 table { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
 th, td { text-align: start; vertical-align: top; padding: 15px 0; padding-inline-end: 28px; border-bottom: 1px solid var(--line); }
 th { color: var(--dim); font-weight: 500; font-size: 14px; }
-#tested h3 ~ .table-wrap td:first-child { font-weight: 570; }
-@media (min-width: 701px) { #tested h3 ~ .table-wrap :is(td, th):first-child { width: 36%; } }
-#tested .table-wrap:first-of-type { margin-top: 36px; }
-td[data-th]:last-child { white-space: nowrap; }   /* the date */
 
 #faq .wrap:not(.prose) { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 0 72px; }
 #faq h2 { grid-row: 1 / span 30; align-self: start; position: sticky; top: 110px; }
@@ -225,9 +217,6 @@ ol.rows li::before { content: counter(s); position: absolute; inset-inline-start
   .table-wrap:not(.guide *) thead { display: none; }
   .table-wrap:first-of-type:not(.guide *) tr { border-block: 1px solid var(--line); padding: 14px 0; }
   .table-wrap:first-of-type:not(.guide *) td { border: 0; padding: 6px 0; }
-  .table-wrap td[data-th]::before { content: attr(data-th); display: block; color: var(--dim); font-size: 14px; }
-  #tested h3 ~ .table-wrap td:first-child { border: 0; padding-bottom: 0; }
-  #tested h3 ~ .table-wrap td:last-child { padding-top: 2px; color: var(--muted); }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
