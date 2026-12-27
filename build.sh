@@ -77,6 +77,7 @@ rm -rf "$SPARKLE/Versions/B/XPCServices" "$SPARKLE/XPCServices"
 cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 # Light, dark and tinted icon, compiled from brand/Plugd.icon by .github/workflows/icon.yml.
 [ -f brand/Assets.car ] && cp brand/Assets.car "$APP/Contents/Resources/Assets.car"
+cp -R assets/cars "$APP/Contents/Resources/cars"   # the car pictures, made by tools/cars
 cp THIRD_PARTY.md "$APP/Contents/Resources/THIRD_PARTY.md"
 cp LICENSE NOTICE "$APP/Contents/Resources/"   # the GPL asks that the license travels with the app
 cp vendor/sparkle/LICENSE "$APP/Contents/Resources/Sparkle-LICENSE.txt"

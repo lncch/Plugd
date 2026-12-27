@@ -79,7 +79,17 @@ struct TextButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.foregroundStyle(Theme.link).contentShape(Rectangle()).pressable(configuration.isPressed, enabled)
+        configuration.label.foregroundStyle(Theme.link).modifier(Underline()).contentShape(Rectangle()).pressable(configuration.isPressed, enabled)
+    }
+}
+
+/// Links have the text's color, so a thin line sets them apart. It gets darker under the pointer.
+private struct Underline: ViewModifier {
+    @State private var over = false
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .bottom) { Rectangle().fill(Theme.link.opacity(over ? 0.75 : 0.28)).frame(height: 1).offset(y: 1.5) }
+            .animation(.press, value: over).onHover { over = $0 }
     }
 }
 

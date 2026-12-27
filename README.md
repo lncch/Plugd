@@ -87,7 +87,7 @@ Never paste or attach FORScan's log or your As-Built files. They hold your licen
 
 Plugd is free software under the [GPL-3.0](LICENSE). Versions up to 0.3.7 are MIT. See [NOTICE](NOTICE).
 
-Plugd is not made by, or linked to, FORScan or Ford. It ships none of FORScan's files: you download FORScan from forscan.org and accept its own license. Plugd also uses Wine, innoextract and Sparkle; [THIRD_PARTY.md](THIRD_PARTY.md) lists each one and its license.
+Plugd is not made by, or linked to, FORScan or Ford. It ships none of FORScan's files: you download FORScan from forscan.org and accept its own license. Plugd also uses Wine, innoextract and Sparkle; [THIRD_PARTY.md](THIRD_PARTY.md) lists each one and its license. The car pictures are made from "Generic passenger car pack" by Comrade1280 (CC BY 4.0).
 
 ## Contact
 

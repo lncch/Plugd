@@ -303,6 +303,7 @@ struct PlugdCommands: Commands {
         FORScan is made by Alexey Savin (forscan.org).
         Plugd is not affiliated with FORScan, Ford or Mazda.
         Uses Wine (LGPL) and innoextract (zlib).
+        Cars from "Generic passenger car pack" by Comrade1280 (CC BY 4.0).
         """
         let para = NSMutableParagraphStyle()
         para.alignment = .center
@@ -980,8 +981,15 @@ extension View {
         }
     }
 
-    /// The wall and floor behind the car, as wide as the window.
-    func onStage() -> some View { frame(maxWidth: .infinity).background(Theme.stage).clipped() }
+    /// The studio behind the car, as wide as the window.
+    func onStage() -> some View { frame(maxWidth: .infinity).background(Studio()).clipped() }
+}
+
+/// One wall that turns into the floor, without a line between them.
+struct Studio: View {
+    var body: some View {
+        LinearGradient(stops: [.init(color: Theme.stage, location: 0.35), .init(color: Theme.ground, location: 1)], startPoint: .top, endPoint: .bottom)
+    }
 }
 
 /// One fact at the bottom of Home. Opens its page.
@@ -1579,7 +1587,7 @@ struct CodesCard: View {
                 }
             }
             .padding(hasCodes ? 0 : 20).padding(.top, hasCodes ? 0 : 14)
-            .background { if !hasCodes { VStack(spacing: 0) { Theme.stage; Theme.ground.frame(height: 34) }.clipShape(RoundedRectangle(cornerRadius: 12)) } }
+            .background { if !hasCodes { Studio().clipShape(RoundedRectangle(cornerRadius: 12)) } }
             switch engine.codes {
             case .checking:
                 ProgressView().controlSize(.small)

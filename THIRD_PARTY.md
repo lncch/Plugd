@@ -10,3 +10,4 @@ Plugd downloads or bundles these. It ships none of FORScan's files.
 | Boost 1.92 | Linked into innoextract | Boost Software License 1.0 |
 | xz / liblzma 5.8.4 | Linked into innoextract | 0BSD |
 | Sparkle 2.10.0 (sparkle-project.org) | Bundled, updates Plugd itself; full notice in Sparkle-LICENSE.txt next to this file | MIT, plus the notices in that file |
+| Generic passenger car pack (Comrade1280, sketchfab.com/3d-models/20f9af9b8a404d5cb022ac6fe87f21f5) | The car pictures are rendered from it, with changed shapes and paint | CC BY 4.0 |
