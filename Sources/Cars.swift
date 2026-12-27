@@ -64,7 +64,7 @@ extension Engine {
     func remove(_ c: Car) {
         let place = cars.firstIndex { $0.id == c.id } ?? cars.count, history = codeHistory[c.id], picked = carID
         defer {
-            tell(Note(title: String(format: L("Removed: %@"), c.title), detail: L("Plugd forgets its name and code history. Its backup files stay. If you connect FORScan to this car again, it comes back."),
+            tell(Note(title: String(format: L("Removed: %@"), c.title), detail: L("Plugd forgets its name and code history. Its backup files stay. If you connect FORScan to this car again, it comes back"),
                       action: (L("Undo"), { [weak self] in self?.bringBack(c, at: place, history: history, picked: picked) })))
         }
         removedCars.insert(c.id)

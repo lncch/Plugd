@@ -19,29 +19,29 @@ READINGS = (("rpm", "Engine speed", "rpm"), ("speed", "Speed", "km/h"), ("coolan
             ("throttle", "Throttle", "%"), ("air", "Intake air", "°C"), ("pressure", "Intake pressure", "kPa"), ("battery", "Battery", "V"))
 CODES = (("P0171", "Fuel mixture too lean (bank 1)", "Stored"), ("P0420", "Catalytic converter efficiency below limit (bank 1)", "Stored"), ("P0302", "Misfire on cylinder 2", "Pending"))
 GUIDE = (
-    ("Connect to your car", ("Plug the adapter into the car. The socket is under the dashboard, on the driver's side.",
-                             "Connect the adapter to your Mac: plug in its USB cable, or pair it in System Settings > Bluetooth.",
-                             "Turn the ignition on: press the Start button without the brake, or turn the key to ON. If the adapter has an HS/MS switch, set it to HS.",
-                             "On My car, click Open FORScan. In FORScan, click Connect at the bottom.")),
-    ("Read and clear engine codes", ("Connect the adapter and turn the ignition on. Keep FORScan closed.",
-                                     "Open Engine codes in the sidebar and click Check.",
-                                     "To clear codes, click Clear… on the same page. Fix the cause first, or the codes come back.")),
-    ("Load a license key", ("Drop the .key file on the Plugd window.", "In FORScan, open About (the i button) and click Load key.",
-                            "Pick the key on drive O:, which is your Plugd folder on the Mac. You do this once; the key stays.")),
-    ("Undo a change", ("Open the same module's As-Built format.", "Click Load, pick your backup on drive O:, then Write.")),
-    ("Stay safe while writing", ("Connect a battery charger before you write settings.", "Do not turn the car off or unplug the adapter during a write.")),
+    ("Connect to your car", ("Plug the adapter into the car. The socket is under the dashboard, on the driver's side",
+                             "Connect the adapter to your Mac: plug in its USB cable, or pair it in System Settings > Bluetooth",
+                             "Turn the ignition on: press the Start button without the brake, or turn the key to ON. If the adapter has an HS/MS switch, set it to HS",
+                             "On My car, click Open FORScan. In FORScan, click Connect at the bottom")),
+    ("Read and clear engine codes", ("Connect the adapter and turn the ignition on. Keep FORScan closed",
+                                     "Open Engine codes in the sidebar and click Check",
+                                     "To clear codes, click Clear… on the same page. Fix the cause first, or the codes come back")),
+    ("Load a license key", ("Drop the .key file on the Plugd window", "In FORScan, open About (the i button) and click Load key",
+                            "Pick the key on drive O:, which is your Plugd folder on the Mac. You do this once; the key stays")),
+    ("Undo a change", ("Open the same module's As-Built format", "Click Load, pick your backup on drive O:, then Write")),
+    ("Stay safe while writing", ("Connect a battery charger before you write settings", "Do not turn the car off or unplug the adapter during a write")),
 )
 SETTINGS = (
-    ("General", (("Open at login", "Plugd starts in the menu bar when you log in, without opening its window.", False),
-                 ("Show in menu bar", "Adapter status, Open FORScan and engine codes from the menu bar. Closing the window keeps Plugd running there.", True))),
-    ("Reminders and updates", (("Remind me to back up", "Before FORScan opens, Plugd reminds you once to save an As-Built backup, until your car has one.", True),
-                               ("Ask if FORScan worked", "After FORScan first connects to your car, Plugd asks once whether it worked. Nothing is sent unless you answer Yes.", True),
-                               ("Check for updates", "When Plugd starts, it looks at forscan.org and GitHub and tells you when a new FORScan or Plugd is out.", True))),
+    ("General", (("Open at login", "Plugd starts in the menu bar when you log in, without opening its window", False),
+                 ("Show in menu bar", "Adapter status, Open FORScan and engine codes from the menu bar. Closing the window keeps Plugd running there", True))),
+    ("Reminders and updates", (("Remind me to back up", "Before FORScan opens, Plugd reminds you once to save an As-Built backup, until your car has one", True),
+                               ("Ask if FORScan worked", "After FORScan first connects to your car, Plugd asks once whether it worked. Nothing is sent unless you answer Yes", True),
+                               ("Check for updates", "When Plugd starts, it looks at forscan.org and GitHub and tells you when a new FORScan or Plugd is out", True))),
 )
 
 
 def words(lang):
-    """The app's own words. A word the app no longer has stops the build, so the website cannot fall behind the app."""
+    """The app's own words. A word the app no longer has stops the build, so the website cannot fall behind the app"""
     if lang == "en":
         said = {}
     else:
@@ -74,7 +74,7 @@ def window(lang, alt):
     fact = lambda n, v, go="": f'<li>{f"""<button type="button" data-go="{go}">""" if go else "<div>"}<span>{w(n)}</span><b class="ltr">{v}</b>{"</button>" if go else "</div>"}</li>'
 
     home = columns(
-        f'<h3>{w("Your car is connected")}</h3><p>{w("Check the engine codes here, or open FORScan for everything else.")}</p>'
+        f'<h3>{w("Your car is connected")}</h3><p>{w("Check the engine codes here, or open FORScan for everything else")}</p>'
         f'<div class="line"><b>{w("Engine codes")}</b></div><ul class="list">{"".join(row(*c) for c in CODES)}</ul>'
         f'<button type="button" class="link" data-go="codes">{w("Saved readings and details")}</button>',
         f'<b>{w("Your car")}</b><ul class="box">{fact("Battery", "14.2 V", "live")}{fact("Backups", 2, "files")}{fact("License", w("Standard"), "guide")}</ul>')
@@ -86,7 +86,7 @@ def window(lang, alt):
                      for n in ("Catalyst", "Oxygen sensor", "Misfire", "Fuel system", "Components", "Evaporative system", "Oxygen sensor heater"))
     codes = columns(
         f'<div class="line first"><h3 aria-live="polite" data-found="{w("Codes found: %lld", 3)}" data-none="{w("No codes")}" data-wait="{w("Talking to the car…")}">{w("Codes found: %lld", 3)}</h3>{button("Clear…", "clear", " red")}</div>'
-        f'<ul class="list">{found}</ul><p class="dim">{w("Other modules (ABS, body, steering) need FORScan.")}</p>',
+        f'<ul class="list">{found}</ul><p class="dim">{w("Other modules (ABS, body, steering) need FORScan")}</p>',
         f'<b>{w("Self-checks: %lld of %lld finished", 5, 7)}</b><ul class="box">{checks}</ul>')
 
     traces = "".join(f'<li data-row="{k}"><div>{w(n)}<b class="ltr"><i></i> <small>{unit(u)}</small></b><em class="ltr"></em></div><svg viewBox="0 0 600 50" preserveAspectRatio="none" aria-hidden="true"><path class="grid" d="M0 0h600M0 25h600M0 50h600"/><path class="line"/></svg></li>' for k, n, u in READINGS)
@@ -96,9 +96,9 @@ def window(lang, alt):
 
     file = lambda i, n: f'<li><div>{icon(i)}<span dir="ltr">{n}</span></div></li>'
     files = columns(
-        f'<h3>{w("Backups: %lld", 2)}</h3><p>{w("You can undo a change with these.")}</p>'
+        f'<h3>{w("Backups: %lld", 2)}</h3><p>{w("You can undo a change with these")}</p>'
         f'<ul class="list">{file("backup", "BCM-original.abt")}{file("backup", "IPC-original.abt")}{file("key", "FORScan-license.key")}{file("live", "Plugd-drive.csv")}</ul>',
-        f'<div class="box help"><b>{w("Save an As-Built backup")}</b><ol>{"".join(f"<li>{w(s)}</li>" for s in ("Open FORScan and connect to the car.", "Go to Configuration and programming, pick the module you will change (for example BCM), and start its As-Built format.", "In the As-Built editor, click Save and choose the O: drive."))}</ol></div>')
+        f'<div class="box help"><b>{w("Save an As-Built backup")}</b><ol>{"".join(f"<li>{w(s)}</li>" for s in ("Open FORScan and connect to the car", "Go to Configuration and programming, pick the module you will change (for example BCM), and start its As-Built format", "In the As-Built editor, click Save and choose the O: drive"))}</ol></div>')
 
     guide = '<div class="body narrow">' + "".join(
         f'<div class="topic{"" if i else " open"}"><button type="button" aria-expanded="{str(not i).lower()}" aria-controls="t{i}"><span>{w(t)}</span>{icon("down")}</button>'

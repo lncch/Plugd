@@ -853,7 +853,7 @@ struct CarEditor: View {
                     .accessibilityLabel("Name")
             }
             if car.id.isEmpty {
-                Text("Plugd fills in the model after FORScan connects.").font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                Text("Plugd fills in the model after FORScan connects").font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             } else {
                 Button("Remove This Car") { dismiss(); engine.remove(car) }.buttonStyle(TextButtonStyle()).font(.ui(12))
             }
@@ -923,7 +923,7 @@ struct WelcomeView: View {
     private var intro: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("FORScan on your Mac").font(.ui(30, .semibold)).accessibilityAddTraits(.isHeader)
-            Text("Read codes, change car settings and keep backups, with no Windows laptop.")
+            Text("Read codes, change car settings and keep backups, with no Windows laptop")
                 .font(.ui(15)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -934,11 +934,11 @@ struct WelcomeView: View {
             Text("What you need").headline()
             VStack(alignment: .leading, spacing: 13) {
                 WelcomeRow(icon: "cable.connector", title: "An OBD adapter",
-                           detail: "A small plug that lets your Mac talk to the car. It can use USB, Bluetooth or Wi-Fi. USB is the simplest.")
+                           detail: "A small plug that lets your Mac talk to the car. It can use USB, Bluetooth or Wi-Fi. USB is the simplest")
                 WelcomeRow(icon: "car", title: "A Ford, Lincoln or Mazda",
-                           detail: "Turn the ignition on when you connect. The engine can stay off.")
+                           detail: "Turn the ignition on when you connect. The engine can stay off")
                 WelcomeRow(icon: "key", title: "A FORScan license",
-                           detail: "Reading works without one. To change settings, get a free Extended license at forscan.org.")
+                           detail: "Reading works without one. To change settings, get a free Extended license at forscan.org")
             }
             Link("Which adapter do I need?", destination: Links.adapters).buttonStyle(TextButtonStyle())
         }
@@ -949,9 +949,9 @@ struct WelcomeView: View {
             Text("How it works").headline()
             VStack(alignment: .leading, spacing: 13) {
                 NumberedSteps(steps: [
-                    .init("Set up once", "Plugd downloads FORScan and what it needs. About 2 minutes."),
-                    .init("Plug in and open FORScan", "Plugd finds your adapter and connects FORScan to it."),
-                    .init("Back up before you change anything", "FORScan can save a copy of your car's settings. Plugd keeps it safe, so you can undo a change."),
+                    .init("Set up once", "Plugd downloads FORScan and what it needs. About 2 minutes"),
+                    .init("Plug in and open FORScan", "Plugd finds your adapter and connects FORScan to it"),
+                    .init("Back up before you change anything", "FORScan can save a copy of your car's settings. Plugd keeps it safe, so you can undo a change"),
                 ])
             }
         }
@@ -977,16 +977,16 @@ struct WelcomeRow: View {
 // MARK: - How to use
 
 let adapterHelpSteps = [
-    "Unplug the adapter and plug it in again. Try another USB port or a different USB-C converter.",
-    "If Plugd says the adapter needs a driver, click the link on My car to get it.",
-    "Bluetooth: pair it in System Settings > Bluetooth first. Wi-Fi: join its network, then pick Wi-Fi adapter under Adapter in Plugd's Settings.",
-    "Still not found? Click Help > Report a Problem and write which adapter you have.",
+    "Unplug the adapter and plug it in again. Try another USB port or a different USB-C converter",
+    "If Plugd says the adapter needs a driver, click the link on My car to get it",
+    "Bluetooth: pair it in System Settings > Bluetooth first. Wi-Fi: join its network, then pick Wi-Fi adapter under Adapter in Plugd's Settings",
+    "Still not found? Click Help > Report a Problem and write which adapter you have",
 ]
 
 let connectFirstSteps = [
-    "Plug the adapter into the car. The socket is under the dashboard, on the driver's side.",
-    "Connect the adapter to your Mac: plug in its USB cable, or pair it in System Settings > Bluetooth.",
-    "Turn the ignition on: press the Start button without the brake, or turn the key to ON. If the adapter has an HS/MS switch, set it to HS.",
+    "Plug the adapter into the car. The socket is under the dashboard, on the driver's side",
+    "Connect the adapter to your Mac: plug in its USB cable, or pair it in System Settings > Bluetooth",
+    "Turn the ignition on: press the Start button without the brake, or turn the key to ON. If the adapter has an HS/MS switch, set it to HS",
 ]
 
 struct GuidePage: View {
@@ -994,40 +994,40 @@ struct GuidePage: View {
 
     @ViewBuilder private var cards: some View {
         GuideTopic(open: true, title: "Connect to your car", icon: "car", steps: connectFirstSteps + [
-            "On My car, click Open FORScan. In FORScan, click Connect at the bottom.",
-            "If FORScan asks about demo mode, click Yes.",
-            "Only for adapters with an HS/MS switch: when FORScan asks for MS or HS, flip the switch and click OK.",
+            "On My car, click Open FORScan. In FORScan, click Connect at the bottom",
+            "If FORScan asks about demo mode, click Yes",
+            "Only for adapters with an HS/MS switch: when FORScan asks for MS or HS, flip the switch and click OK",
         ])
         GuideTopic(title: "Adapter not found?", icon: "cable.connector", steps: adapterHelpSteps)
         GuideTopic(title: "Read and clear engine codes", icon: OS.engineSymbol, steps: [
-            "Connect the adapter and turn the ignition on. Keep FORScan closed.",
-            "Open Engine codes in the sidebar and click Check.",
-            "To clear codes, click Clear… on the same page. Fix the cause first, or the codes come back.",
-            "For codes from other modules, like the airbag or ABS, open FORScan and connect.",
+            "Connect the adapter and turn the ignition on. Keep FORScan closed",
+            "Open Engine codes in the sidebar and click Check",
+            "To clear codes, click Clear… on the same page. Fix the cause first, or the codes come back",
+            "For codes from other modules, like the airbag or ABS, open FORScan and connect",
         ])
         GuideTopic(title: "Load a license key", icon: "key", steps: [
-            "Drop the .key file on the Plugd window.",
-            "In FORScan, open About (the i button) and click Load key.",
-            "Pick the key on drive O:, which is your Plugd folder on the Mac. You do this once; the key stays.",
+            "Drop the .key file on the Plugd window",
+            "In FORScan, open About (the i button) and click Load key",
+            "Pick the key on drive O:, which is your Plugd folder on the Mac. You do this once; the key stays",
         ])
         GuideTopic(title: "Back up before a change", icon: "externaldrive", steps: [
-            "Connect, then open Configuration and programming.",
-            "Pick the module you will change, for example BCM. A module is one of the car's small computers. Open its As-Built format, which is the module's saved settings.",
-            "Click Save and choose the O: drive. That is your Plugd folder on the Mac. The backup shows up under Files & backups.",
+            "Connect, then open Configuration and programming",
+            "Pick the module you will change, for example BCM. A module is one of the car's small computers. Open its As-Built format, which is the module's saved settings",
+            "Click Save and choose the O: drive. That is your Plugd folder on the Mac. The backup shows up under Files & backups",
         ])
         GuideTopic(title: "Change a setting", icon: "slider.horizontal.3", steps: [
-            "You need FORScan's Extended license. Back up the module first.",
-            "In FORScan, connect, then open Configuration and programming.",
-            "Pick the module and change one setting at a time. Don't change values you don't understand.",
-            "Click Write and follow FORScan's steps. Then check it in the car.",
+            "You need FORScan's Extended license. Back up the module first",
+            "In FORScan, connect, then open Configuration and programming",
+            "Pick the module and change one setting at a time. Don't change values you don't understand",
+            "Click Write and follow FORScan's steps. Then check it in the car",
         ])
         GuideTopic(title: "Undo a change", icon: "arrow.uturn.backward", steps: [
-            "Open the same module's As-Built format.",
-            "Click Load, pick your backup on drive O:, then Write.",
+            "Open the same module's As-Built format",
+            "Click Load, pick your backup on drive O:, then Write",
         ])
         GuideTopic(title: "Stay safe while writing", icon: "bolt", steps: [
-            "Connect a battery charger before you write settings.",
-            "Do not turn the car off or unplug the adapter during a write.",
+            "Connect a battery charger before you write settings",
+            "Do not turn the car off or unplug the adapter during a write",
         ])
     }
 }
@@ -1126,17 +1126,17 @@ struct SetupPanel: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Set up FORScan on this Mac").headline()
-                Text("Plugd does this for you, once. It takes about 2 minutes and downloads 230 MB. You only read and accept FORScan's license. Your Mac may ask for its password; that is normal.")
+                Text("Plugd does this for you, once. It takes about 2 minutes and downloads 230 MB. You only read and accept FORScan's license. Your Mac may ask for its password; that is normal")
                     .foregroundStyle(Theme.soft)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Ladder(stops: stops).equatable().panel()
             if let failure {
                 Text(LocalizedStringKey(failure.hasSuffix(Blocked.label)
-                    ? "Your antivirus app needs to ignore Plugd's folder. Click Copy Folder Path. In the antivirus app, find Exceptions and add a folder. When it asks which one, press Cmd+Shift+G, paste and press Return. Then click Set Up again. Plugd only uses the exact Wine file it was tested with."
+                    ? "Your antivirus app needs to ignore Plugd's folder. Click Copy Folder Path. In the antivirus app, find Exceptions and add a folder. When it asks which one, press Cmd+Shift+G, paste and press Return. Then click Set Up again. Plugd only uses the exact Wine file it was tested with"
                     : failure.hasSuffix(Engine.siteLabel)
-                    ? "Your network may be blocking forscan.org. Turn off any VPN, or connect to your phone's hotspot. Then click Set Up again."
-                    : "Check your internet connection, then click Set Up again. If it still fails, click Report This Problem and I'll look into it."))
+                    ? "Your network may be blocking forscan.org. Turn off any VPN, or connect to your phone's hotspot. Then click Set Up again"
+                    : "Check your internet connection, then click Set Up again. If it still fails, click Report This Problem and I'll look into it"))
                     .foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     if failure.hasSuffix(Blocked.label) {
@@ -1188,7 +1188,7 @@ struct CodesCard: View {
             Button("Clear Codes", role: .destructive) { Task { await engine.clearCodes() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This turns the check engine light off and erases the saved readings. It does not fix the fault: the code comes back if the problem is still there. The car's emission self-checks start over, which can take a few days of driving. Stop the engine and leave the ignition on first.")
+            Text("This turns the check engine light off and erases the saved readings. It does not fix the fault: the code comes back if the problem is still there. The car's emission self-checks start over, which can take a few days of driving. Stop the engine and leave the ignition on first")
         }
         // PLUGD_AUTOCHECK presses Check once the adapter is free, for screenshots.
         .task(id: engine.canUseAdapter) {
@@ -1232,9 +1232,9 @@ struct CodesCard: View {
             }
             if case .ok = engine.codes {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Other modules (ABS, body, steering) need FORScan.")
+                    Text("Other modules (ABS, body, steering) need FORScan")
                     // A car that does not give its VIN is taken to be the last one FORScan connected to.
-                    if hasCodes, let car = engine.codesCar { Text(String(format: L("History and Ford meanings are for %@."), car)) }
+                    if hasCodes, let car = engine.codesCar { Text(String(format: L("History and Ford meanings are for %@"), car)) }
                     if !engine.codeHistory.isEmpty { forget.padding(.top, 4) }
                 }
                 .font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
@@ -1248,7 +1248,7 @@ struct CodesCard: View {
         Button("Forget Code History") {
             let old = engine.codeHistory
             engine.codeHistory = [:]
-            engine.tell(Note(title: L("Code history forgotten"), detail: L("Plugd forgets which codes it read before, for every car. This does not change anything in the car."),
+            engine.tell(Note(title: L("Code history forgotten"), detail: L("Plugd forgets which codes it read before, for every car. This does not change anything in the car"),
                              action: (L("Undo"), { engine.codeHistory = old })))
         }
         .buttonStyle(TextButtonStyle())
@@ -1270,11 +1270,11 @@ struct CodesCard: View {
             } label: {
                 if copied { Label("Copied", systemImage: "checkmark") } else { Text("Copy") }
             }
-            .help("Copy the codes, their meanings and the saved readings as text.")
+            .help("Copy the codes, their meanings and the saved readings as text")
         }
         Button("Clear…", role: .destructive) { confirmClear = true }
             .disabled(!engine.canUseAdapter)
-            .help("Erase the engine's codes and turn the check engine light off.")
+            .help("Erase the engine's codes and turn the check engine light off")
     }
 
     private var hasCodes: Bool {
@@ -1293,10 +1293,10 @@ struct CodesCard: View {
 
     /// Why Check is greyed out, or what it does before the first check.
     private var hint: String? {
-        if engine.port == nil { return "Plug in an adapter first." }
-        if engine.running { return "FORScan is open. Quit it to read codes." }
-        if engine.portHeld { return "Another program is using the adapter. Close it to check here." }
-        if engine.codes == nil { return "Reads the engine's stored and pending codes in a few seconds, with the ignition on." }
+        if engine.port == nil { return "Plug in an adapter first" }
+        if engine.running { return "FORScan is open. Quit it to read codes" }
+        if engine.portHeld { return "Another program is using the adapter. Close it to check here" }
+        if engine.codes == nil { return "Reads the engine's stored and pending codes in a few seconds, with the ignition on" }
         return nil
     }
 
@@ -1368,7 +1368,7 @@ private struct SelfChecks: View {
             }
             .padding(.horizontal, 14).padding(.vertical, 4).boxed()
             if !ready.waiting.isEmpty {
-                Text("The car finishes these by itself over a few days of driving. An inspection can fail until then.")
+                Text("The car finishes these by itself over a few days of driving. An inspection can fail until then")
                     .font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -1411,7 +1411,7 @@ struct FilesCard: View {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(engine.backups.isEmpty ? L("No backup yet") : String(format: L("Backups: %lld"), engine.backups.count)).headline()
-                        Text(LocalizedStringKey(engine.backups.isEmpty ? "Save one in FORScan before you change any setting, so you can undo it." : "You can undo a change with these."))
+                        Text(LocalizedStringKey(engine.backups.isEmpty ? "Save one in FORScan before you change any setting, so you can undo it" : "You can undo a change with these"))
                             .foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
@@ -1419,16 +1419,16 @@ struct FilesCard: View {
                 }
                 if engine.files.isEmpty {
                     VStack(alignment: .leading, spacing: 16) {
-                        WelcomeRow(icon: "key", title: "License keys", detail: "They let FORScan change your car's settings.")
-                        WelcomeRow(icon: "externaldrive", title: "Backups", detail: "Copies of your car's settings. With one, you can undo a change.")
-                        WelcomeRow(icon: "car", title: "Car profiles", detail: "What FORScan remembers about a car it connected to.")
+                        WelcomeRow(icon: "key", title: "License keys", detail: "They let FORScan change your car's settings")
+                        WelcomeRow(icon: "externaldrive", title: "Backups", detail: "Copies of your car's settings. With one, you can undo a change")
+                        WelcomeRow(icon: "car", title: "Car profiles", detail: "What FORScan remembers about a car it connected to")
                     }
                     .panel()
                 } else {
                     VStack(spacing: 0) { ForEach(engine.files, id: \.self) { Line(); row($0) }; Line() }
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
-                    Text("Drop files anywhere on this window, or use Add Files.").foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                    Text("Drop files anywhere on this window, or use Add Files").foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     Button("Open Folder") { engine.openFilesFolder() }.buttonStyle(TextButtonStyle()).fixedSize()
                 }
@@ -1491,11 +1491,11 @@ struct BackupHelp: View {
         VStack(alignment: .leading, spacing: 8) {
             if title { Text("Save an As-Built backup").font(.ui(13, .semibold)) }
             Steps(steps: [
-                "Open FORScan and connect to the car.",
-                "Go to Configuration and programming, pick the module you will change (for example BCM), and start its As-Built format.",
-                "In the As-Built editor, click Save and choose the O: drive.",
+                "Open FORScan and connect to the car",
+                "Go to Configuration and programming, pick the module you will change (for example BCM), and start its As-Built format",
+                "In the As-Built editor, click Save and choose the O: drive",
             ])
-            Text("The backup then shows up under Files & backups. To undo a change, load it the same way and write it back.")
+            Text("The backup then shows up under Files & backups. To undo a change, load it the same way and write it back")
                 .foregroundStyle(Theme.soft)
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -1508,11 +1508,11 @@ struct BackupSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("No backup of your car's settings yet. Save one before you change anything.", systemImage: "exclamationmark.triangle.fill")
+            Label("No backup of your car's settings yet. Save one before you change anything", systemImage: "exclamationmark.triangle.fill")
                 .font(.ui(13, .semibold)).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
             BackupHelp(title: false)
             if engine.adapter?.lowBattery == true {
-                Label("Car battery is low. Put a charger on before you change any settings.", systemImage: "bolt.fill")
+                Label("Car battery is low. Put a charger on before you change any settings", systemImage: "bolt.fill")
                     .foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -1561,7 +1561,7 @@ struct EulaSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("FORScan License").font(.ui(13, .semibold))
-            Text("Read and accept FORScan's license to continue.")
+            Text("Read and accept FORScan's license to continue")
                 .foregroundStyle(Theme.soft)
             ScrollView {
                 Text(text).font(.ui(12)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)

@@ -587,7 +587,7 @@ final class Engine: ObservableObject {
             forscan = .failed("Could not open the installer"); throw Fail("innoextract: \(ie.out.suffix(300))")
         }
         let eula = (try? String(contentsOf: unpacked.appendingPathComponent("app/FORScan.EndUser.License.txt"), encoding: .utf8))
-            ?? "FORScan license file not found in the installer."
+            ?? "FORScan license file not found in the installer"
 
         guard await askEula(eula) else {
             forscan = .waiting
@@ -822,9 +822,9 @@ final class Engine: ObservableObject {
         try? FileManager.default.removeItem(at: comLink)   // left by a crash, it could lead COM1 to a Terminal window
         if let port, Self.isWiFi(port) {
             // FORScan talks to a Wi-Fi adapter itself; there is no COM port to map.
-            say("Wi-Fi adapter: in FORScan, set Settings > Connection > Connection type to WiFi.")
+            say("Wi-Fi adapter: in FORScan, set Settings > Connection > Connection type to WiFi")
         } else if port == nil {
-            say("No adapter plugged in. FORScan opens but cannot connect.")
+            say("No adapter plugged in. FORScan opens but cannot connect")
         } else if let port {
             await mapPort(relayed: await startRelay(port))
         }
@@ -848,7 +848,7 @@ final class Engine: ObservableObject {
             await pollNow()
             if running { say("FORScan is open"); return }
         }
-        say("FORScan has not appeared after 60 s. Check the Dock for 'wine'.")
+        say("FORScan has not appeared after 60 s. Check the Dock for 'wine'")
     }
 
     func quitForscan() async {
@@ -903,7 +903,7 @@ final class Engine: ObservableObject {
         }
         refreshFiles(copiedIn: Set(added))
         if let key = added.first(where: { $0.lowercased().hasSuffix(".key") }) {
-            tell(String(format: L("License key added as O:\\%@\n\nIn FORScan: click the last icon on the left (About), then Load key, and pick it from the O: drive."), key), stays: true)
+            tell(String(format: L("License key added as O:\\%@\n\nIn FORScan: click the last icon on the left (About), then Load key, and pick it from the O: drive"), key), stays: true)
         } else if let first = added.first {
             let url = filesDir.appendingPathComponent(first)
             tell(added.count == 1 ? String(format: L("Added: %@"), first) : String(format: L("Files added: %lld"), added.count),

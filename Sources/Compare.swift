@@ -263,11 +263,11 @@ struct CompareSheet: View {
     @ViewBuilder private var result: some View {
         if before != nil, after != nil {
             if before == after {
-                Text("Pick two different backups.").foregroundStyle(Theme.soft)
+                Text("Pick two different backups").foregroundStyle(Theme.soft)
             } else {
                 switch outcome {
                 case .working: ProgressView().controlSize(.small)
-                case .unreadable: Label("Plugd could not open one of these files.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Theme.warn)
+                case .unreadable: Label("Plugd could not open one of these files", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Theme.warn)
                 case .done(let r): changes(r)
                 }
             }
@@ -277,10 +277,10 @@ struct CompareSheet: View {
     @ViewBuilder private func changes(_ r: AsBuilt.Result) -> some View {
         switch r {
         case .identical:
-            Label("These backups are the same.", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good)
+            Label("These backups are the same", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good)
         case .blocks(let changes, let sameModules):
             if !sameModules {
-                Label("These backups hold different modules. They may be from different cars.", systemImage: "exclamationmark.triangle.fill")
+                Label("These backups hold different modules. They may be from different cars", systemImage: "exclamationmark.triangle.fill")
                     .font(.ui(12)).foregroundStyle(Theme.warn)
             }
             Text(String(format: L("Blocks that differ: %lld"), changes.count)).font(.ui(12)).foregroundStyle(Theme.soft)
@@ -304,13 +304,13 @@ struct CompareSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         case .lines(let lines, let more):
-            Text("Plugd could not read these as As-Built data, so it shows the lines that differ.").font(.ui(12)).foregroundStyle(Theme.soft)
+            Text("Plugd could not read these as As-Built data, so it shows the lines that differ").font(.ui(12)).foregroundStyle(Theme.soft)
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                         Text(verbatim: line).foregroundStyle(line.hasPrefix("-") ? Theme.bad : Theme.good)
                     }
-                    if more > 0 { Text(String(format: L("%lld more lines not shown."), more)).foregroundStyle(Theme.soft) }
+                    if more > 0 { Text(String(format: L("%lld more lines not shown"), more)).foregroundStyle(Theme.soft) }
                 }
                 .font(.system(.caption, design: .monospaced))
                 .textSelection(.enabled)
@@ -318,7 +318,7 @@ struct CompareSheet: View {
                 .environment(\.layoutDirection, .leftToRight)
             }
         case .tooLong:
-            Label("Plugd could not read these as As-Built data, and they are too long to compare line by line.", systemImage: "exclamationmark.triangle.fill")
+            Label("Plugd could not read these as As-Built data, and they are too long to compare line by line", systemImage: "exclamationmark.triangle.fill")
                 .font(.ui(12)).foregroundStyle(Theme.warn)
         }
     }

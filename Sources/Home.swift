@@ -55,15 +55,15 @@ struct HomePage: View {
     var body: some View {
         PageFrame(.home) {
             if let latest = updater.latest {
-                banner(Text("Plugd \(latest) is out"), Text("You have \(Updater.current). Plugd updates itself and reopens.")) {
+                banner(Text("Plugd \(latest) is out"), Text("You have \(Updater.current). Plugd updates itself and reopens")) {
                     Button("Update") { updater.checkNow() }
                 }
             }
             if engine.updateAvailable, let latest = engine.latestVersion {
-                banner(Text(verbatim: "FORScan \(latest)"), engine.installedVersion.map { Text("You have \($0).") }) {
+                banner(Text(verbatim: "FORScan \(latest)"), engine.installedVersion.map { Text("You have \($0)") }) {
                     Button("Update to \(latest)") { Task { await engine.updateForscan() } }
                         .disabled(engine.busy || engine.running)
-                        .help(engine.running ? L("Quit FORScan first.") : "")
+                        .help(engine.running ? L("Quit FORScan first") : "")
                 }
             }
             ZStack {
@@ -108,26 +108,26 @@ struct HomePage: View {
         switch engine.stage {
         case .running:
             if !engine.hasConnected {
-                Text("Now click Connect at the bottom of the FORScan window.").fontWeight(.medium).foregroundStyle(Theme.ink)
+                Text("Now click Connect at the bottom of the FORScan window").fontWeight(.medium).foregroundStyle(Theme.ink)
             }
-            if engine.adapterChanged { Text("Adapter changed. Quit and reopen FORScan to use it.").foregroundStyle(Theme.warn) }
+            if engine.adapterChanged { Text("Adapter changed. Quit and reopen FORScan to use it").foregroundStyle(Theme.warn) }
             if let port = engine.port {
                 if Engine.isWiFi(port) {
-                    Text("Wi-Fi adapter: in FORScan's connection settings choose WiFi.")
+                    Text("Wi-Fi adapter: in FORScan's connection settings choose WiFi")
                 } else if !Engine.isUSB(port), !engine.portHeld {
-                    Text("Bluetooth adapter: in FORScan's connection settings choose Auto, not Bluetooth.")
+                    Text("Bluetooth adapter: in FORScan's connection settings choose Auto, not Bluetooth")
                 }
             }
-            Text("Your Mac stays awake while FORScan is open. Keep the lid open.")
+            Text("Your Mac stays awake while FORScan is open. Keep the lid open")
         case .busy:
-            Text("The first start takes about 30 seconds.")
+            Text("The first start takes about 30 seconds")
         default:
             if engine.adapter?.lowBattery == true {
-                Text("Car battery is low. Put a charger on before you change any settings.").foregroundStyle(Theme.warn)
+                Text("Car battery is low. Put a charger on before you change any settings").foregroundStyle(Theme.warn)
             } else if engine.carBackups == 0 {
-                Text("No backup of your car's settings yet. Save one before you change anything.")
+                Text("No backup of your car's settings yet. Save one before you change anything")
             } else {
-                Text("Check the engine codes here, or open FORScan for everything else.")
+                Text("Check the engine codes here, or open FORScan for everything else")
             }
         }
     }
@@ -142,7 +142,7 @@ struct HomePage: View {
                 }
                 .buttonStyle(RowButtonStyle()).accessibilityLabel("Hide").padding(-4)
             }
-            Steps(steps: ["Click Open FORScan above.", "In the FORScan window, click Connect at the bottom.", "If FORScan asks about demo mode, click Yes."])
+            Steps(steps: ["Click Open FORScan above", "In the FORScan window, click Connect at the bottom", "If FORScan asks about demo mode, click Yes"])
         }
         .panel()
     }
@@ -179,7 +179,7 @@ struct HomePage: View {
             case .failed(let message):
                 Text(LocalizedStringKey(message)).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)
             case nil:
-                Text(LocalizedStringKey(engine.running ? "FORScan is open. Quit it to read codes." : "Reads the engine's stored and pending codes in a few seconds, with the ignition on."))
+                Text(LocalizedStringKey(engine.running ? "FORScan is open. Quit it to read codes" : "Reads the engine's stored and pending codes in a few seconds, with the ignition on"))
                     .foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)
             }
         }
@@ -191,7 +191,7 @@ struct HomePage: View {
         Card(title: "Your car") {
             if let volts = engine.adapter?.volts, engine.adapter?.inCar == true {
                 Fact(title: "Battery", value: "\u{2066}\(volts)\u{2069}", warn: engine.adapter?.lowBattery == true,
-                     help: "Voltage at the OBD port. Click to read it again.") { Task { await engine.probeAdapter() } }
+                     help: "Voltage at the OBD port. Click to read it again") { Task { await engine.probeAdapter() } }
                     .disabled(!engine.canUseAdapter)
                 Line()
             }
@@ -264,7 +264,7 @@ struct GuideStage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Port(lit: stage == .ignition ? Port.power : []).scaleEffect(0.82).frame(width: 361, height: 166).frame(maxWidth: .infinity)
-            Text("Green pins have power.").font(.ui(12)).foregroundStyle(Theme.dim).frame(maxWidth: .infinity)
+            Text("Green pins have power").font(.ui(12)).foregroundStyle(Theme.dim).frame(maxWidth: .infinity)
                 .opacity(stage == .ignition ? 1 : 0).accessibilityHidden(stage != .ignition).padding(.top, 10)
             HStack(spacing: 10) {
                 Text(engine.headline).headline()
@@ -280,12 +280,12 @@ struct GuideStage: View {
 
     private var detail: Text? {
         switch stage {
-        case .unplugged: Text("Plugd sees it by itself. You don't need to click anything.")
-        case .wifi: Text("Join your adapter's Wi-Fi network, with the adapter in the car and the ignition on.")
-        case .driver: Text("Your Mac needs a small free program, called a driver, to use this adapter (\(engine.driverMissing ?? "") chip). Install it, then unplug the adapter and plug it in again.")
-        case .paired: Text("Plug the adapter into the car first. Plugd then checks that it answers.")
-        case .bench: Text("The adapter works, but it gets no power from the car. The socket is under the dashboard, on the driver's side.")
-        case .ignition: Text("The adapter has power, but the car did not answer.")
+        case .unplugged: Text("Plugd sees it by itself. You don't need to click anything")
+        case .wifi: Text("Join your adapter's Wi-Fi network, with the adapter in the car and the ignition on")
+        case .driver: Text("Your Mac needs a small free program, called a driver, to use this adapter (\(engine.driverMissing ?? "") chip). Install it, then unplug the adapter and plug it in again")
+        case .paired: Text("Plug the adapter into the car first. Plugd then checks that it answers")
+        case .bench: Text("The adapter works, but it gets no power from the car. The socket is under the dashboard, on the driver's side")
+        case .ignition: Text("The adapter has power, but the car did not answer")
         default: nil
         }
     }
@@ -293,16 +293,16 @@ struct GuideStage: View {
     private var steps: [NumberedSteps.Step] {
         switch stage {
         case .unplugged:
-            [.init("Find this port in your car", "It is under the dashboard, on the driver's side."),
-             .init("Push the adapter in, then connect it to your Mac", "Use its USB cable, or pair it in System Settings > Bluetooth."),
-             .init("Turn the ignition on", "Press Start without the brake, or turn the key to ON.")]
+            [.init("Find this port in your car", "It is under the dashboard, on the driver's side"),
+             .init("Push the adapter in, then connect it to your Mac", "Use its USB cable, or pair it in System Settings > Bluetooth"),
+             .init("Turn the ignition on", "Press Start without the brake, or turn the key to ON")]
         case .silent:
-            [.init("Plug it into the car and turn the ignition on. Its light should come on."),
-             .init(engine.bluetoothWaiting ? "Turn Bluetooth off and on, then click Connect within a minute."
-                : "Click Connect. Still nothing? Unplug the adapter from the car and the Mac, wait 10 seconds and plug it back in.")]
+            [.init("Plug it into the car and turn the ignition on. Its light should come on"),
+             .init(engine.bluetoothWaiting ? "Turn Bluetooth off and on, then click Connect within a minute"
+                : "Click Connect. Still nothing? Unplug the adapter from the car and the Mac, wait 10 seconds and plug it back in")]
         case .ignition:
-            [.init("Press Start without the brake", "With a key, turn it to ON. The dashboard lights come on, and the engine can stay off."),
-             .init("Look at the adapter", "If it has an HS/MS switch, set it to HS.")]
+            [.init("Press Start without the brake", "With a key, turn it to ON. The dashboard lights come on, and the engine can stay off"),
+             .init("Look at the adapter", "If it has an HS/MS switch, set it to HS")]
         default: []
         }
     }

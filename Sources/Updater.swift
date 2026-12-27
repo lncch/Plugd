@@ -171,10 +171,10 @@ private struct WhatsNewPage: View {
 
     private var detail: String {
         switch page {
-        case .fast: "Some adapters talk faster than FORScan could use on a Mac. Plugd now finds them and passes everything on to FORScan."
-        case .awake: "Plugd wakes your Bluetooth adapter first. FORScan opens when the adapter is ready to answer."
-        case .antivirus: "If an antivirus app blocks the download, Set Up now shows how to allow it, with a button that copies the folder for you."
-        case .retry: "When forscan.org doesn't answer, Plugd tries again by itself. If your network blocks it, Plugd says what to do."
+        case .fast: "Some adapters talk faster than FORScan could use on a Mac. Plugd now finds them and passes everything on to FORScan"
+        case .awake: "Plugd wakes your Bluetooth adapter first. FORScan opens when the adapter is ready to answer"
+        case .antivirus: "If an antivirus app blocks the download, Set Up now shows how to allow it, with a button that copies the folder for you"
+        case .retry: "When forscan.org doesn't answer, Plugd tries again by itself. If your network blocks it, Plugd says what to do"
         }
     }
 

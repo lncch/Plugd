@@ -342,7 +342,7 @@ struct ELM {
     /// Reads stored (mode 03) and pending (mode 07) OBD-II codes. Only emission-related modules answer these.
     /// With a stored code, also reads its freeze frame. Always reads the self-checks.
     static func readCodes(_ path: String) -> (codes: Codes, freeze: Freeze?, readiness: Readiness?, vin: String?) {
-        guard let e = open(path) else { return (.failed("The adapter did not answer. Unplug it and plug it back in."), nil, nil, nil) }
+        guard let e = open(path) else { return (.failed("The adapter did not answer. Unplug it and plug it back in"), nil, nil, nil) }
         defer { e.close() }
         _ = e.send("ATSP0")
         // The first request makes the adapter search for the car's protocol; that can take 10 s.
@@ -357,7 +357,7 @@ struct ELM {
         _ = e.send("ATH0")
         if let err = DTC.errorMessage(storedRaw) { return (.failed(err), nil, nil, nil) }
         // Part of a long reply never arrived: showing the codes that did would hide the others.
-        if can, DTC.cutShort(storedRaw) { return (.failed("The adapter cut the reply short. Try again."), nil, nil, nil) }
+        if can, DTC.cutShort(storedRaw) { return (.failed("The adapter cut the reply short. Try again"), nil, nil, nil) }
         let stored = DTC.parse(storedRaw, mode: 0x43, can: can)
         // A car that rejects the pending request still has its stored codes: show those, with no pending ones.
         let pending = DTC.errorMessage(pendingRaw) == nil && !(can && DTC.cutShort(pendingRaw)) ? DTC.parse(pendingRaw, mode: 0x47, can: can) : []
@@ -367,14 +367,14 @@ struct ELM {
 
     /// Clears the engine's stored codes and freeze frame (mode 04). Returns what went wrong, or nil.
     static func clearCodes(_ path: String) -> String? {
-        guard let e = open(path) else { return "The adapter did not answer. Unplug it and plug it back in." }
+        guard let e = open(path) else { return "The adapter did not answer. Unplug it and plug it back in" }
         defer { e.close() }
         _ = e.send("ATSP0")
         guard e.send("0100", timeout: 15).contains("41 00") else {
             return noCar
         }
         let cleared = e.send("04", timeout: 5).elmLines.contains { $0.split(separator: " ").contains("44") }
-        return cleared ? nil : "The car did not clear the codes. Stop the engine, leave the ignition on, and try again."
+        return cleared ? nil : "The car did not clear the codes. Stop the engine, leave the ignition on, and try again"
     }
 
     /// Asks for each Dashboard reading in freeze frame 0; unsupported ones answer NO DATA. Headers must be off.
@@ -394,17 +394,17 @@ enum DTC {
     /// Non-nil when the adapter returned a bus/transport error or empty timeout instead of valid OBD-II data.
     static func errorMessage(_ text: String) -> String? {
         let lines = text.elmLines
-        if lines.isEmpty { return "No answer from the car while reading codes. Check the connection and try again." }
+        if lines.isEmpty { return "No answer from the car while reading codes. Check the connection and try again" }
         let upper = lines.map { $0.uppercased() }
         if upper.contains(where: { $0 == "NO DATA" }) { return nil }
         let markers = ["CAN ERROR", "BUS ERROR", "BUS INIT", "FB ERROR", "DATA ERROR", "UNABLE TO CONNECT", "STOPPED",
                        "BUFFER FULL", "LV RESET", "ACT ALERT", "LP ALERT", "ERROR", "?"]
         if upper.contains(where: { line in markers.contains { line == $0 || line.contains($0) } }) {
-            return "The adapter reported a bus error while reading codes. Check the ignition and adapter switch, then try again."
+            return "The adapter reported a bus error while reading codes. Check the ignition and adapter switch, then try again"
         }
         // UDS negative response (7F <service> <nrc>) with no positive data.
         if upper.allSatisfy(rejected) {
-            return "The car rejected the code request. Leave the ignition on and try again."
+            return "The car rejected the code request. Leave the ignition on and try again"
         }
         return nil
     }
@@ -543,7 +543,7 @@ extension ELM {
     }
 
     /// The adapter works, but the car stays quiet. My car then shows how to turn the ignition on.
-    static let noCar = "No answer from the car. Turn the ignition on and set the adapter switch to HS."
+    static let noCar = "No answer from the car. Turn the ignition on and set the adapter switch to HS"
 
     /// Shown in this order when the car supports them.
     static let pids: [PID] = [

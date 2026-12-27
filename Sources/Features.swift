@@ -684,7 +684,7 @@ extension Engine {
             var mail = URLComponents(string: "mailto:plugd@almoayyad.dev")!
             mail.queryItems = [URLQueryItem(name: "subject", value: "Plugd problem"), URLQueryItem(name: "body", value: text)]
             if let url = mail.url { NSWorkspace.shared.open(url) }
-            tell(L("Could not send the report. It is saved on your Desktop, with the license key and hardware id removed.\n\nAttach it to the email that just opened."), stays: true, warn: true)
+            tell(L("Could not send the report. It is saved on your Desktop, with the license key and hardware id removed\n\nAttach it to the email that just opened"), stays: true, warn: true)
         }
         return out
     }

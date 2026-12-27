@@ -12,13 +12,13 @@ extension Engine {
         liveTask = Task {
             // The loop runs off the main thread; pass Stop (cancel) through to it.
             let loop = Task.detached { [self] () -> String? in
-                guard let e = ELM.open(port) else { return Task.isCancelled ? nil : "The adapter did not answer. Unplug it and plug it back in." }
+                guard let e = ELM.open(port) else { return Task.isCancelled ? nil : "The adapter did not answer. Unplug it and plug it back in" }
                 defer { e.close() }
                 if Task.isCancelled { return nil }
                 guard let ids = e.supported() else { return Task.isCancelled ? nil : ELM.noCar }
                 if Task.isCancelled { return nil }
                 let pids = ELM.pids.filter { ids.contains($0.id) }
-                guard !pids.isEmpty else { return "No supported readings found." }
+                guard !pids.isEmpty else { return "No supported readings found" }
                 await MainActor.run {
                     self.liveSupported = pids.map(\.id)
                     if self.codes == .failed(ELM.noCar) { self.codes = nil }   // it answers now
@@ -46,7 +46,7 @@ extension Engine {
                     if got { await MainActor.run { self.readings.live.merge(rest) { $1 }; self.noteHistory(); self.recordRow() } }
                     // Unplugged or ignition off: stop instead of spinning.
                     misses = got ? 0 : misses + 1
-                    if misses >= 3 { return Task.isCancelled ? nil : "The car stopped answering." }
+                    if misses >= 3 { return Task.isCancelled ? nil : "The car stopped answering" }
                 }
                 return nil
             }
@@ -126,12 +126,12 @@ struct DashboardPage: View {
             } else if engine.liveSupported == nil {
                 HStack(spacing: 10) {
                     Wait()
-                    Text("Finding the car… up to 15 seconds.").foregroundStyle(Theme.soft)
+                    Text("Finding the car… up to 15 seconds").foregroundStyle(Theme.soft)
                 }
             }
             Traces(readings: engine.readings, ids: engine.liveSupported ?? [])
             if engine.liveSupported != nil {
-                Text("Only the readings your car reports are shown. Oil life and the odometer need Ford-only requests; they come later.")
+                Text("Only the readings your car reports are shown. Oil life and the odometer need Ford-only requests; they come later")
                     .font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -154,7 +154,7 @@ struct DashboardPage: View {
                     Button("Stop Recording") { engine.stopRecording() }
                 } else {
                     Button("Record") { engine.startRecording() }
-                        .help("Saves every reading to a CSV file you can open in Numbers or Excel.")
+                        .help("Saves every reading to a CSV file you can open in Numbers or Excel")
                 }
             }
             Button("Stop") { stopped = true; Task { await engine.stopLive() } }
@@ -166,11 +166,11 @@ struct DashboardPage: View {
     }
 
     private var hint: String {
-        if engine.port == nil { return "Plug in an adapter first." }
+        if engine.port == nil { return "Plug in an adapter first" }
         if let e = engine.liveError { return e }
-        if engine.running { return "FORScan is open. Quit it to see live data." }
-        if engine.portHeld { return "Another program is using the adapter." }
-        return "Ignition on, adapter switch on HS. Reads live values about once a second."
+        if engine.running { return "FORScan is open. Quit it to see live data" }
+        if engine.portHeld { return "Another program is using the adapter" }
+        return "Ignition on, adapter switch on HS. Reads live values about once a second"
     }
 }
 

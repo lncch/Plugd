@@ -92,7 +92,7 @@ struct SettingsPage: View {
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 24) {
             group("Adapter") {
-                row("Adapter to use", "Automatic finds USB adapters, and paired Bluetooth ones with OBD in the name. Pick yours if Plugd misses it.") {
+                row("Adapter to use", "Automatic finds USB adapters, and paired Bluetooth ones with OBD in the name. Pick yours if Plugd misses it") {
                     Dropdown(adapterPort.isEmpty ? L("Automatic") : adapterPort == Settings.wifiChoice ? L("Wi-Fi adapter") : String(adapterPort.dropFirst(3))) {
                         Picker("Adapter", selection: $adapterPort) {
                             Text("Automatic").tag("")
@@ -104,8 +104,8 @@ struct SettingsPage: View {
                 }
                 if adapterPort == Settings.wifiChoice {
                     row("Wi-Fi adapter address", ELM.tcpAddress(wifiAddress) == nil
-                        ? "That is not an address. It looks like 192.168.0.10:35000."
-                        : "Join the adapter's Wi-Fi network first. Most adapters use 192.168.0.10:35000. In FORScan, set the connection type to WiFi yourself.") {
+                        ? "That is not an address. It looks like 192.168.0.10:35000"
+                        : "Join the adapter's Wi-Fi network first. Most adapters use 192.168.0.10:35000. In FORScan, set the connection type to WiFi yourself") {
                         TextField(Settings.wifiDefault, text: $wifiAddress)
                             .textFieldStyle(.roundedBorder)
                             .frame(width: 190)
@@ -113,7 +113,7 @@ struct SettingsPage: View {
                 }
             }
             group("General") {
-                row("Language", language == languageAtStart ? "Plugd uses your Mac's language when it has it, and English otherwise." : "Reopen Plugd to change the language.") {
+                row("Language", language == languageAtStart ? "Plugd uses your Mac's language when it has it, and English otherwise" : "Reopen Plugd to change the language") {
                     if language != languageAtStart { Button("Reopen Plugd") { Settings.reopen() } }
                     let automatic = Text("Automatic (\(Settings.languages.first { $0.0 == Settings.automaticLanguage }?.1 ?? "English"))")
                     Dropdown(Settings.languages.first { $0.0 == language }.map { Text(verbatim: $0.1) } ?? automatic) {
@@ -126,28 +126,28 @@ struct SettingsPage: View {
                 // The menu bar item and Open at login need macOS 13.
                 if OS.modern {
                     Line()
-                    row("Open at login", "Plugd starts in the menu bar when you log in, without opening its window.", isOn: Binding(
+                    row("Open at login", "Plugd starts in the menu bar when you log in, without opening its window", isOn: Binding(
                         get: { openAtLogin },
                         set: { setOpenAtLogin($0) }))
                     if let loginError {
                         Text(loginError).font(.ui(12)).foregroundStyle(Theme.warn).padding(.bottom, 10)
                     }
                     Line()
-                    row("Show in menu bar", "Adapter status, Open FORScan and engine codes from the menu bar. Closing the window keeps Plugd running there.", isOn: $showMenuBar)
+                    row("Show in menu bar", "Adapter status, Open FORScan and engine codes from the menu bar. Closing the window keeps Plugd running there", isOn: $showMenuBar)
                     Line()
-                    row("Show in Dock", showMenuBar ? "Turn off to keep Plugd only in the menu bar." : "Needed while the menu bar icon is off, so you can reach Plugd.", isOn: $showDock)
+                    row("Show in Dock", showMenuBar ? "Turn off to keep Plugd only in the menu bar" : "Needed while the menu bar icon is off, so you can reach Plugd", isOn: $showDock)
                         .disabled(!showMenuBar)
                 }
             }
             group("Reminders and updates") {
-                row("Remind me to back up", "Before FORScan opens, Plugd reminds you once to save an As-Built backup, until your car has one.", isOn: $remindBackup)
+                row("Remind me to back up", "Before FORScan opens, Plugd reminds you once to save an As-Built backup, until your car has one", isOn: $remindBackup)
                 Line()
-                row("Ask if FORScan worked", "After FORScan first connects to your car, Plugd asks once whether it worked. Nothing is sent unless you answer Yes.", isOn: $askWorked)
+                row("Ask if FORScan worked", "After FORScan first connects to your car, Plugd asks once whether it worked. Nothing is sent unless you answer Yes", isOn: $askWorked)
                 Line()
-                row("Check for updates", "When Plugd starts, it looks at forscan.org and GitHub and tells you when a new FORScan or Plugd is out.", isOn: $checkUpdates)
+                row("Check for updates", "When Plugd starts, it looks at forscan.org and GitHub and tells you when a new FORScan or Plugd is out", isOn: $checkUpdates)
             }
             group("Storage") {
-                row("Remove Wine and FORScan", "Frees about 1 GB. Do this before you delete Plugd. Your files and backups in Documents/Plugd stay.") {
+                row("Remove Wine and FORScan", "Frees about 1 GB. Do this before you delete Plugd. Your files and backups in Documents/Plugd stay") {
                     Button("Remove…") { confirmRemove = true }
                         .disabled(engine.busy || engine.serialBusy || engine.running || !FileManager.default.fileExists(atPath: engine.base.path))
                 }
@@ -183,7 +183,7 @@ struct SettingsPage: View {
             Button("Move to Trash", role: .destructive) { Task { await engine.removeSetup() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("FORScan's license, settings and saved car profiles go with it. Your files and backups in Documents/Plugd stay. Setting up again can need a new license key from forscan.org. To undo, put the Plugd folder back from the Trash.")
+            Text("FORScan's license, settings and saved car profiles go with it. Your files and backups in Documents/Plugd stay. Setting up again can need a new license key from forscan.org. To undo, put the Plugd folder back from the Trash")
         }
         .onChange(of: showMenuBar) { on in
             if !on { showDock = true }
@@ -236,7 +236,7 @@ struct SettingsPage: View {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
             loginError = nil
         } catch {
-            loginError = String(format: L("macOS said no: %@. Move Plugd to Applications and try again."), error.localizedDescription)
+            loginError = String(format: L("macOS said no: %@. Move Plugd to Applications and try again"), error.localizedDescription)
         }
         openAtLogin = Settings.openAtLogin
         Settings.openAtLoginKnown = openAtLogin

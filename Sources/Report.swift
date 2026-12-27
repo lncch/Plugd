@@ -229,8 +229,8 @@ struct ReportSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Report a Problem").headline()
             if sent {
-                Label("Sent. Thank you.", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good).font(.ui(13, .semibold))
-                Text("I read every report. If you gave your email, I will write back.").foregroundStyle(Theme.soft)
+                Label("Sent. Thank you", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good).font(.ui(13, .semibold))
+                Text("I read every report. If you gave your email, I will write back").foregroundStyle(Theme.soft)
                 HStack {
                     Spacer()
                     Button("Done") { engine.prompt = nil }.buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
@@ -244,7 +244,7 @@ struct ReportSheet: View {
                 Text("Your email, if you want a reply").font(.ui(13, .semibold)).padding(.top, 4)
                 TextField("Optional", text: $email).textFieldStyle(.roundedBorder)
                 Toggle("Include logs", isOn: $includeLog).padding(.top, 4)
-                Text("Plugd's and FORScan's logs help me find the cause. The license key, hardware id, VIN, your Mac user name and your computer name are removed first.")
+                Text("Plugd's and FORScan's logs help me find the cause. The license key, hardware id, VIN, your Mac user name and your computer name are removed first")
                     .font(.ui(12)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Spacer()
@@ -294,7 +294,7 @@ struct WorkedSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Did it work?").headline()
             Text("Did FORScan connect to your \(name)?")
-            Text("Yes sends only the car's model and year, your adapter type and Plugd's version. It helps make Plugd work with more cars.")
+            Text("Yes sends only the car's model and year, your adapter type and Plugd's version. It helps make Plugd work with more cars")
                 .font(.ui(12)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Don't Ask Again") { answer(nil) }
@@ -317,7 +317,7 @@ struct WorkedSheet: View {
             engine.starNote = .ask
             Task { _ = await engine.send(p) }   // a failure here is not worth bothering the user about
         case false?:
-            engine.prompt = .report(String(format: L("FORScan did not connect to my %@."), name))
+            engine.prompt = .report(String(format: L("FORScan did not connect to my %@"), name))
         case nil:
             engine.prompt = nil
         }
@@ -365,7 +365,7 @@ struct StarCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(note == .done ? "Starred. Thank you!" : "Thank you!").font(.ui(13, .semibold))
                 if note != .done {
-                    Text("Plugd is free and made by one person. If it helped you, a star on GitHub helps other owners find it.")
+                    Text("Plugd is free and made by one person. If it helped you, a star on GitHub helps other owners find it")
                         .font(.ui(12)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                     Button { Task { await engine.starPlugd() } } label: {
                         HStack(spacing: 6) {
@@ -402,7 +402,7 @@ struct PromptHost: ViewModifier {
                 case "setupfail": engine.wine = .failed("Download failed (error 404)")
                 case "avfail": engine.wine = .failed(Blocked.label)
                 case "sitefail": engine.wine = .done; engine.forscan = .failed(Engine.siteLabel)
-                case "error": engine.showError(String(format: L("Could not save the recording: %@"), "The disk is full."))
+                case "error": engine.showError(String(format: L("Could not save the recording: %@"), "The disk is full"))
                 default: break
                 }
             }
