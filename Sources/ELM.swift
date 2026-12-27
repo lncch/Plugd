@@ -347,7 +347,7 @@ struct ELM {
         _ = e.send("ATSP0")
         // The first request makes the adapter search for the car's protocol; that can take 10 s.
         guard e.send("0100", timeout: 15).contains("41 00") else {
-            return (.failed("No answer from the car. Turn the ignition on and set the adapter switch to HS."), nil, nil, nil)
+            return (.failed(noCar), nil, nil, nil)
         }
         let proto = e.send("ATDPN").elmLines.first ?? ""
         let can = "6789ABC".contains(proto.uppercased().last ?? "0")
@@ -371,7 +371,7 @@ struct ELM {
         defer { e.close() }
         _ = e.send("ATSP0")
         guard e.send("0100", timeout: 15).contains("41 00") else {
-            return "No answer from the car. Turn the ignition on and set the adapter switch to HS."
+            return noCar
         }
         let cleared = e.send("04", timeout: 5).elmLines.contains { $0.split(separator: " ").contains("44") }
         return cleared ? nil : "The car did not clear the codes. Stop the engine, leave the ignition on, and try again."
@@ -541,6 +541,9 @@ extension ELM {
         var bytes = 1
         let value: @Sendable ([Double]) -> Double
     }
+
+    /// The adapter works, but the car stays quiet. My car then shows how to turn the ignition on.
+    static let noCar = "No answer from the car. Turn the ignition on and set the adapter switch to HS."
 
     /// Shown in this order when the car supports them.
     static let pids: [PID] = [

@@ -11,8 +11,8 @@ enum StepState: Equatable {
 final class Readings: ObservableObject {
     /// Latest value per mode-01 PID.
     @Published var live: [UInt8: Double] = [:]
-    /// The last two minutes or so of each reading, for the small line under it. Redrawn with `live`.
-    var history: [UInt8: [Double]] = [:]
+    /// The last minute of each reading, for the line beside it. Redrawn with `live`.
+    var history: [UInt8: [Trace.Point]] = [:]
 }
 
 /// Everything Plugd does outside its window: Rosetta, Wine, FORScan, the adapter.
@@ -68,7 +68,7 @@ final class Engine: ObservableObject {
     @Published var forscan: StepState = .waiting
     @Published var busy = false
     @Published var port: String?
-    /// Serial ports listed when no adapter was found, as "cu.…" names, for the Home menu.
+    /// Serial ports listed when no adapter was found, as "cu.…" names, for the menu on My car.
     @Published var otherPorts: [String] = []
     @Published var running = false { didSet { keepAwake(running) } }
     @Published var mappedPort: String?

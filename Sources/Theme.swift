@@ -1,24 +1,24 @@
 import SwiftUI
 
-/// Plugd's colors: soft white and dark gray, so the only colors are the car's paint and the green and amber of its dashboard lights.
+/// Plugd's look: black, white and grays. Green, amber and red appear only where they say how something is.
 /// Text colors keep at least 4.5:1 on `canvas` and `panel`, in light and dark.
 enum Theme {
-    static let canvas = color(0xFCFCFC, 0x141414)
-    static let side = color(0xF4F4F4, 0x1B1B1B)
-    static let panel = color(0xF3F3F3, 0x202020)
-    static let sheet = color(0xFCFCFC, 0x1E1E1E)
-    /// Where the car stands on Home, and the floor under it.
-    static let stage = color(0xECECEC, 0x1F1F1F), ground = color(0xE0E0E0, 0x191919)
-    static let headlight = Color(red: 1, green: 0.8, blue: 0.42)
-    static let ink = color(0x161616, 0xF2F2F2)
-    static let soft = color(0x616161, 0xA6A6A6)
-    static let line = color(0xE3E3E3, 0x303030)
-    static let link = color(0x161616, 0xF2F2F2)
-    static let good = color(0x2E7D43, 0x6CC47B)
-    static let warn = color(0xA85A00, 0xF2A93B)
+    static let canvas = color(0xFFFFFF, 0x0C0C0C)
+    static let side = color(0xFAFAFA, 0x0C0C0C)
+    static let panel = color(0xF8F8F8, 0x141414)
+    static let sheet = color(0xFFFFFF, 0x1C1C1C)
+    /// The selected line in a list.
+    static let marked = color(0xEDEDED, 0x1F1F1F)
+    static let ink = color(0x141414, 0xF1F1F1)
+    static let soft = color(0x5E5E5E, 0xA2A2A2)
+    static let dim = color(0x6E6E6E, 0x8E8E8E)
+    /// Thin lines between things, and the slightly stronger one around buttons and drawings.
+    static let line = color(0xE8E8E8, 0x232323), edge = color(0xD9D9D9, 0x343434)
+    static let good = color(0x26803F, 0x5FC27A)
+    static let warn = color(0xA85A00, 0xF0A93A)
     static let bad = color(0xB3301F, 0xFF8674)
-    /// For drawings: brighter than `good` and `warn`, which are for text.
-    static let lamp = color(0x3FA057, 0x6CC47B), amber = color(0xE08A12, 0xF2A93B)
+    /// The height of the top bar, with the window's three buttons in its middle.
+    static let bar: CGFloat = 52
 
     private static func color(_ light: UInt32, _ dark: UInt32) -> Color {
         func ns(_ h: UInt32) -> NSColor {
@@ -28,16 +28,29 @@ enum Theme {
     }
 }
 
+extension Font {
+    /// Every text size in the window. Arabic letters look smaller than Latin ones at the same size, so they get one point more.
+    static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size + (Settings.arabic ? 1 : 0), weight: weight) }
+}
+
 extension View {
     /// Plugd's text color, buttons and background, for the window and every sheet.
     func themed(sheet: Bool = false) -> some View {
-        foregroundStyle(Theme.ink).tint(Theme.link).buttonStyle(SoftButtonStyle()).background((sheet ? Theme.sheet : Theme.canvas).ignoresSafeArea())
+        font(.ui(13)).foregroundStyle(Theme.ink).tint(Theme.ink).toggleStyle(SwitchStyle()).buttonStyle(SoftButtonStyle()).background((sheet ? Theme.sheet : Theme.canvas).ignoresSafeArea())
     }
 
     /// The box around things that belong together.
     func panel(_ padding: CGFloat = 16) -> some View {
-        self.padding(padding).frame(maxWidth: .infinity, alignment: .leading).background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+        self.padding(padding).frame(maxWidth: .infinity, alignment: .leading).boxed()
     }
+
+    /// The box's color, corners and thin outline.
+    func boxed() -> some View {
+        background(Theme.panel, in: RoundedRectangle(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.line))
+    }
+
+    /// The large line at the top of a page or a sheet.
+    func headline() -> some View { font(.ui(22, .semibold)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) }
 }
 
 struct Line: View {
@@ -50,45 +63,49 @@ struct BrandButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(large ? .title3.weight(.semibold) : .body.weight(.semibold))
-            .padding(.horizontal, large ? 30 : 18).padding(.vertical, large ? 13 : 7)
-            .foregroundStyle(enabled ? Theme.canvas : Theme.ink)
-            .background(Theme.ink.opacity(enabled ? 1 : 0.2), in: RoundedRectangle(cornerRadius: large ? 12 : 8))
+        configuration.label.lineLimit(1)
+            .font(.ui(13, .medium))
+            .padding(.horizontal, large ? 16 : 12).frame(height: large ? 34 : 28)
+            .foregroundStyle(enabled ? Theme.canvas : Theme.soft)
+            .background(enabled ? Theme.ink : Theme.marked, in: RoundedRectangle(cornerRadius: large ? 8 : 7))
+            .contentShape(.focusEffect, RoundedRectangle(cornerRadius: large ? 8 : 7))
             .pressable(configuration.isPressed, enabled)
     }
 }
 
-/// Every other button.
+/// Every other button: an outline.
 struct SoftButtonStyle: ButtonStyle {
     var large = false
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(large ? .title3.weight(.medium) : .body.weight(.medium))
-            .foregroundStyle(configuration.role == .destructive ? Theme.bad : Theme.ink)
-            .padding(.horizontal, large ? 22 : 13).padding(.vertical, large ? 13 : 6)
-            .background(Theme.ink.opacity(0.09), in: RoundedRectangle(cornerRadius: large ? 12 : 8))
+        let shape = RoundedRectangle(cornerRadius: large ? 8 : 7)
+        configuration.label.lineLimit(1)
+            .font(.ui(13, .medium))
+            .foregroundStyle(!enabled ? Theme.dim : configuration.role == .destructive ? Theme.bad : Theme.ink)
+            .padding(.horizontal, large ? 16 : 12).frame(height: large ? 34 : 28)
+            .contentShape(shape).contentShape(.focusEffect, shape)
+            .modifier(Hover(base: 0, radius: large ? 8 : 7))
+            .overlay(shape.strokeBorder(Theme.edge))
             .pressable(configuration.isPressed, enabled)
     }
 }
 
-/// A button that reads as a link.
+/// A button that reads as a link: gray, and the text's own color under the pointer.
 struct TextButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.foregroundStyle(Theme.link).modifier(Underline()).contentShape(Rectangle()).pressable(configuration.isPressed, enabled)
+        configuration.label.modifier(LinkText()).contentShape(Rectangle()).pressable(configuration.isPressed, enabled)
     }
 }
 
-/// Links have the text's color, so a thin line sets them apart. It gets darker under the pointer.
-private struct Underline: ViewModifier {
+private struct LinkText: ViewModifier {
     @State private var over = false
 
     func body(content: Content) -> some View {
-        content.overlay(alignment: .bottom) { Rectangle().fill(Theme.link.opacity(over ? 0.75 : 0.28)).frame(height: 1).offset(y: 1.5) }
+        content.foregroundStyle(over ? Theme.ink : Theme.soft)
+            .overlay(alignment: .bottom) { Rectangle().fill(over ? Theme.ink : Theme.edge).frame(height: 1).offset(y: 1.5) }
             .animation(.press, value: over).onHover { over = $0 }
     }
 }
@@ -101,10 +118,13 @@ struct RowButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .contentShape(Rectangle())
-            .modifier(Hover(base: selected && glide == nil ? 0.10 : 0))
+            .contentShape(Rectangle()).contentShape(.focusEffect, RoundedRectangle(cornerRadius: 7))
+            .modifier(Hover(base: 0, radius: 7))
             .background {
-                if selected, let glide { RoundedRectangle(cornerRadius: 8).fill(Theme.ink.opacity(0.10)).matchedGeometryEffect(id: "selected", in: glide) }
+                if selected {
+                    if let glide { RoundedRectangle(cornerRadius: 7).fill(Theme.marked).matchedGeometryEffect(id: "selected", in: glide) }
+                    else { RoundedRectangle(cornerRadius: 7).fill(Theme.marked) }
+                }
             }
             .opacity(configuration.isPressed ? 0.7 : 1)
             .animation(.press, value: configuration.isPressed)
@@ -113,28 +133,28 @@ struct RowButtonStyle: ButtonStyle {
 
 private struct Hover: ViewModifier {
     let base: Double
+    let radius: CGFloat
     @State private var over = false
+    @Environment(\.isEnabled) private var enabled
 
     func body(content: Content) -> some View {
-        content.background(Theme.ink.opacity(max(base, over ? 0.05 : 0)), in: RoundedRectangle(cornerRadius: 8))
+        content.background(Theme.ink.opacity(max(base, over && enabled ? 0.05 : 0)), in: RoundedRectangle(cornerRadius: radius))
             .animation(.press, value: over).onHover { over = $0 }
     }
 }
 
 private extension View {
-    /// The same press and hover for every button.
+    /// The same press for every button.
     func pressable(_ pressed: Bool, _ enabled: Bool) -> some View { modifier(Press(pressed: pressed, enabled: enabled)) }
 }
 
 private struct Press: ViewModifier {
     let pressed: Bool
     let enabled: Bool
-    @State private var over = false
 
     func body(content: Content) -> some View {
-        content.brightness(over && enabled ? 0.05 : 0).opacity(enabled ? 1 : 0.45).scaleEffect(pressed ? 0.97 : 1)
-            .animation(.press, value: pressed).animation(.press, value: over).animation(.plugd, value: enabled)
-            .onHover { over = $0 }
+        content.opacity(pressed ? 0.8 : 1).scaleEffect(pressed ? 0.98 : 1)
+            .animation(.press, value: pressed).animation(.plugd, value: enabled)
     }
 }
 
@@ -145,12 +165,8 @@ extension Animation {
     static var plugd: Animation? { still ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.25) }
     /// A press or a hover.
     static var press: Animation? { still ? nil : .easeOut(duration: 0.12) }
-    /// The cable joining up, the one slow movement in the app.
-    static var join: Animation? { still ? nil : .timingCurve(0.65, 0, 0.35, 1, duration: 0.55) }
-    /// The dust cover coming off, once Plugd knows the car.
-    static var uncover: Animation? { still ? nil : .timingCurve(0.65, 0, 0.35, 1, duration: 0.7) }
-    /// The headlights and the check mark, once the cable has reached the Mac.
-    static var lights: Animation? { plugd?.delay(0.8) }
+    /// The connection line growing to the next stop, the one slow movement in the app. `step` puts the stops one behind the other.
+    static func join(_ step: Int) -> Animation? { still ? nil : .timingCurve(0.65, 0, 0.35, 1, duration: 0.35).delay(Double(step) * 0.25) }
 }
 
 extension View {
@@ -163,12 +179,65 @@ extension View {
 extension AnyTransition {
     /// A page or a result coming in: fades and settles a few points upward. `after` puts lines of a list one behind the other.
     static func rise(after i: Int = 0) -> AnyTransition {
-        .asymmetric(insertion: .offset(y: 8).combined(with: .opacity).animation(.plugd?.delay(Double(min(i, 8)) * 0.04)), removal: .identity)
+        .asymmetric(insertion: .offset(y: 6).combined(with: .opacity).animation(.plugd?.delay(Double(min(i, 8)) * 0.03)), removal: .identity)
     }
 
     /// Welcome and What's New: pages slide the way you go.
     static func page(forward: Bool) -> AnyTransition {
         .asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
                     removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity))
+    }
+}
+
+/// A switch in the app's own black and white: the system one draws a white knob on our near white "on" color.
+struct SwitchStyle: ToggleStyle {
+    /// Settings shows the label itself, next to its explanation.
+    var label = true
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let on = configuration.isOn
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 10) {
+                Capsule().fill(on ? Theme.ink : Theme.edge)
+                    .overlay(alignment: on ? .trailing : .leading) { Circle().fill(on ? Theme.canvas : Color.white).padding(2) }
+                    .frame(width: 34, height: 20)
+                if label { configuration.label }
+            }
+            .contentShape(Rectangle()).contentShape(.focusEffect, RoundedRectangle(cornerRadius: 10))
+            .opacity(enabled ? 1 : 0.45)
+        }
+        .buttonStyle(.plain)
+        .animation(.plugd, value: on)
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch) }
+    }
+}
+
+/// Puts the window's three buttons in the middle of the top bar: macOS centers them in a toolbar, and this one is empty.
+/// Full screen would show it as a gray strip, so it goes away there.
+struct WindowSetup: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { Finder() }
+    func updateNSView(_ v: NSView, context: Context) {}
+
+    private final class Finder: NSView {
+        private var watches: [NSObjectProtocol] = []
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            watches.forEach(NotificationCenter.default.removeObserver)
+            watches = []
+            guard let w = window else { return }
+            func bar(_ on: Bool) {
+                w.toolbar = on ? NSToolbar() : nil
+                w.toolbarStyle = .unified
+                w.titlebarSeparatorStyle = .none
+            }
+            bar(!w.styleMask.contains(.fullScreen))
+            for (name, on) in [(NSWindow.willEnterFullScreenNotification, false), (NSWindow.didExitFullScreenNotification, true)] {
+                watches.append(NotificationCenter.default.addObserver(forName: name, object: w, queue: .main) { _ in bar(on) })
+            }
+            // No focus ring on the car's name when the window opens; Tab still starts there.
+            DispatchQueue.main.async { w.makeFirstResponder(nil) }
+        }
     }
 }

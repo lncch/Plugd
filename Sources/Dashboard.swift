@@ -15,11 +15,14 @@ extension Engine {
                 guard let e = ELM.open(port) else { return Task.isCancelled ? nil : "The adapter did not answer. Unplug it and plug it back in." }
                 defer { e.close() }
                 if Task.isCancelled { return nil }
-                guard let ids = e.supported() else { return Task.isCancelled ? nil : "No answer from the car. Turn the ignition on and set the adapter switch to HS." }
+                guard let ids = e.supported() else { return Task.isCancelled ? nil : ELM.noCar }
                 if Task.isCancelled { return nil }
                 let pids = ELM.pids.filter { ids.contains($0.id) }
                 guard !pids.isEmpty else { return "No supported readings found." }
-                await MainActor.run { self.liveSupported = pids.map(\.id) }
+                await MainActor.run {
+                    self.liveSupported = pids.map(\.id)
+                    if self.codes == .failed(ELM.noCar) { self.codes = nil }   // it answers now
+                }
                 let vin = e.vin()
                 await MainActor.run { self.recognize(vin: vin) }
                 var misses = 0
@@ -62,13 +65,9 @@ extension Engine {
         await task.value
     }
 
-    /// Keeps the newest 120 passes of every reading.
-    func noteHistory() {
-        for (id, v) in readings.live { readings.history[id] = Self.pushed(v, onto: readings.history[id] ?? [], keep: 120) }
-    }
-
-    nonisolated static func pushed(_ v: Double, onto a: [Double], keep: Int) -> [Double] {
-        Array((a + [v]).suffix(keep))
+    /// Keeps the last minute of every reading, and a little more so the line reaches the edge.
+    func noteHistory(now: Double = CACurrentMediaTime()) {
+        for (id, v) in readings.live { readings.history[id] = Trace.pushed(.init(t: now, v: v), onto: readings.history[id] ?? []) }
     }
 
     // MARK: - Recording
@@ -122,7 +121,7 @@ struct DashboardPage: View {
     var body: some View {
         PageFrame(.dashboard) { actions } content: {
             if engine.liveTask == nil {
-                Text(LocalizedStringKey(hint)).font(.system(size: 14)).foregroundStyle(engine.liveError == nil ? Theme.soft : Theme.warn)
+                Text(LocalizedStringKey(hint)).foregroundStyle(engine.liveError == nil ? Theme.soft : Theme.warn)
                     .fixedSize(horizontal: false, vertical: true)
             } else if engine.liveSupported == nil {
                 HStack(spacing: 10) {
@@ -130,10 +129,10 @@ struct DashboardPage: View {
                     Text("Finding the car… up to 15 seconds.").foregroundStyle(Theme.soft)
                 }
             }
-            Gauges(readings: engine.readings, ids: engine.liveSupported ?? [])
+            Traces(readings: engine.readings, ids: engine.liveSupported ?? [])
             if engine.liveSupported != nil {
                 Text("Only the readings your car reports are shown. Oil life and the odometer need Ford-only requests; they come later.")
-                    .font(.callout).foregroundStyle(Theme.soft)
+                    .font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
         }
         // Starts by itself once the adapter is free (the window reads its version first). Stop and errors stay stopped.
@@ -147,16 +146,20 @@ struct DashboardPage: View {
         if engine.liveTask != nil {
             if engine.liveSupported != nil {
                 if let since = engine.recordingSince {
-                    Text(since, style: .timer).font(.body.monospacedDigit()).foregroundStyle(Theme.bad)
-                    Button { engine.stopRecording() } label: { Label("Stop Recording", systemImage: "stop.circle") }
+                    HStack(spacing: 6) {
+                        Circle().fill(Theme.bad).frame(width: 7, height: 7)
+                        Text(since, style: .timer).font(.ui(13).monospacedDigit()).environment(\.locale, OS.westernDigits)
+                    }
+                    .fixedSize()
+                    Button("Stop Recording") { engine.stopRecording() }
                 } else {
-                    Button { engine.startRecording() } label: { Label("Record", systemImage: "record.circle") }
+                    Button("Record") { engine.startRecording() }
                         .help("Saves every reading to a CSV file you can open in Numbers or Excel.")
                 }
             }
-            Button { stopped = true; Task { await engine.stopLive() } } label: { Label("Stop", systemImage: "stop.fill") }
+            Button("Stop") { stopped = true; Task { await engine.stopLive() } }
         } else {
-            Button { stopped = false; engine.startLive() } label: { Label("Start", systemImage: "play.fill") }
+            Button("Start") { stopped = false; engine.startLive() }
                 .buttonStyle(BrandButtonStyle())
                 .disabled(!engine.canUseAdapter)
         }
@@ -165,259 +168,221 @@ struct DashboardPage: View {
     private var hint: String {
         if engine.port == nil { return "Plug in an adapter first." }
         if let e = engine.liveError { return e }
-        if engine.running {
-            // Only say FORScan holds the adapter when something does: a Wi-Fi port is never checked by lsof.
-            if engine.portHeld || engine.port.map(Engine.isWiFi) == true { return "FORScan is using the adapter. Quit it to see live data." }
-            return "FORScan is open. Quit it to see live data."
-        }
+        if engine.running { return "FORScan is open. Quit it to see live data." }
         if engine.portHeld { return "Another program is using the adapter." }
         return "Ignition on, adapter switch on HS. Reads live values about once a second."
     }
 }
 
-/// The numbers change without an animation: readings never stop, so rolling digits took most of a processor core.
-private struct Gauges: View {
+/// One line per reading: the number now, and how it moved in the last minute.
+private struct Traces: View {
     @ObservedObject var readings: Readings
     let ids: [UInt8]
-    /// Engine speed and speed are the two big dials, as in a car. They are there before the first reading too.
-    private static let dials: [(id: UInt8, top: Double, step: Double, scale: Double)] = [(0x0C, 8000, 1000, 1000), (0x0D, 240, 40, 1)]
-    private let columns = [GridItem(.adaptive(minimum: 200), spacing: 28)]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 28) {
-                ForEach(Self.dials, id: \.id) { d in
-                    if let pid = ELM.pids.first(where: { $0.id == d.id }) {
-                        Dial(pid: pid, value: readings.live[pid.id], top: d.top, step: d.step, scale: d.scale)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Last 60 seconds")
+                Spacer()
+                Text("Now")
             }
-            .environment(\.layoutDirection, .leftToRight)   // dials turn the same way in every language
-            // Before the car answers, the first six wait with a dash.
-            let small = ELM.pids.filter { p in !Self.dials.contains { $0.id == p.id } }
-            let rest = ids.isEmpty ? Array(small.prefix(6)) : small.filter { ids.contains($0.id) }
-            if !rest.isEmpty {
-                LazyVGrid(columns: columns, spacing: 0) {
-                    ForEach(rest, id: \.id) { pid in
-                        Gauge(pid: pid, value: readings.live[pid.id], history: readings.history[pid.id] ?? [])
-                    }
-                }
+            .font(.ui(12)).foregroundStyle(Theme.dim).padding(.bottom, 10)
+            .environment(\.layoutDirection, .leftToRight)   // time runs to the right in every language, as in the lines below
+            .padding(.leading, TraceRow.label)
+            // Before the car answers, the first five wait with a dash.
+            ForEach(ids.isEmpty ? Array(ELM.pids.filter { $0.id != 0x42 }.prefix(5)) : ELM.pids.filter { ids.contains($0.id) }, id: \.id) { pid in
+                TraceRow(pid: pid, value: readings.live[pid.id], history: readings.history[pid.id] ?? [])
             }
+            Line()
         }
     }
 }
 
-/// A round dial with a needle. Without a reading the needle rests at zero and the number is a dash.
-private struct Dial: View {
+/// The numbers change without an animation: readings never stop, so rolling digits took most of a processor core.
+private struct TraceRow: View {
+    static let label: CGFloat = 172
     let pid: ELM.PID
     let value: Double?
-    let top, step, scale: Double
+    let history: [Trace.Point]
 
     var body: some View {
-        ZStack {
-            Face(top: top, step: step, scale: scale).equatable()
-            Needle(part: value.map { min(max($0 / top, 0), 1) })
-            if scale > 1 {
-                Text(verbatim: "\u{2066}× \(Int(scale))\u{2069}").font(.callout).foregroundStyle(Theme.soft).offset(y: 34)
+        VStack(spacing: 0) {
+            Line()
+            HStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(LocalizedStringKey(pid.name)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.85)
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(verbatim: value.map(pid.format) ?? "–").font(.system(size: 24, weight: .semibold).monospacedDigit())
+                        Text(L(pid.unit)).foregroundStyle(Theme.dim)
+                    }
+                    .environment(\.layoutDirection, .leftToRight)
+                    Text(verbatim: range).font(.ui(12).monospacedDigit()).foregroundStyle(Theme.dim)
+                }
+                .padding(.trailing, 12).frame(width: Self.label, alignment: .leading)
+                TraceView(points: history, least: Trace.least(pid.unit)).frame(height: 56)
             }
-            VStack(spacing: 0) {
-                Text(verbatim: value.map { "\u{2066}\(pid.format($0))\u{2069}" } ?? "–").font(.system(size: 32, weight: .bold).monospacedDigit())
-                Text(L(pid.unit)).font(.callout).foregroundStyle(Theme.soft)
-            }
-            .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 4)
+            .padding(.vertical, 13)
         }
-        .aspectRatio(1, contentMode: .fit)
-        .frame(maxWidth: 236).frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(LocalizedStringKey(pid.name)))
         .accessibilityValue(Text(verbatim: value.map { "\(pid.format($0)) \(L(pid.unit))" } ?? "–"))
     }
+
+    /// The lowest and highest value on the line.
+    private var range: String {
+        guard let lo = history.map(\.v).min(), let hi = history.map(\.v).max() else { return " " }
+        return "\u{2066}\(pid.format(lo)) – \(pid.format(hi))\u{2069}"
+    }
 }
 
-/// The needle and the amber arc behind it. They glide to each new reading. Core Animation moves them outside Plugd,
-/// so it costs almost no processor time; a SwiftUI animation here would draw the dial 60 times a second.
-private struct Needle: NSViewRepresentable {
-    /// 0…1 along the dial, or nil before the first reading.
-    let part: Double?
+/// Where the points of a line go.
+enum Trace {
+    struct Point: Equatable { var t, v: Double }
+    static let seconds = 60.0
 
-    func makeNSView(context: Context) -> NeedleView { NeedleView() }
-    func updateNSView(_ v: NeedleView, context: Context) { v.show(part) }
+    static func pushed(_ p: Point, onto a: [Point]) -> [Point] { a.filter { $0.t > p.t - seconds - 5 } + [p] }
+
+    /// A steady reading must look steady: the line is never scaled to less than this.
+    static func least(_ unit: String) -> Double {
+        switch unit {
+        case "rpm": 1000
+        case "V": 1
+        case "g/s", "L/h": 4
+        case "°C": 10
+        default: 20
+        }
+    }
+
+    /// Lowest and highest value on the picture. The old scale stays while it still fits, so the line doesn't jump about.
+    static func scale(_ v: [Double], least: Double, old: ClosedRange<Double>?) -> ClosedRange<Double> {
+        guard let lo = v.min(), let hi = v.max() else { return old ?? 0...least }
+        let span = max(hi - lo, least)
+        if let old, old.contains(lo), old.contains(hi), old.upperBound - old.lowerBound < span * 2.5 { return old }
+        let mid = (lo + hi) / 2, half = span * 0.6
+        return (mid - half)...(mid + half)
+    }
+
+    /// The newest point sits at the right edge; y goes up.
+    static func place(_ p: Point, newest: Double, in size: CGSize, _ s: ClosedRange<Double>) -> CGPoint {
+        CGPoint(x: size.width * (1 - (newest - p.t) / seconds), y: size.height * (p.v - s.lowerBound) / (s.upperBound - s.lowerBound))
+    }
 }
 
-private final class NeedleView: NSView {
-    private let arc = CAShapeLayer(), needle = CAShapeLayer(), hub = CAShapeLayer()
-    private var part: Double?
-    override var isFlipped: Bool { true }   // y goes down, as in Face
+private struct TraceView: NSViewRepresentable {
+    let points: [Trace.Point]
+    let least: Double
+
+    func makeNSView(context: Context) -> TraceLayers { TraceLayers() }
+    func updateNSView(_ v: TraceLayers, context: Context) { v.show(points, least: least) }
+}
+
+/// The line slides left as time passes, and its dot rides on the newest value. Core Animation moves both outside Plugd,
+/// so it costs almost no processor time; a SwiftUI animation here would draw every line 60 times a second.
+private final class TraceLayers: NSView {
+    private let grid = CAShapeLayer(), pane = CALayer(), line = CAShapeLayer(), dot = CALayer()
+    private var points: [Trace.Point] = []
+    private var scale: ClosedRange<Double>?
+    private var least = 1.0
+    /// Room for the dot at the right edge.
+    private var plot: CGSize { CGSize(width: max(bounds.width - 4, 1), height: max(bounds.height - 6, 1)) }
 
     init() {
         super.init(frame: .zero)
         wantsLayer = true
-        for l in [arc, needle, hub] { l.fillColor = nil; l.lineCap = .round; layer?.addSublayer(l) }
-        arc.lineWidth = 7
-        needle.lineWidth = 4
+        pane.masksToBounds = true
+        pane.addSublayer(line)
+        for l in [grid, pane, dot] { layer?.addSublayer(l) }
+        for l in [grid, line] { l.fillColor = nil; l.anchorPoint = .zero }
+        line.lineWidth = 1.5
+        line.lineJoin = .round
+        line.lineCap = .round
+        grid.lineWidth = 1
+        dot.bounds = CGRect(x: 0, y: 0, width: 7, height: 7)
+        dot.cornerRadius = 3.5
+        dot.isHidden = true
     }
     required init?(coder: NSCoder) { nil }
 
-    func show(_ new: Double?) {
-        guard new != part else { return }
-        let first = part == nil
-        part = new
-        if first || new == nil { color() }
-        // The needle points up in its own picture, so the dial is -130° to 130° and never passes the half turn where angles jump.
-        move(needle, "transform.rotation.z", to: ((new ?? 0) * 260 - 130) * .pi / 180)
-        move(arc, "strokeEnd", to: new ?? 0)
+    func show(_ new: [Trace.Point], least: Double) {
+        self.least = least
+        guard new.last != points.last else { return }
+        let old = points.last, before = scale
+        points = new
+        scale = new.isEmpty ? nil : Trace.scale(new.map(\.v), least: least, old: before)
+        // Where things are on screen right now, also in the middle of the last move.
+        let slid = line.presentation()?.position.x ?? line.position.x, y = dot.presentation()?.position.y ?? dot.position.y
+        draw()
+        guard let old, let now = new.last, !Animation.still, pane.bounds.width > 0, window != nil else { return }
+        let step = min(max(now.t - old.t, 0.05), 2)
+        func move(_ l: CALayer, _ key: String, from: Any, _ time: Double) {
+            let a = CABasicAnimation(keyPath: key)
+            a.fromValue = from
+            a.duration = time
+            l.add(a, forKey: key)
+        }
+        move(line, "position.x", from: slid + plot.width * (now.t - old.t) / Trace.seconds, step)
+        move(dot, "position.y", from: y, step)
+        if let before, before != scale { move(line, "path", from: path(before), 0.3) }
     }
 
-    /// From where it is on screen right now, also in the middle of the last move.
-    private func move(_ l: CALayer, _ key: String, to end: Double) {
-        let from = l.presentation()?.value(forKeyPath: key) ?? l.value(forKeyPath: key)
-        still { l.setValue(end, forKeyPath: key) }
-        guard !Animation.still, window != nil else { return }
-        let a = CABasicAnimation(keyPath: key)
-        a.fromValue = from
-        a.toValue = end
-        a.duration = 0.5
-        a.timingFunction = CAMediaTimingFunction(controlPoints: 0.3, 0, 0.2, 1)
-        l.add(a, forKey: key)
+    private func path(_ s: ClosedRange<Double>) -> CGPath {
+        let p = CGMutablePath(), newest = points.last?.t ?? 0
+        if points.count > 1 { p.addLines(between: points.map { Trace.place($0, newest: newest, in: plot, s) }) }
+        return p
     }
 
-    private func still(_ change: () -> Void) {
+    private func draw() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        change()
+        pane.frame = CGRect(x: 0, y: 0, width: plot.width, height: bounds.height)
+        line.position = CGPoint(x: 0, y: 3)
+        let rows = CGMutablePath()
+        for y in [3, bounds.height / 2, bounds.height - 3] { rows.move(to: CGPoint(x: 0, y: y.rounded() + 0.5)); rows.addLine(to: CGPoint(x: bounds.width, y: y.rounded() + 0.5)) }
+        grid.path = rows
+        if let scale, let last = points.last {
+            line.path = path(scale)
+            dot.position = CGPoint(x: plot.width, y: Trace.place(last, newest: last.t, in: plot, scale).y + 3)
+        } else {
+            line.path = nil
+        }
+        dot.isHidden = points.isEmpty
         CATransaction.commit()
     }
 
-    override func layout() {
-        super.layout()
-        let o = CGPoint(x: bounds.midX, y: bounds.midY), r = bounds.width / 2
-        still {
-            for l in [arc, needle, hub] { l.bounds = bounds; l.position = o }
-            let ring = CGMutablePath()
-            ring.addArc(center: o, radius: max(r - 5, 0), startAngle: Face.angle(0) * .pi / 180, endAngle: Face.angle(1) * .pi / 180, clockwise: false)
-            arc.path = ring
-            arc.strokeEnd = part ?? 0
-            let line = CGMutablePath()
-            line.move(to: Face.point(o, 90, r * 0.12))
-            line.addLine(to: Face.point(o, -90, r * 0.5))
-            needle.path = line
-            needle.setValue(((part ?? 0) * 260 - 130) * .pi / 180, forKeyPath: "transform.rotation.z")
-            hub.path = CGPath(ellipseIn: CGRect(x: o.x - 9, y: o.y - 9, width: 18, height: 18), transform: nil)
-        }
-        color()
-    }
-
+    override func layout() { super.layout(); draw(); color() }
     override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); color() }
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
-        for l in [arc, needle, hub] { l.contentsScale = window?.backingScaleFactor ?? 2 }
+        for l in [grid, line, dot] { l.contentsScale = window?.backingScaleFactor ?? 2 }
     }
 
     private func color() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            still {
-                arc.strokeColor = part == nil ? nil : NSColor(Theme.amber).cgColor
-                needle.strokeColor = NSColor(part == nil ? Theme.soft : Theme.amber).cgColor
-                hub.fillColor = NSColor(Theme.ink).cgColor
-            }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            grid.strokeColor = NSColor(Theme.line).cgColor
+            line.strokeColor = NSColor(Theme.ink).cgColor
+            dot.backgroundColor = NSColor(Theme.ink).cgColor
+            CATransaction.commit()
         }
-    }
-}
-
-/// The part of a dial that never changes, so a new reading doesn't draw it again.
-private struct Face: View, Equatable {
-    let top, step, scale: Double
-
-    /// 0…1 along the dial, in degrees: from lower left, over the top, to lower right.
-    static func angle(_ part: Double) -> Double { 140 + part * 260 }
-    static func point(_ o: CGPoint, _ degrees: Double, _ r: Double) -> CGPoint {
-        CGPoint(x: o.x + cos(degrees * .pi / 180) * r, y: o.y + sin(degrees * .pi / 180) * r)
-    }
-
-    var body: some View {
-        Canvas { c, size in
-            let o = CGPoint(x: size.width / 2, y: size.height / 2), r = size.width / 2
-            var arc = Path()
-            arc.addArc(center: o, radius: r - 5, startAngle: .degrees(Self.angle(0)), endAngle: .degrees(Self.angle(1)), clockwise: false)
-            c.stroke(arc, with: .color(Theme.line), style: StrokeStyle(lineWidth: 7, lineCap: .round))
-            let big = Int(top / step)
-            for i in 0...(big * 4) {
-                let main = i % 4 == 0, a = Self.angle(Double(i) / Double(big * 4))
-                var tick = Path()
-                tick.move(to: Self.point(o, a, r - 15)); tick.addLine(to: Self.point(o, a, r - (main ? 27 : 20)))
-                c.stroke(tick, with: .color(main ? Theme.ink : Theme.soft.opacity(0.6)), style: StrokeStyle(lineWidth: main ? 2.5 : 1.5, lineCap: .round))
-                if main {
-                    c.draw(Text(verbatim: String(Int(Double(i / 4) * step / scale))).font(.system(size: 14, weight: .semibold)).foregroundColor(Theme.ink), at: Self.point(o, a, r - (top / scale >= 100 ? 47 : 42)))
-                }
-            }
-        }
-    }
-}
-
-private struct Gauge: View {
-    let pid: ELM.PID
-    let value: Double?
-    let history: [Double]
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(LocalizedStringKey(pid.name)).font(.callout).foregroundStyle(Theme.soft).lineLimit(1)
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(verbatim: value.map { "\u{2066}\(pid.format($0))\u{2069}" } ?? "–").font(.system(size: 22, weight: .bold).monospacedDigit())
-                        Text(L(pid.unit)).font(.callout).foregroundStyle(Theme.soft)
-                    }
-                    .environment(\.layoutDirection, .leftToRight)
-                }
-                Spacer(minLength: 0)
-                Sparkline(values: history).frame(width: 64, height: 26).accessibilityHidden(true)
-            }
-            .padding(.vertical, 10)
-            Line()
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// A plain line of the recent values, scaled to its own lowest and highest.
-struct Sparkline: View {
-    let values: [Double]
-
-    var body: some View {
-        GeometryReader { geo in
-            Path { path in
-                for (i, p) in Self.points(values, in: geo.size).enumerated() {
-                    if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
-                }
-            }
-            .stroke(Theme.amber, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
-        }
-    }
-
-    /// A flat series sits in the middle; fewer than two values draw nothing.
-    static func points(_ v: [Double], in size: CGSize) -> [CGPoint] {
-        guard v.count > 1, let lo = v.min(), let hi = v.max() else { return [] }
-        let span = hi - lo
-        return v.enumerated().map { i, x in
-            CGPoint(x: size.width * CGFloat(i) / CGFloat(v.count - 1),
-                    y: span == 0 ? size.height / 2 : size.height * (1 - CGFloat((x - lo) / span)))
-        }
-    }
-
-    static func selfTest() -> [String] {
-        var fails: [String] = []
-        let p = points([0, 5, 10], in: CGSize(width: 100, height: 20))
-        if p != [CGPoint(x: 0, y: 20), CGPoint(x: 50, y: 10), CGPoint(x: 100, y: 0)] { fails.append("sparkline points \(p)") }
-        if points([3, 3], in: CGSize(width: 10, height: 20)).map(\.y) != [10, 10] { fails.append("sparkline flat") }
-        if !points([1], in: CGSize(width: 10, height: 10)).isEmpty { fails.append("sparkline one value") }
-        if Engine.pushed(4, onto: [1, 2, 3], keep: 3) != [2, 3, 4] { fails.append("history keep") }
-        return fails
     }
 }
 
 enum DashboardTests {
-    static func selfTest() -> [String] { Sparkline.selfTest() }
+    static func selfTest() -> [String] {
+        var fails: [String] = []
+        let size = CGSize(width: 60, height: 20)
+        let at = { (t: Double, v: Double) in Trace.place(.init(t: t, v: v), newest: 100, in: size, 0...10) }
+        if at(100, 10) != CGPoint(x: 60, y: 20) || at(70, 5) != CGPoint(x: 30, y: 10) || at(40, 0) != .zero { fails.append("trace points") }
+        let flat = Trace.scale([90, 90], least: 10, old: nil)
+        if flat != 84...96 { fails.append("trace flat line \(flat)") }
+        if Trace.scale([88, 92], least: 10, old: flat) != flat { fails.append("trace scale moved without need") }
+        if !Trace.scale([88, 120], least: 10, old: flat).contains(120) { fails.append("trace scale too small") }
+        if Trace.scale([90, 91], least: 10, old: 0...200) == 0...200 { fails.append("trace scale stayed too large") }
+        let kept = Trace.pushed(.init(t: 100, v: 4), onto: [.init(t: 10, v: 1), .init(t: 50, v: 2)])
+        if kept != [.init(t: 50, v: 2), .init(t: 100, v: 4)] { fails.append("trace history keep") }
+        return fails
+    }
 }
 
 extension ELM.PID {

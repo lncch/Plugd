@@ -44,6 +44,9 @@ enum Settings {
         Locale.characterDirection(forLanguage: Bundle.main.preferredLocalizations.first ?? "en") == .rightToLeft
     }
 
+    /// Asked for every text on the screen, so it is worked out once.
+    static let arabic = rightToLeft
+
     /// Quits, then opens Plugd again a moment later, so the old copy is gone before the new one starts.
     static func reopen() {
         let p = Process()
@@ -72,6 +75,7 @@ enum Settings {
 struct SettingsPage: View {
     @EnvironmentObject var engine: Engine
     @State private var confirmRemove = false
+    @State private var showLog = false
     @AppStorage("showMenuBar") private var showMenuBar = true
     @AppStorage("showDock") private var showDock = true
     @AppStorage("checkUpdates") private var checkUpdates = true
@@ -86,7 +90,7 @@ struct SettingsPage: View {
     private let languageAtStart = Settings.languageAtStart
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: 20) {
+        LazyVStack(alignment: .leading, spacing: 24) {
             group("Adapter") {
                 row("Adapter to use", "Automatic finds USB adapters, and paired Bluetooth ones with OBD in the name. Pick yours if Plugd misses it.") {
                     Picker("Adapter", selection: $adapterPort) {
@@ -125,7 +129,7 @@ struct SettingsPage: View {
                         get: { openAtLogin },
                         set: { setOpenAtLogin($0) }))
                     if let loginError {
-                        Text(loginError).font(.callout).foregroundStyle(Theme.warn).padding(.bottom, 10)
+                        Text(loginError).font(.ui(12)).foregroundStyle(Theme.warn).padding(.bottom, 10)
                     }
                     Line()
                     row("Show in menu bar", "Adapter status, Open FORScan and engine codes from the menu bar. Closing the window keeps Plugd running there.", isOn: $showMenuBar)
@@ -145,6 +149,22 @@ struct SettingsPage: View {
                 row("Remove Wine and FORScan", "Frees about 1 GB. Do this before you delete Plugd. Your files and backups in Documents/Plugd stay.") {
                     Button("Remove…") { confirmRemove = true }
                         .disabled(engine.busy || engine.serialBusy || engine.running || !FileManager.default.fileExists(atPath: engine.base.path))
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Button { withAnimation(.plugd) { showLog.toggle() } } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "chevron.forward").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.dim).rotationEffect(.degrees(showLog ? (Settings.rightToLeft ? -90 : 90) : 0))
+                        Text("Details").font(.ui(13, .semibold))
+                    }
+                }
+                .buttonStyle(.plain).accessibilityValue(Text(showLog ? "Open" : "Closed"))
+                if showLog {
+                    ScrollView {
+                        Text(verbatim: engine.log.joined(separator: "\n")).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.soft)
+                            .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(12)
+                    }
+                    .frame(height: 160).boxed().environment(\.layoutDirection, .leftToRight).transition(.opacity)
                 }
             }
             HStack(spacing: 16) {
@@ -181,10 +201,9 @@ struct SettingsPage: View {
     /// A titled card of rows.
     private func group<Rows: View>(_ title: String, @ViewBuilder rows: () -> Rows) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(LocalizedStringKey(title)).font(.headline).accessibilityAddTraits(.isHeader)
+            Text(LocalizedStringKey(title)).font(.ui(13, .semibold)).accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 0) { rows() }
-                .padding(.horizontal, 18)
-                .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+                .padding(.horizontal, 14).boxed()
         }
     }
 
@@ -195,14 +214,14 @@ struct SettingsPage: View {
     }
 
     private func row(_ title: String, _ detail: String, isOn: Binding<Bool>) -> some View {
-        row(title, detail) { Toggle(LocalizedStringKey(title), isOn: isOn).toggleStyle(.switch).labelsHidden() }
+        row(title, detail) { Toggle(LocalizedStringKey(title), isOn: isOn).toggleStyle(SwitchStyle(label: false)) }
     }
 
     private func row<Control: View>(_ title: String, _ detail: String, @ViewBuilder control: () -> Control) -> some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(LocalizedStringKey(title))
-                Text(LocalizedStringKey(detail)).font(.callout).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                Text(LocalizedStringKey(title)).font(.ui(13, .medium))
+                Text(LocalizedStringKey(detail)).font(.ui(12)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             control()

@@ -1,77 +1,14 @@
 import SwiftUI
 
-/// The body types Plugd has pictures of (assets/cars, made by tools/cars).
-enum CarShape: String, CaseIterable, Codable, Identifiable {
-    case sedan, hatchback, suv, pickup, coupe, mpv, van
-    var id: Self { self }
-
-    var title: String {
-        switch self {
-        case .sedan: "Sedan"
-        case .hatchback: "Hatchback"
-        case .suv: "SUV"
-        case .pickup: "Pickup"
-        case .coupe: "Coupe"
-        case .mpv: "Minivan"
-        case .van: "Van"
-        }
-    }
-
-    /// Model words in FORScan's name for the car → its body. The first match wins, so longer names come first.
-    static let models: [(String, CarShape)] = [
-        ("transit connect", .mpv), ("tourneo", .mpv), ("grand c-max", .mpv), ("c-max", .mpv), ("b-max", .mpv), ("s-max", .mpv), ("galaxy", .mpv),
-        ("windstar", .mpv), ("freestar", .mpv), ("monterey", .mpv), ("mazda 5", .mpv), ("mazda5", .mpv), ("mpv", .mpv), ("premacy", .mpv),
-        ("mustang mach", .suv), ("mach-e", .suv), ("mustang", .coupe), ("mx-5", .coupe), ("miata", .coupe), ("rx-8", .coupe), ("probe", .coupe), ("cougar", .coupe), ("thunderbird", .coupe), ("ford gt", .coupe), ("puma", .suv),
-        ("sport trac", .pickup), ("f-150", .pickup), ("f150", .pickup), ("f-250", .pickup), ("f-350", .pickup), ("f-450", .pickup), ("f-550", .pickup), ("f-series", .pickup), ("super duty", .pickup),
-        ("raptor", .pickup), ("lightning", .pickup), ("ranger", .pickup), ("maverick", .pickup), ("bt-50", .pickup), ("mark lt", .pickup), ("b-series", .pickup),
-        ("transit", .van), ("e-150", .van), ("e-250", .van), ("e-350", .van), ("e-450", .van), ("e-series", .van), ("econoline", .van),
-        ("explorer", .suv), ("expedition", .suv), ("escape", .suv), ("edge", .suv), ("bronco", .suv), ("kuga", .suv), ("ecosport", .suv), ("everest", .suv), ("territory", .suv), ("endeavour", .suv), ("excursion", .suv), ("flex", .suv), ("freestyle", .suv), ("taurus x", .suv),
-        ("navigator", .suv), ("aviator", .suv), ("nautilus", .suv), ("corsair", .suv), ("mkc", .suv), ("mkx", .suv), ("mkt", .suv), ("mountaineer", .suv), ("mariner", .suv), ("cx-", .suv), ("tribute", .suv),
-        ("ka", .hatchback), ("ka+", .hatchback), ("fiesta", .hatchback), ("focus", .hatchback), ("fusion", .sedan), ("figo", .hatchback), ("mazda 2", .hatchback), ("mazda2", .hatchback), ("mazda 3", .hatchback), ("mazda3", .hatchback), ("demio", .hatchback), ("axela", .hatchback),
-        ("taurus", .sedan), ("mondeo", .sedan), ("five hundred", .sedan), ("crown victoria", .sedan), ("contour", .sedan), ("escort", .sedan), ("falcon", .sedan), ("sable", .sedan), ("milan", .sedan), ("marquis", .sedan), ("montego", .sedan),
-        ("continental", .sedan), ("town car", .sedan), ("zephyr", .sedan), ("mkz", .sedan), ("mks", .sedan), ("lincoln ls", .sedan), ("mazda 6", .sedan), ("mazda6", .sedan), ("atenza", .sedan),
-    ]
-
-    /// nil when the name is not in the list: the car then stays under its cover until its owner picks a shape.
-    static func of(_ name: String) -> CarShape? {
-        let n = " " + name.lowercased() + " "
-        return models.first { n.contains(" " + $0.0 + ($0.0.count < 3 ? " " : "")) }?.1
-    }
-}
-
-enum Paint: String, CaseIterable, Codable, Identifiable {
-    case blue, white, silver, gray, black, red, orange, green
-    var id: Self { self }
-
-    var color: Color {
-        let h: UInt32 = switch self {
-        case .blue: 0x2F5D8C
-        case .white: 0xF4F4F4
-        case .silver: 0xB4B8BB
-        case .gray: 0x6B6F73
-        case .black: 0x1F1F21
-        case .red: 0xA8322A
-        case .orange: 0xD9772B
-        case .green: 0x3F5E4A
-        }
-        return Color(.sRGB, red: Double(h >> 16 & 255) / 255, green: Double(h >> 8 & 255) / 255, blue: Double(h & 255) / 255)
-    }
-
-    var title: String { rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
-}
-
-/// A car Plugd has seen in FORScan's log, and how its owner wants it to look.
+/// A car Plugd has seen in FORScan's log.
 struct Car: Codable, Equatable, Identifiable {
     /// The label code history and backups use, "Ford Mondeo · VIN …23456". Empty before the first car is known.
     var id = ""
     var model = ""
     var year: String?
-    /// What the owner typed or picked, instead of FORScan's name and Plugd's guess.
+    /// What the owner typed, instead of FORScan's name.
     var name: String?
-    var picked: CarShape?
-    var paint = Paint.blue
 
-    var shape: CarShape? { picked ?? CarShape.of(model) }
     var title: String { name ?? (model.isEmpty ? L("Your car") : model) }
     var vinTail: Substring? { id.isEmpty ? nil : id.suffix(5) }
 
@@ -123,7 +60,7 @@ extension Engine {
         fresh ? (found, removed.subtracting(found.map(\.id))) : (found.filter { !removed.contains($0.id) }, removed)
     }
 
-    /// Forgets a car: its name, look and code history. Backup files stay.
+    /// Forgets a car: its name and code history. Backup files stay.
     func remove(_ c: Car) {
         removedCars.insert(c.id)
         cars.removeAll { $0.id == c.id }
@@ -165,7 +102,7 @@ extension Engine {
         if let last = found.last, let i = all.firstIndex(where: \.id.isEmpty) {
             let draft = all.remove(at: i)
             if !old.contains(where: { $0.id == last.id }), let j = all.firstIndex(where: { $0.id == last.id }) {
-                (all[j].name, all[j].picked, all[j].paint) = (draft.name, draft.picked, draft.paint)
+                all[j].name = draft.name
             }
         }
         return (all, found.last?.id)
@@ -185,19 +122,14 @@ extension Engine {
     nonisolated static func carsSelfTest() -> [String] {
         var fails: [String] = []
         let check = { (what: String, ok: Bool) in if !ok { fails.append("cars: " + what) } }
-        for (name, want) in [("Ford Mondeo EVOS", CarShape.sedan), ("Ford F-150", .pickup), ("Ford Transit Connect", .mpv), ("Ford Transit", .van), ("Ford Mustang", .coupe),
-                             ("Ford Mustang Mach-E", .suv), ("Ford Escape", .suv), ("Ford Focus", .hatchback), ("MAZDA CX-5", .suv), ("Ford Grand C-Max", .mpv), ("Lincoln Town Car", .sedan), ("Ford Ka", .hatchback)] {
-            check(name, CarShape.of(name) == want)
-        }
-        check("unknown model", CarShape.of("Ford Something") == nil && CarShape.of("") == nil)
         let a = "2026 [Ford Vehicle] Ford Focus 1.0L ( 2018 MY ), VIN: 1FA*********11111\r\n"
         let b = "2026 [Ford Vehicle] Ford Transit Connect 1.5L ( 2021 MY ), VIN: 1FA*********23456\r\n"
         let demo = "2026 [Ford Vehicle] Ford Focus Zetec 1.8L 2002 MY, VIN: FOR*********\r\n"
         let got = logCars(a + b + demo + a)
         check("log", got.map(\.id) == ["Ford Transit · VIN …23456", "Ford Focus · VIN …11111"] && got.first?.model == "Ford Transit Connect" && got.last?.year == "2018")
-        let draft = Car(name: "Blue one", picked: .suv, paint: .red)
+        let draft = Car(name: "Blue one")
         let (first, id) = merged([draft], [got[1]])
-        check("draft moves to the first car", first.count == 1 && first[0].name == "Blue one" && first[0].shape == .suv && first[0].paint == .red && id == got[1].id)
+        check("draft moves to the first car", first.count == 1 && first[0].name == "Blue one" && id == got[1].id)
         let (again, _) = merged(first, [got[1]])
         check("owner's choices stay", again == first)
         let gone: Set = [got[1].id]
@@ -220,8 +152,9 @@ extension Engine {
         try? Data((a + b).utf8).write(to: dir)
         let (two, _) = newCars(in: dir, from: read)
         check("half-written line", one.count == 1 && two.map(\.model) == ["Ford Transit Connect"])
-        let pictures = ["cover", "laptop", "adapter"] + CarShape.allCases.flatMap { s in ["\(s)-lit"] + Paint.allCases.map { "\(s)-\($0)" } }
-        for name in pictures where (Picture.read(name)?.size.width ?? 0) < 100 { fails.append("cars: picture \(name)") }
+        // 0.4.x also saved a shape and a paint color.
+        let old = Data(#"[{"id":"x","model":"Ford Focus","name":"Mine","picked":"suv","paint":"red"}]"#.utf8)
+        check("cars saved by an older Plugd", (try? JSONDecoder().decode([Car].self, from: old))?.first?.name == "Mine")
         return fails
     }
 }
@@ -242,55 +175,4 @@ extension ELM {
 
     /// Headers must be off, and the car's protocol already found.
     func vin() -> String? { Self.vin(send("0902", timeout: 3)) }
-}
-
-// MARK: - Pictures
-
-/// The studio pictures in the app's Resources/cars. Each one is read once, when it is first shown.
-@MainActor enum Picture {
-    private static var seen: [String: NSImage] = [:]
-
-    static func load(_ name: String) -> NSImage? {
-        if let i = seen[name] { return i }
-        seen[name] = read(name)
-        return seen[name]
-    }
-
-    nonisolated static func read(_ name: String) -> NSImage? {
-        Bundle.main.url(forResource: name, withExtension: "heic", subdirectory: "cars").flatMap { NSImage(contentsOf: $0) }
-    }
-
-    @ViewBuilder static func view(_ name: String) -> some View {
-        if let i = load(name) { Image(nsImage: i).resizable().interpolation(.high) }
-    }
-}
-
-/// One car, seen from the front corner. Without a shape it stands under its dust cover.
-/// The picture is larger than the 370 × 150 box, because the shadow runs past the car.
-struct CarView: View, Equatable {
-    let shape: CarShape?
-    var paint = Paint.blue
-    var lights = false
-
-    var body: some View {
-        GeometryReader { geo in
-            let k = geo.size.width / 370
-            ZStack(alignment: .topLeading) {
-                if let shape {
-                    ZStack {
-                        Picture.view("\(shape)-\(paint)").id(paint).transition(.opacity)
-                        Picture.view("\(shape)-lit").opacity(lights ? 1 : 0).animation(.lights, value: lights)
-                    }
-                    .id(shape).transition(.opacity)
-                } else {
-                    // The cover is pulled up and away.
-                    Picture.view("cover").transition(.asymmetric(insertion: .opacity, removal: .offset(y: -46 * k).combined(with: .opacity)))
-                }
-            }
-            .frame(width: 430 * k, height: 206.4 * k).offset(x: -30 * k, y: -21 * k)
-            .animation(.uncover, value: shape).animation(.plugd, value: paint)
-        }
-        .aspectRatio(370 / 150, contentMode: .fit)
-        .accessibilityHidden(true)
-    }
 }

@@ -236,25 +236,25 @@ struct ReportSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Report a Problem").font(.title2.weight(.bold))
+            Text("Report a Problem").headline()
             if sent {
-                Label("Sent. Thank you.", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good).font(.headline)
+                Label("Sent. Thank you.", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good).font(.ui(13, .semibold))
                 Text("I read every report. If you gave your email, I will write back.").foregroundStyle(Theme.soft)
                 HStack {
                     Spacer()
                     Button("Done") { engine.prompt = nil }.buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
                 }
             } else {
-                Text("What went wrong?").font(.headline)
+                Text("What went wrong?").font(.ui(13, .semibold))
                 TextEditor(text: $text)
                     .frame(height: 110)
                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.soft.opacity(0.3)))
                     .accessibilityLabel(Text("What went wrong?"))
-                Text("Your email, if you want a reply").font(.headline).padding(.top, 4)
+                Text("Your email, if you want a reply").font(.ui(13, .semibold)).padding(.top, 4)
                 TextField("Optional", text: $email).textFieldStyle(.roundedBorder)
                 Toggle("Include logs", isOn: $includeLog).padding(.top, 4)
                 Text("Plugd's and FORScan's logs help me find the cause. The license key, hardware id, VIN, your Mac user name and your computer name are removed first.")
-                    .font(.callout).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                    .font(.ui(12)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Spacer()
                     if sending { ProgressView().controlSize(.small) }
@@ -301,10 +301,10 @@ struct WorkedSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Did it work?").font(.title2.weight(.bold))
+            Text("Did it work?").headline()
             Text("Did FORScan connect to your \(name)?")
             Text("Yes sends only the car's model and year, your adapter type and Plugd's version. It helps make Plugd work with more cars.")
-                .font(.callout).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                .font(.ui(12)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Don't Ask Again") { answer(nil) }
                 Spacer()
@@ -337,8 +337,8 @@ struct ThanksSheet: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: "heart.fill").font(.system(size: 32)).foregroundStyle(Theme.link).accessibilityHidden(true)
-            Text("Thank you!").font(.title2.weight(.bold))
+            Image(systemName: "heart.fill").font(.system(size: 32)).foregroundStyle(Theme.ink).accessibilityHidden(true)
+            Text("Thank you!").headline()
             Text(Links.donate == nil
                  ? "Plugd is free and made by one person. If it helped you, a star on GitHub helps other owners find it."
                  : "Plugd is free and made by one person. If it helped you, a star on GitHub or a small donation keeps it going.")

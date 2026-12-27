@@ -83,7 +83,7 @@ struct WhatsNewSheet: View {
         let last = pages.count - 1
         let page = pages[min(max(step, 0), last)]
         return VStack(spacing: 0) {
-            Text("What's New in Plugd \(Updater.current)").font(.title2.weight(.bold)).padding(.top, 26)
+            Text("What's New in Plugd \(Updater.current)").headline().padding(.top, 26)
             WhatsNewPage(page: page)
                 .id(page)
                 .transition(.page(forward: forward))
@@ -91,7 +91,7 @@ struct WhatsNewSheet: View {
                 .clipped()
             HStack(spacing: 6) {
                 ForEach(pages, id: \.self) { p in
-                    Capsule().fill(p == page ? Theme.link : Theme.soft.opacity(0.35))
+                    Capsule().fill(p == page ? Theme.ink : Theme.soft.opacity(0.35))
                         .frame(width: p == page ? 20 : 7, height: 7)
                 }
             }
@@ -116,10 +116,10 @@ struct WhatsNewSheet: View {
 
     private var list: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("What's New in Plugd \(Updater.current)").font(.title2.weight(.bold))
+            Text("What's New in Plugd \(Updater.current)").headline()
             ForEach(notes, id: \.self) { note in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Image(systemName: "circle.fill").font(.system(size: 6)).foregroundStyle(Theme.link)
+                    Image(systemName: "circle.fill").font(.system(size: 6)).foregroundStyle(Theme.ink)
                     Text(L(note)).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -151,7 +151,7 @@ private struct WhatsNewPage: View {
                 .frame(maxWidth: .infinity, minHeight: 170)
                 .background(Theme.canvas, in: RoundedRectangle(cornerRadius: 12))
             VStack(spacing: 8) {
-                Text(LocalizedStringKey(title)).font(.title3.weight(.semibold))
+                Text(LocalizedStringKey(title)).font(.ui(15, .semibold))
                 Text(LocalizedStringKey(detail)).foregroundStyle(Theme.soft)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
@@ -190,7 +190,7 @@ private struct WhatsNewPage: View {
     private func stop(_ name: String, _ icon: String) -> some View {
         VStack(spacing: 6) {
             Image(systemName: OS.symbol(icon, or: "bolt.horizontal")).font(.title2).frame(height: 28)
-            Text(LocalizedStringKey(name)).font(.callout)
+            Text(LocalizedStringKey(name)).font(.ui(12))
         }
         .frame(width: 70)
     }
@@ -203,7 +203,7 @@ private struct WhatsNewPage: View {
                     iconRow(speed, "speedometer", mark: "checkmark.circle.fill", Theme.good)
                 }
             }
-            .font(.callout.monospacedDigit()).frame(maxWidth: 300, alignment: .leading)
+            .font(.ui(12).monospacedDigit()).frame(maxWidth: 300, alignment: .leading)
         case .awake:
             VStack(spacing: 14) {
                 HStack(spacing: 12) {
@@ -213,14 +213,14 @@ private struct WhatsNewPage: View {
                     Image(systemName: "arrow.left.and.right").foregroundStyle(Theme.soft)
                     stop("FORScan", "macwindow")
                 }
-                Label(LocalizedStringKey("Adapter is awake"), systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(Theme.good)
+                Label(LocalizedStringKey("Adapter is awake"), systemImage: "checkmark.circle.fill").font(.ui(12)).foregroundStyle(Theme.good)
             }
         case .antivirus:
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(["Click Copy Folder Path", "Add it to your antivirus app's Exceptions", "Click Set Up again"].enumerated()), id: \.offset) { i, step in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text("\(i + 1)").font(.callout.monospacedDigit().weight(.semibold)).frame(width: 14)
-                        Text(LocalizedStringKey(step)).font(.callout)
+                        Text("\(i + 1)").font(.ui(12, .semibold).monospacedDigit()).frame(width: 14)
+                        Text(LocalizedStringKey(step)).font(.ui(12))
                     }
                 }
             }
@@ -231,7 +231,7 @@ private struct WhatsNewPage: View {
                 iconRow("Second try", "arrow.down.circle", mark: "xmark.circle.fill", Theme.soft)
                 iconRow("Third try", "arrow.down.circle", mark: "checkmark.circle.fill", Theme.good)
             }
-            .font(.callout).frame(maxWidth: 300, alignment: .leading)
+            .font(.ui(12)).frame(maxWidth: 300, alignment: .leading)
         }
     }
 }

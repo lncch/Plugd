@@ -229,7 +229,7 @@ struct CompareSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Compare Backups").font(.headline)
+            Text("Compare Backups").font(.ui(13, .semibold))
             Picker("Before", selection: $before) { items }
             Picker("After", selection: $after) { items }
             Divider()
@@ -281,13 +281,13 @@ struct CompareSheet: View {
         case .blocks(let changes, let sameModules):
             if !sameModules {
                 Label("These backups hold different modules. They may be from different cars.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout).foregroundStyle(Theme.warn)
+                    .font(.ui(12)).foregroundStyle(Theme.warn)
             }
-            Text(String(format: L("Blocks that differ: %lld"), changes.count)).font(.callout).foregroundStyle(Theme.soft)
+            Text(String(format: L("Blocks that differ: %lld"), changes.count)).font(.ui(12)).foregroundStyle(Theme.soft)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     ForEach(changes.reduce(into: [String]()) { if !$0.contains($1.module) { $0.append($1.module) } }, id: \.self) { module in
-                        Text("Module \(module)").font(.callout.weight(.medium)).padding(.top, 6)
+                        Text("Module \(module)").font(.ui(12, .medium)).padding(.top, 6)
                         ForEach(changes.filter { $0.module == module }, id: \.self) { c in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 Text(verbatim: c.id).frame(width: 100, alignment: .leading)
@@ -304,7 +304,7 @@ struct CompareSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         case .lines(let lines, let more):
-            Text("Plugd could not read these as As-Built data, so it shows the lines that differ.").font(.callout).foregroundStyle(Theme.soft)
+            Text("Plugd could not read these as As-Built data, so it shows the lines that differ.").font(.ui(12)).foregroundStyle(Theme.soft)
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
@@ -319,7 +319,7 @@ struct CompareSheet: View {
             }
         case .tooLong:
             Label("Plugd could not read these as As-Built data, and they are too long to compare line by line.", systemImage: "exclamationmark.triangle.fill")
-                .font(.callout).foregroundStyle(Theme.warn)
+                .font(.ui(12)).foregroundStyle(Theme.warn)
         }
     }
 

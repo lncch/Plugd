@@ -111,6 +111,7 @@ extension Engine {
         codesCar = car
         recognize(vin: vin)
         codesCheckedAt = Date()
+        if result != .failed(ELM.noCar), liveError == ELM.noCar { liveError = nil }   // the car answers now
         switch result {
         case .ok(let s, let p):
             let all = s + p.filter { !s.contains($0) }
