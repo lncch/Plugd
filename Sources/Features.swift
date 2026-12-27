@@ -457,13 +457,20 @@ extension Engine {
 
     nonisolated static func isBackup(_ url: URL) -> Bool { ["abt", "ab"].contains(url.pathExtension.lowercased()) }
 
-    /// The backup reminder is due: no backup yet, not turned off, not shown since Plugd started.
+    /// The current car's backups, and those Plugd can't tell the car of.
+    var carBackups: Int { Self.carBackups(backups.map(\.lastPathComponent), of: car.id, cars: backupCars) }
+
+    nonisolated static func carBackups(_ names: [String], of id: String, cars: [String: String]) -> Int {
+        names.filter { id.isEmpty || cars[$0].map { $0 == id } ?? true }.count
+    }
+
+    /// The backup reminder is due: no backup of this car yet, not turned off, not shown since Plugd started.
     nonisolated static func remindBackup(backups: Int, on: Bool, reminded: Bool) -> Bool { backups == 0 && on && !reminded }
 
     /// Open FORScan from the window: the backup reminder first when it is due. It never stops FORScan from opening.
     func openForscanOrRemind() {
-        if prompt == nil, Self.remindBackup(backups: backups.count, on: Settings.on("remindBackup"), reminded: backupReminded) {
-            backupReminded = true
+        if prompt == nil, Self.remindBackup(backups: carBackups, on: Settings.on("remindBackup"), reminded: backupReminded.contains(car.id)) {
+            backupReminded.insert(car.id)
             prompt = .backup
         } else {
             Task { await openForscan() }

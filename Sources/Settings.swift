@@ -133,7 +133,7 @@ struct SettingsPage: View {
                 }
             }
             group("Reminders and updates") {
-                row("Remind me to back up", "Before FORScan opens, Plugd reminds you once to save an As-Built backup, until you have one.", isOn: $remindBackup)
+                row("Remind me to back up", "Before FORScan opens, Plugd reminds you once to save an As-Built backup, until your car has one.", isOn: $remindBackup)
                 Line()
                 row("Ask if FORScan worked", "After FORScan first connects to your car, Plugd asks once whether it worked. Nothing is sent unless you answer Yes.", isOn: $askWorked)
                 Line()

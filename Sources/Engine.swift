@@ -115,6 +115,10 @@ final class Engine: ObservableObject {
     @Published var carID = UserDefaults.standard.string(forKey: "carID") {
         didSet { UserDefaults.standard.set(carID, forKey: "carID") }
     }
+    /// Cars the owner removed. FORScan's log still has them, so Plugd must remember not to add them back at the next start.
+    var removedCars = Set(UserDefaults.standard.stringArray(forKey: "removedCars") ?? []) {
+        didSet { UserDefaults.standard.set(removedCars.sorted(), forKey: "removedCars") }
+    }
     /// How far findCars() has read FORScan's log.
     var carLogRead: UInt64 = 0
     var findingCars = false
@@ -138,7 +142,7 @@ final class Engine: ObservableObject {
     /// FORScan's log size when FORScan opened, so "Did it work?" reads only this session's part.
     var forscanLogStart: UInt64?
     /// The backup reminder showed since Plugd started: once per launch is enough.
-    var backupReminded = false
+    var backupReminded: Set<String> = []   // by car: a second car gets its own reminder
 
     private var eulaAnswer: CheckedContinuation<Bool, Never>?
     private var timer: Timer?

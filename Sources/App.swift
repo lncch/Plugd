@@ -516,7 +516,7 @@ struct ContentView: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 3) {
             CarRow(car: engine.car, scene: engine.scene, selected: (page ?? .home) == .home) { page = .home }
-                .keyboardShortcut("1").padding(.bottom, 14)
+                .padding(.bottom, 14)
             ForEach([Page.dashboard, .codes, .files]) { item($0) }
             Spacer()
             ForEach([Page.guide, .settings]) { item($0) }
@@ -750,8 +750,11 @@ struct CarRow: View {
     let scene: ConnectionScene
     let selected: Bool
     let action: () -> Void
+    @EnvironmentObject var engine: Engine
+    @State private var removing: Car?
 
     var body: some View {
+        let several = engine.cars.count > 1
         Button(action: action) {
             VStack(alignment: .leading, spacing: 7) {
                 CarView(shape: car.shape, paint: car.paint, lights: scene.car == .on).equatable().scaleEffect(x: Settings.rightToLeft ? -1 : 1)
@@ -760,14 +763,33 @@ struct CarRow: View {
                 HStack(spacing: 7) {
                     Circle().fill(scene.car == .on ? Theme.lamp : scene.car == .off ? Theme.soft.opacity(0.5) : Theme.amber).frame(width: 8, height: 8)
                     Text(verbatim: car.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                    Spacer(minLength: 0)
+                    Spacer(minLength: several ? 24 : 0)
                 }
             }
             .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 11)
         }
         .buttonStyle(RowButtonStyle(selected: selected))
+        .keyboardShortcut("1")
         .accessibilityLabel(Text("My car") + Text(verbatim: ": \(car.title)"))
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .overlay(alignment: .bottomTrailing) {
+            if several {
+                Menu {
+                    Picker("Your cars", selection: $engine.carID) {
+                        ForEach(engine.cars) { c in Text(verbatim: c.line(among: engine.cars)).tag(Optional(c.id)) }
+                    }
+                    .pickerStyle(.inline).labelsHidden()
+                    Divider()
+                    if !car.id.isEmpty { Button("Remove This Car…") { removing = car } }
+                } label: {
+                    Image(systemName: "chevron.up.chevron.down")
+                }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .frame(width: 30, height: 30).padding(.trailing, 4).padding(.bottom, 4)
+                .help("Switch car").accessibilityLabel("Switch car")
+            }
+        }
+        .removeCar($removing)
     }
 }
 
@@ -807,9 +829,29 @@ struct CarLook: View {
     }
 }
 
+/// Asks before a car is removed.
+private struct RemoveCar: ViewModifier {
+    @EnvironmentObject var engine: Engine
+    @Binding var car: Car?
+
+    func body(content: Content) -> some View {
+        content.alert("Remove this car?", isPresented: Binding(get: { car != nil }, set: { if !$0 { car = nil } }), presenting: car) { c in
+            Button("Remove", role: .destructive) { engine.remove(c) }
+            Button("Cancel", role: .cancel) {}
+        } message: { c in
+            Text(verbatim: c.title + "\n\n" + L("Plugd forgets its name, color and code history. Its backup files stay. If you connect FORScan to this car again, it comes back."))
+        }
+    }
+}
+
+private extension View {
+    func removeCar(_ car: Binding<Car?>) -> some View { modifier(RemoveCar(car: car)) }
+}
+
 /// Name, shape and color of the car, and the other cars Plugd knows.
 struct CarEditor: View {
     @EnvironmentObject var engine: Engine
+    @State private var removing: Car?
     @State private var name = ""
 
     var body: some View {
@@ -824,6 +866,7 @@ struct CarEditor: View {
                 }
                 .accessibilityLabel("Name")
             CarLook()
+            if !car.id.isEmpty { Button("Remove This Car…") { removing = car }.buttonStyle(TextButtonStyle()).font(.callout) }
             if engine.cars.count > 1 {
                 Line()
                 Text("Your cars").font(.callout).foregroundStyle(Theme.soft)
@@ -832,7 +875,7 @@ struct CarEditor: View {
                         HStack(spacing: 10) {
                             CarView(shape: c.shape, paint: c.paint).equatable().scaleEffect(x: Settings.rightToLeft ? -1 : 1).frame(width: 52)
                             Text(verbatim: c.title).fontWeight(c.id == car.id ? .semibold : .regular)
-                            if let y = c.year { Text(verbatim: y).foregroundStyle(Theme.soft) }
+                            if let d = c.detail(among: engine.cars) { Text(verbatim: d).foregroundStyle(Theme.soft).fixedSize() }
                             Spacer(minLength: 0)
                             if c.id == car.id { Image(systemName: "checkmark").foregroundStyle(Theme.good) }
                         }
@@ -842,6 +885,7 @@ struct CarEditor: View {
                 }
             }
         }
+        .removeCar($removing)
         .padding(18).frame(width: 370)
         .themed(sheet: true)
         .onAppear { name = car.name ?? "" }
@@ -926,10 +970,7 @@ struct HomePage: View {
         .foregroundStyle(Theme.soft)
     }
 
-    /// This car's backups, and those Plugd can't tell the car of.
-    private var backups: Int {
-        engine.backups.filter { b in engine.car.id.isEmpty || engine.backupCars[b.lastPathComponent].map { $0 == engine.car.id } ?? true }.count
-    }
+    private var backups: Int { engine.carBackups }
 
     private var license: (text: String, warn: Bool) {
         guard let l = engine.license else { return ("–", false) }

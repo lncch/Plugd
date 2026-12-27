@@ -74,6 +74,16 @@ struct Car: Codable, Equatable, Identifiable {
     var shape: CarShape? { picked ?? CarShape.of(model) }
     var title: String { name ?? (model.isEmpty ? L("Your car") : model) }
     var vinTail: Substring? { id.isEmpty ? nil : id.suffix(5) }
+
+    /// The year, and the end of the VIN when another car has the same name and year. Kept left to right in Arabic.
+    func detail(among cars: [Car]) -> String? {
+        let same = cars.contains { $0.id != id && $0.title == title && $0.year == year }
+        let parts = [year, same ? vinTail.map { "\u{2066}…\($0)\u{2069}" } : nil].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: "  ")
+    }
+
+    /// One line for the car menu.
+    func line(among cars: [Car]) -> String { [title, detail(among: cars)].compactMap { $0 }.joined(separator: "  ") }
 }
 
 extension Engine {
@@ -90,20 +100,35 @@ extension Engine {
     func findCars() {
         guard !findingCars, let log = forscanLog() else { return }
         let size = fileSize(log)
-        if size < carLogRead { carLogRead = 0 }   // a new log
+        let restarted = size < carLogRead   // a new log
+        if restarted { carLogRead = 0 }
         guard size > carLogRead else { return }
         findingCars = true
         let from = carLogRead
         Task {
-            let (found, read) = await Task.detached { Self.newCars(in: log, from: from) }.value
+            var (found, read) = await Task.detached { Self.newCars(in: log, from: from) }.value
             findingCars = false
             carLogRead = read
+            (found, removedCars) = Self.withoutRemoved(found, removed: removedCars, fresh: from > 0 || restarted)
             guard !found.isEmpty else { return }
             let (all, newest) = Self.merged(cars, found)
             cars = all
             // The first look reads the whole log again: it must not undo a car the owner switched to.
             if from > 0 || !found.contains(where: { $0.id == carID }) { carID = newest }
         }
+    }
+
+    /// Old log lines don't bring a removed car back. A new connection (`fresh`) does.
+    nonisolated static func withoutRemoved(_ found: [Car], removed: Set<String>, fresh: Bool) -> ([Car], Set<String>) {
+        fresh ? (found, removed.subtracting(found.map(\.id))) : (found.filter { !removed.contains($0.id) }, removed)
+    }
+
+    /// Forgets a car: its name, look and code history. Backup files stay.
+    func remove(_ c: Car) {
+        removedCars.insert(c.id)
+        cars.removeAll { $0.id == c.id }
+        codeHistory[c.id] = nil
+        if carID == c.id { carID = cars.last?.id }
     }
 
     nonisolated static func newCars(in log: URL, from: UInt64) -> ([Car], UInt64) {
@@ -175,6 +200,13 @@ extension Engine {
         check("draft moves to the first car", first.count == 1 && first[0].name == "Blue one" && first[0].shape == .suv && first[0].paint == .red && id == got[1].id)
         let (again, _) = merged(first, [got[1]])
         check("owner's choices stay", again == first)
+        let gone: Set = [got[1].id]
+        check("removed car stays away", withoutRemoved(got, removed: gone, fresh: false) == ([got[0]], gone))
+        check("removed car returns when connected", withoutRemoved(got, removed: gone, fresh: true) == (got, []))
+        let tags = ["a.abt": got[0].id, "b.abt": got[1].id]
+        check("backups by car", carBackups(["a.abt"], of: got[1].id, cars: tags) == 0 && carBackups(["a.abt", "b.abt", "c.abt"], of: got[1].id, cars: tags) == 2 && carBackups(["a.abt"], of: "", cars: tags) == 1)
+        var twin = got[1]; twin.id = "Ford Focus · VIN …22222"
+        check("menu line", got[1].line(among: got) == "Ford Focus  2018" && twin.line(among: got + [twin]) == "Ford Focus  2018  \u{2066}…22222\u{2069}")
         check("vin", known(vin: "1FAHP2E89DG123456", in: got)?.model == "Ford Transit Connect" && known(vin: "1FAHP2E89DG100000", in: got) == nil && known(vin: "1FAHP2E89DG100000", in: [draft]) == nil)
         for (text, want) in [("014 \r0: 49 02 01 31 46 41 \r1: 48 50 32 45 38 39 44 \r2: 47 31 32 33 34 35 36 \r\r>", "1FAHP2E89DG123456"),
                              ("49 02 01 00 00 00 31\r49 02 02 46 41 48 50\r49 02 03 32 45 38 39\r49 02 04 44 47 31 32\r49 02 05 33 34 35 36\r>", "1FAHP2E89DG123456"),
