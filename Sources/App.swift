@@ -16,6 +16,12 @@ enum OS {
     static func symbol(_ name: String, or old: String) -> String {
         NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil ? name : old
     }
+    /// The Mac's own language and region with 0-9 digits, like every other number in Plugd.
+    static let westernDigits: Locale = {
+        var parts = Locale.components(fromIdentifier: Locale.current.identifier)
+        parts["numbers"] = "latn"
+        return Locale(identifier: Locale.identifier(fromComponents: parts))
+    }()
     static let engineSymbol = symbol("engine.combustion", or: "wrench.and.screwdriver")
 }
 
@@ -238,7 +244,8 @@ struct PlugdApp: App {
             ContentView()
                 .environmentObject(engine)
         }
-        .defaultSize(width: 880, height: 600)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 980, height: 700)
         .windowResizability(.contentMinSize)
         .commands { PlugdCommands(engine: engine) }
         MenuBarExtra(isInserted: $showMenuBar) {
@@ -259,6 +266,7 @@ struct PlugdLegacyApp: App {
             ContentView()
                 .environmentObject(engine)
         }
+        .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {}   // no File > New Window, one window only
             PlugdCommands(engine: engine)
@@ -415,16 +423,16 @@ struct ContentView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         SettingsPage()
-                        Button("Done") { page = .home }.keyboardShortcut(.defaultAction)
+                        Button("Done") { page = .home }.buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
                     }
-                    .frame(maxWidth: 560).padding(40)
+                    .frame(maxWidth: 600).padding(48)
                 }
                 .frame(maxWidth: .infinity)
             } else if !seenWelcome {
                 // Someone who just installed doesn't need What's New on top of the welcome.
                 WelcomeView { seenWelcome = true; whatsNewSeen = Updater.current }
             } else if !engine.ready {
-                SetupPanel().frame(maxWidth: 520).padding(40)
+                SetupPanel().frame(maxWidth: 560).padding(40)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 main
@@ -432,14 +440,15 @@ struct ContentView: View {
         }
         .animation(.plugd, value: engine.look)
         .animation(.plugd, value: seenWelcome)
-        .frame(minWidth: 780, minHeight: 540)
+        .frame(minWidth: 820, minHeight: 580)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .topTrailing) { if !engine.ready || !seenWelcome { helpMenu.fixedSize().padding(14) } }
+        .ignoresSafeArea(.container, edges: .top)   // no title bar: the page starts at the top
+        .themed()
         .onReceive(NotificationCenter.default.publisher(for: .showSettings)) { _ in page = .settings }
         // Wine warms up once the window is showing a set-up Plugd, and stops with Plugd.
         .task(id: engine.ready) { engine.warmWine() }
         .onChange(of: page) { new in if new != .dashboard { Task { await engine.stopLive() } } }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) { helpMenu }
-        }
         // Files can be dropped anywhere on the window once FORScan is set up.
         .onDrop(of: [.fileURL], isTargeted: Binding(get: { dropTargeted }, set: { dropTargeted = $0 && engine.ready })) { providers in
             guard engine.ready else { return false }
@@ -449,7 +458,7 @@ struct ContentView: View {
         .overlay {
             if dropTargeted {
                 RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [8, 5]))
+                    .strokeBorder(Theme.link, style: StrokeStyle(lineWidth: 3, dash: [8, 5]))
                     .overlay(Text("Drop to give FORScan these files (drive O:)").font(.headline)
                         .padding(10).background(.regularMaterial, in: Capsule()))
                     .padding(6)
@@ -458,7 +467,7 @@ struct ContentView: View {
         }
         .animation(.plugd, value: dropTargeted)
         .sheet(isPresented: Binding(get: { engine.eulaText != nil }, set: { _ in })) {
-            EulaSheet(text: engine.eulaText ?? "")
+            EulaSheet(text: engine.eulaText ?? "").themed(sheet: true)
         }
         .alert(Text(engine.notice ?? ""), isPresented: Binding(get: { engine.notice != nil }, set: { if !$0 { engine.notice = nil; engine.noticeReportable = false } })) {
             Button("OK") { engine.notice = nil; engine.noticeReportable = false }
@@ -492,56 +501,71 @@ struct ContentView: View {
     }
 
     private var main: some View {
-        Group {
-            if #available(macOS 13, *), OS.modern {
-                NavigationSplitView {
-                    sidebar.navigationSplitViewColumnWidth(200)
-                } detail: {
-                    detail
-                }
-            } else {
-                NavigationView {
-                    sidebar.listStyle(.sidebar).frame(minWidth: 200)
-                    detail
-                }
-            }
+        HStack(spacing: 0) {
+            sidebar.frame(width: 226)
+            detail.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .onAppear {
             if whatsNewSeen != Updater.current { showWhatsNew = !Updater.currentNotes.isEmpty }
         }
         .sheet(isPresented: $showWhatsNew, onDismiss: { whatsNewSeen = Updater.current }) {
-            WhatsNewSheet(notes: Updater.currentNotes) { showWhatsNew = false }
+            WhatsNewSheet(notes: Updater.currentNotes) { showWhatsNew = false }.themed(sheet: true)
         }
     }
 
     private var sidebar: some View {
-        List(Page.allCases, selection: $page) { p in
-            Label(LocalizedStringKey(p.title), systemImage: p.icon).tag(p)
-        }
-        .safeAreaInset(edge: .bottom) {
-            VStack(alignment: .leading, spacing: 10) {
-                if let donate = Links.donate {
-                    Link(destination: donate) { Label("Support Plugd", systemImage: "heart.fill") }
-                        .font(.callout)
+        VStack(alignment: .leading, spacing: 3) {
+            ForEach(Array(Page.allCases.enumerated()), id: \.element) { i, p in
+                let selected = p == (page ?? .home)
+                Button { page = p } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: p.icon).font(.system(size: 15)).frame(width: 22)
+                        Text(LocalizedStringKey(p.title)).font(.system(size: 14, weight: selected ? .semibold : .regular))
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(selected ? Theme.ink : Theme.soft)
+                    .padding(.horizontal, 10).padding(.vertical, 8)
                 }
-                Button("Plugd \(Updater.current) · What's New") { showWhatsNew = true }
-                    .buttonStyle(.plain)
-                    .font(.caption).foregroundStyle(.tertiary)
-                    .disabled(Updater.currentNotes.isEmpty)
+                .buttonStyle(RowButtonStyle(selected: selected))
+                .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
+            Spacer()
+            helpMenu
+            if let donate = Links.donate {
+                Button { NSWorkspace.shared.open(donate) } label: { footer("Support Plugd", "heart") }.buttonStyle(RowButtonStyle())
+            }
+            Button("Plugd \(Updater.current) · What's New") { showWhatsNew = true }
+                .buttonStyle(.plain)
+                .font(.callout).foregroundStyle(Theme.soft)
+                .disabled(Updater.currentNotes.isEmpty)
+                .padding(.horizontal, 10).padding(.top, 6)
         }
+        .padding(.horizontal, 12).padding(.top, 58).padding(.bottom, 18)
+        .frame(maxHeight: .infinity)
+        .background(Theme.side)
+    }
+
+    private func footer(_ title: String, _ icon: String) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon).font(.system(size: 14)).frame(width: 22)
+            Text(LocalizedStringKey(title))
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(Theme.soft)
+        .padding(.horizontal, 10).padding(.vertical, 6)
     }
 
     private var detail: some View {
         let current = page ?? .home
         // The new page fades in and starts at its top; the old one goes at once, so a click always feels instant.
         return ZStack { ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(LocalizedStringKey(current.title)).font(.largeTitle.weight(.bold))
-                    Text(LocalizedStringKey(current.subtitle)).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 22) {
+                if current != .home {   // on Home the adapter's status is the headline
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(LocalizedStringKey(current.title)).font(.system(size: 30, weight: .bold)).accessibilityAddTraits(.isHeader)
+                        Text(LocalizedStringKey(current.subtitle)).font(.system(size: 14)).foregroundStyle(Theme.soft)
+                    }
                 }
                 switch current {
                 case .home: HomePage(page: $page)
@@ -552,17 +576,28 @@ struct ContentView: View {
                 case .settings: SettingsPage()
                 }
             }
-            .padding(32)
-            .frame(maxWidth: 640, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 44).padding(.top, current == .home ? 26 : 52).padding(.bottom, 32)
+            .frame(maxWidth: 820, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
         .id(current)
         .transition(.asymmetric(insertion: .opacity, removal: .identity)) }
         .animation(.plugd, value: current)
+        .overlay(alignment: .bottom) {   // a page that goes on fades out, so it never looks cut off
+            LinearGradient(colors: [Theme.canvas.opacity(0), Theme.canvas], startPoint: .top, endPoint: .bottom).frame(height: 36).allowsHitTesting(false)
+        }
         .navigationTitle(LocalizedStringKey(current.title))
     }
 
-    private var helpMenu: some View {
+    @ViewBuilder private var helpMenu: some View {
+        if #available(macOS 13, *) {
+            helpItems.menuStyle(.button).buttonStyle(RowButtonStyle()).menuIndicator(.hidden)
+        } else {
+            helpItems.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        }
+    }
+
+    private var helpItems: some View {
         Menu {
             // Before Set Up there is no Guide or Settings page yet, so the welcome is the help.
             if engine.ready { Button("How to Use Plugd") { seenWelcome = true; page = .guide } } else { Button("Show Welcome") { seenWelcome = false } }
@@ -570,7 +605,7 @@ struct ContentView: View {
             Divider()
             Button("Report a Problem…") { engine.prompt = .report("") }
         } label: {
-            Label("Help", systemImage: "questionmark.circle")
+            footer("Help", "questionmark.circle")
         }
         .help("Help")
     }
@@ -625,18 +660,18 @@ struct HomePage: View {
     var body: some View {
         if let latest = updater.latest {
             HStack(spacing: 12) {
-                Image(systemName: "arrow.down.circle.fill").font(.title2).foregroundStyle(Color.accentColor)
+                Image(systemName: "arrow.down.circle.fill").font(.title2).foregroundStyle(Theme.link)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Plugd \(latest) is out").fontWeight(.medium)
                     Text("You have \(Updater.current). Plugd updates itself and reopens.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(Theme.soft)
                 }
                 Spacer()
                 Button("Update") { updater.checkNow() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(BrandButtonStyle())
             }
-            .padding(14)
-            .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+            .panel()
+            .padding(.top, 24)
         }
         ForscanCard()
         if !engine.hasConnected && !hideHowTo {
@@ -649,16 +684,23 @@ struct HomePage: View {
                 Button("Adapter not found?") { withAnimation(.plugd) { showAdapterHelp.toggle() } }
                 Button("More help") { page = .guide }
             }
-            .buttonStyle(.link)
+            .buttonStyle(TextButtonStyle())
             .font(.callout)
             if showAdapterHelp {
                 GuideCard(title: "Adapter not found?", icon: "cable.connector", steps: adapterHelpSteps)
             }
         }
-        HStack(spacing: 12) {
-            SummaryTile(title: "Engine codes", value: codesValue, icon: OS.engineSymbol, warn: codesWarn) { page = .codes }
-            SummaryTile(title: "Backups", value: engine.backups.isEmpty ? L("None yet") : String(format: L("%lld saved"), engine.backups.count),
-                        icon: "externaldrive", warn: engine.backups.isEmpty) { page = .files }
+        VStack(spacing: 6) {
+            Line()
+            HStack(spacing: 4) {
+                HomeFact(title: "Engine codes", value: codesValue, icon: OS.engineSymbol, warn: codesWarn) { page = .codes }
+                FactDivider()
+                HomeFact(title: "Backups", value: engine.backups.isEmpty ? L("None yet") : String(format: L("%lld saved"), engine.backups.count),
+                         icon: "externaldrive", warn: engine.backups.isEmpty) { page = .files }
+                FactDivider()
+                HomeFact(title: "License", value: license.text, icon: "key", warn: license.warn) { page = .guide }
+            }
+            .padding(.horizontal, -12)
         }
         DisclosureGroup("Details", isExpanded: $showLog) {
             ScrollView {
@@ -669,8 +711,14 @@ struct HomePage: View {
             }
             .frame(height: 120)
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
+        .font(.callout)
+        .foregroundStyle(Theme.soft)
+    }
+
+    private var license: (text: String, warn: Bool) {
+        guard let l = engine.license else { return ("–", false) }
+        guard let date = l.expires, let days = l.daysLeft else { return (L("Standard"), false) }
+        return days < 0 ? (L("Expired"), true) : (String(format: L("Until %@"), date.formatted(.dateTime.day().month())), days <= 14)
     }
 
     private var codesValue: String {
@@ -688,8 +736,8 @@ struct HomePage: View {
     }
 }
 
-/// A small card on Home that opens another page.
-struct SummaryTile: View {
+/// One fact at the bottom of Home. Opens its page.
+struct HomeFact: View {
     let title: String
     let value: String
     let icon: String
@@ -698,22 +746,24 @@ struct SummaryTile: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: icon).font(.title2).foregroundStyle(.secondary).frame(width: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(LocalizedStringKey(title)).font(.caption).foregroundStyle(.secondary)
-                    Text(value).font(.headline).foregroundStyle(warn ? .orange : .primary)
+            HStack(spacing: 11) {
+                Image(systemName: icon).font(.system(size: 19)).foregroundStyle(Theme.soft).frame(width: 28)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(LocalizedStringKey(title)).font(.callout).foregroundStyle(Theme.soft)
+                    Text(value).font(.system(size: 14, weight: .semibold)).foregroundStyle(warn ? Theme.warn : Theme.ink)
                 }
-                Spacer()
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.forward").font(.callout.weight(.semibold)).foregroundStyle(Theme.soft.opacity(0.6))
             }
-            .padding(14)
-            .frame(maxWidth: .infinity)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
-            .contentShape(Rectangle())
+            .padding(.horizontal, 12).padding(.vertical, 10)
         }
-        .buttonStyle(TileButtonStyle())
+        .buttonStyle(RowButtonStyle())
     }
+}
+
+/// Between two Home facts, so they read as separate places to go.
+struct FactDivider: View {
+    var body: some View { Rectangle().fill(Theme.line).frame(width: 1, height: 30).accessibilityHidden(true) }
 }
 
 // MARK: - Welcome
@@ -724,6 +774,7 @@ struct WelcomeView: View {
     // PLUGD_WELCOME_STEP opens a page directly, for screenshots.
     @State private var step = Int(ProcessInfo.processInfo.environment["PLUGD_WELCOME_STEP"] ?? "") ?? 0
     @State private var forward = true
+    @State private var joined = false
     private let last = 2
 
     private func go(_ by: Int) {
@@ -741,27 +792,26 @@ struct WelcomeView: View {
                 default: how
                 }
             }
-            .frame(maxWidth: 520)
+            .frame(maxWidth: step == 0 ? 600 : 560)
             .padding(.horizontal, 40)
             .id(step)
             .transition(.page(forward: forward))
             Spacer()
             HStack {
-                Button("Skip", action: done).buttonStyle(.link).opacity(step < last ? 1 : 0)
+                Button("Skip", action: done).buttonStyle(TextButtonStyle()).opacity(step < last ? 1 : 0)
                     .frame(width: 220, alignment: .leading)
                 Spacer()
                 HStack(spacing: 8) {
                     ForEach(0...last, id: \.self) { i in
-                        Circle().fill(i == step ? Color.primary : Color.secondary.opacity(0.35)).frame(width: 7, height: 7)
+                        Circle().fill(i == step ? Theme.ink : Theme.soft.opacity(0.35)).frame(width: 7, height: 7)
                     }
                 }
                 .accessibilityLabel("Page \(step + 1) of \(last + 1)")
                 Spacer()
                 HStack(spacing: 10) {
-                    if step > 0 { Button("Back") { go(-1) }.controlSize(.large) }
+                    if step > 0 { Button("Back") { go(-1) } }
                     Button(L(step < last ? "Continue" : "Get Started")) { step < last ? go(1) : done() }
                         .buttonStyle(BrandButtonStyle())
-                        .frame(width: 130)
                         .keyboardShortcut(.defaultAction)
                 }
                 .frame(width: 220, alignment: .trailing)
@@ -771,35 +821,44 @@ struct WelcomeView: View {
     }
 
     private var intro: some View {
-        VStack(spacing: 16) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 112, height: 112)
-                .accessibilityHidden(true)
-            Text("Welcome to Plugd").font(.largeTitle.weight(.bold))
+        VStack(spacing: 14) {
+            ConnectionScene(car: joined ? .on : .off, mac: joined ? .on : .off, screen: joined ? .ready : .empty)
+                .frame(maxWidth: 600)
+                .animation(.plugd, value: joined)
+                .task { try? await Task.sleep(nanoseconds: 600_000_000); joined = true }
+            Text("Welcome to Plugd").font(.system(size: 34, weight: .bold))
             Text("FORScan on your Mac. Read codes, change car settings and keep backups, with no Windows laptop.")
-                .font(.title3).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .font(.title3).foregroundStyle(Theme.soft).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 480)
         }
     }
 
     private var needs: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text("What you need").font(.largeTitle.weight(.bold))
-            WelcomeRow(icon: "cable.connector", title: "An OBD adapter",
-                       detail: "A small plug that lets your Mac talk to the car. It can use USB, Bluetooth or Wi-Fi. USB is the simplest.")
-            WelcomeRow(icon: "car.fill", title: "A Ford, Lincoln or Mazda",
-                       detail: "Turn the ignition on when you connect. The engine can stay off.")
-            WelcomeRow(icon: "key.fill", title: "A FORScan license",
-                       detail: "Reading works without one. To change settings, get a free Extended license at forscan.org.")
-            Link("Which adapter do I need?", destination: Links.adapters).font(.callout)
+            Text("What you need").font(.system(size: 30, weight: .bold))
+            VStack(alignment: .leading, spacing: 20) {
+                WelcomeRow(icon: "cable.connector", title: "An OBD adapter",
+                           detail: "A small plug that lets your Mac talk to the car. It can use USB, Bluetooth or Wi-Fi. USB is the simplest.")
+                WelcomeRow(icon: "car.fill", title: "A Ford, Lincoln or Mazda",
+                           detail: "Turn the ignition on when you connect. The engine can stay off.")
+                WelcomeRow(icon: "key.fill", title: "A FORScan license",
+                           detail: "Reading works without one. To change settings, get a free Extended license at forscan.org.")
+            }
+            .panel(22)
+            Link("Which adapter do I need?", destination: Links.adapters).buttonStyle(TextButtonStyle())
         }
     }
 
     private var how: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Text("How it works").font(.largeTitle.weight(.bold))
-            WelcomeRow(icon: "1.circle.fill", title: "Set up once", detail: "Plugd downloads FORScan and what it needs. About 2 minutes.")
-            WelcomeRow(icon: "2.circle.fill", title: "Plug in and open FORScan", detail: "Plugd finds your adapter and connects FORScan to it.")
-            WelcomeRow(icon: "3.circle.fill", title: "Back up before you change anything", detail: "FORScan can save a copy of your car's settings. Plugd keeps it safe, so you can undo a change.")
+            Text("How it works").font(.system(size: 30, weight: .bold))
+            VStack(alignment: .leading, spacing: 20) {
+                WelcomeRow(icon: "1.circle.fill", title: "Set up once", detail: "Plugd downloads FORScan and what it needs. About 2 minutes.")
+                WelcomeRow(icon: "2.circle.fill", title: "Plug in and open FORScan", detail: "Plugd finds your adapter and connects FORScan to it.")
+                WelcomeRow(icon: "3.circle.fill", title: "Back up before you change anything", detail: "FORScan can save a copy of your car's settings. Plugd keeps it safe, so you can undo a change.")
+            }
+            .panel(22)
         }
     }
 }
@@ -811,10 +870,10 @@ struct WelcomeRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
-            Image(systemName: icon).font(.title).foregroundStyle(.secondary).frame(width: 36)
+            Image(systemName: icon).font(.title).foregroundStyle(Theme.soft).frame(width: 36)
             VStack(alignment: .leading, spacing: 3) {
                 Text(LocalizedStringKey(title)).font(.headline)
-                Text(LocalizedStringKey(detail)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(LocalizedStringKey(detail)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -838,45 +897,89 @@ let connectFirstSteps = [
 ]
 
 struct GuidePage: View {
-    var body: some View { LazyVStack(spacing: 18) { cards } }   // only the cards on screen are drawn, so the page opens fast
+    var body: some View { LazyVStack(spacing: 0) { cards } }   // only the topics on screen are drawn, so the page opens fast
 
     @ViewBuilder private var cards: some View {
-        GuideCard(title: "Connect to your car", icon: "car.fill", steps: connectFirstSteps + [
+        GuideTopic(open: true, title: "Connect to your car", icon: "car.fill", steps: connectFirstSteps + [
             "On Home, click Open FORScan. In FORScan, click Connect at the bottom.",
             "If FORScan asks about demo mode, click Yes.",
             "Only for adapters with an HS/MS switch: when FORScan asks for MS or HS, flip the switch and click OK.",
         ])
-        GuideCard(title: "Adapter not found?", icon: "cable.connector", steps: adapterHelpSteps)
-        GuideCard(title: "Read and clear engine codes", icon: OS.engineSymbol, steps: [
+        GuideTopic(title: "Adapter not found?", icon: "cable.connector", steps: adapterHelpSteps)
+        GuideTopic(title: "Read and clear engine codes", icon: OS.engineSymbol, steps: [
             "Connect the adapter and turn the ignition on. Keep FORScan closed.",
             "Open Engine codes in the sidebar and click Check.",
             "To clear codes, click Clear… on the same page. Fix the cause first, or the codes come back.",
             "For codes from other modules, like the airbag or ABS, open FORScan and connect.",
         ])
-        GuideCard(title: "Load a license key", icon: "key.fill", steps: [
+        GuideTopic(title: "Load a license key", icon: "key.fill", steps: [
             "Drop the .key file on the Plugd window.",
             "In FORScan, open About (the i button) and click Load key.",
             "Pick the key on drive O:, which is your Plugd folder on the Mac. You do this once; the key stays.",
         ])
-        GuideCard(title: "Back up before a change", icon: "externaldrive", steps: [
+        GuideTopic(title: "Back up before a change", icon: "externaldrive", steps: [
             "Connect, then open Configuration and programming.",
             "Pick the module you will change, for example BCM. A module is one of the car's small computers. Open its As-Built format, which is the module's saved settings.",
             "Click Save and choose drive O:. That is your Plugd folder on the Mac. The backup shows up under Files & backups.",
         ])
-        GuideCard(title: "Change a setting", icon: "slider.horizontal.3", steps: [
+        GuideTopic(title: "Change a setting", icon: "slider.horizontal.3", steps: [
             "You need FORScan's Extended license. Back up the module first.",
             "In FORScan, connect, then open Configuration and programming.",
             "Pick the module and change one setting at a time. Don't change values you don't understand.",
             "Click Write and follow FORScan's steps. Then check it in the car.",
         ])
-        GuideCard(title: "Undo a change", icon: "arrow.uturn.backward", steps: [
+        GuideTopic(title: "Undo a change", icon: "arrow.uturn.backward", steps: [
             "Open the same module's As-Built format.",
             "Click Load, pick your backup on drive O:, then Write.",
         ])
-        GuideCard(title: "Stay safe while writing", icon: "bolt.fill", steps: [
+        GuideTopic(title: "Stay safe while writing", icon: "bolt.fill", steps: [
             "Connect a battery charger before you write settings.",
             "Do not turn the car off or unplug the adapter during a write.",
         ])
+    }
+}
+
+/// One topic on How to use: its title, and its steps once it's clicked.
+struct GuideTopic: View {
+    @State var open = false
+    let title: String
+    let icon: String
+    let steps: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button { withAnimation(.plugd) { open.toggle() } } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: icon).font(.system(size: 16)).foregroundStyle(Theme.soft).frame(width: 26)
+                    Text(LocalizedStringKey(title)).font(.system(size: 15, weight: .semibold))
+                    Spacer()
+                    Image(systemName: "chevron.down").font(.callout.weight(.semibold)).foregroundStyle(Theme.soft).rotationEffect(.degrees(open ? 180 : 0))
+                }
+                .padding(.vertical, 14).padding(.horizontal, 10)
+            }
+            .buttonStyle(RowButtonStyle())
+            .accessibilityValue(Text(open ? "Open" : "Closed"))
+            if open {
+                Steps(steps: steps).padding(.leading, 48).padding(.trailing, 10).padding(.top, 4).padding(.bottom, 20)
+                    .transition(.opacity)
+            }
+            Line()
+        }
+    }
+}
+
+struct Steps: View {
+    let steps: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(verbatim: "\(i + 1)").font(.system(size: 14, weight: .bold).monospacedDigit()).foregroundStyle(Theme.link).frame(width: 16)
+                    Text(LocalizedStringKey(step)).font(.system(size: 14)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
     }
 }
 
@@ -888,28 +991,21 @@ struct GuideCard: View {
     var onClose: (() -> Void)? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
                 // A fixed icon width, so the titles line up whatever the symbol's width.
                 Image(systemName: icon).frame(width: 22, alignment: .center)
                 Text(LocalizedStringKey(title)).font(.headline)
                 Spacer()
                 if let onClose {
-                    Button(action: onClose) { Image(systemName: "xmark").font(.caption.weight(.semibold)) }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
+                    Button(action: onClose) { Image(systemName: "xmark").font(.callout.weight(.semibold)) }
+                        .buttonStyle(.plain).foregroundStyle(Theme.soft)
                         .accessibilityLabel(L("Hide"))
                 }
             }
-            ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text("\(i + 1)").font(.callout.monospacedDigit().weight(.semibold)).foregroundStyle(.secondary).frame(width: 14)
-                    Text(LocalizedStringKey(step)).fixedSize(horizontal: false, vertical: true)
-                }
-            }
+            Steps(steps: steps)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+        .panel(18)
     }
 }
 
@@ -932,13 +1028,15 @@ struct SetupPanel: View {
     @EnvironmentObject var engine: Engine
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 64, height: 64)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Set up FORScan on this Mac").font(.title3.weight(.semibold))
+        let failure = engine.busy ? nil : Engine.setupFailure(engine.setupSteps)
+        return VStack(alignment: .leading, spacing: 16) {
+            if failure == nil {   // the way to fix a failure needs the room
+                ConnectionScene(adapter: false, screen: engine.busy ? .working : .download).frame(width: 480)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Set up FORScan on this Mac").font(.system(size: 30, weight: .bold))
                 Text("Plugd does this for you, once. It takes about 2 minutes and downloads 230 MB. You only read and accept FORScan's license. Your Mac may ask for its password; that is normal.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(Theme.soft)
                     .fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 12) {
@@ -948,16 +1046,14 @@ struct SetupPanel: View {
                 StepRow(title: "Wine", detail: "Lets your Mac run FORScan (190 MB download)", state: engine.wine)
                 StepRow(title: "FORScan", detail: "Downloaded from forscan.org", state: engine.forscan)
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
-            if !engine.busy, let failure = Engine.setupFailure(engine.setupSteps) {
+            .panel()
+            if let failure {
                 Text(LocalizedStringKey(failure.hasSuffix(Blocked.label)
                     ? "Your antivirus app needs to ignore Plugd's folder. Click Copy Folder Path. In the antivirus app, find Exceptions and add a folder. When it asks which one, press Cmd+Shift+G, paste and press Return. Then click Set Up again. Plugd only uses the exact Wine file it was tested with."
                     : failure.hasSuffix(Engine.siteLabel)
                     ? "Your network may be blocking forscan.org. Turn off any VPN, or connect to your phone's hotspot. Then click Set Up again."
                     : "Check your internet connection, then click Set Up again. If it still fails, click Report This Problem and I'll look into it."))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     if failure.hasSuffix(Blocked.label) {
                         Button("Copy Folder Path") {
@@ -973,10 +1069,10 @@ struct SetupPanel: View {
             } label: {
                 Text(L(engine.busy ? "Setting up…" : "Set Up"))
             }
-            .buttonStyle(BrandButtonStyle())
+            .buttonStyle(BrandButtonStyle(large: true))
             .disabled(engine.busy)
             Text("FORScan is made by Alexey Savin (forscan.org). Plugd is not affiliated with FORScan or Ford.")
-                .font(.caption2).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(Theme.soft)
         }
     }
 }
@@ -991,7 +1087,11 @@ struct StepRow: View {
             icon.frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
                 Text(LocalizedStringKey(title)).fontWeight(.medium)
-                Text(LocalizedStringKey(subtitle)).font(.caption).foregroundStyle(isFailed ? .red : .secondary)
+                Text(LocalizedStringKey(subtitle)).font(.callout).foregroundStyle(isFailed ? Theme.bad : Theme.soft)
+            }
+            if state == .done {
+                Spacer()
+                Text("Installed").font(.callout).foregroundStyle(Theme.good)
             }
         }
     }
@@ -1007,74 +1107,145 @@ struct StepRow: View {
 
     @ViewBuilder private var icon: some View {
         switch state {
-        case .waiting: Image(systemName: "circle").foregroundStyle(.secondary)
+        case .waiting: Circle().fill(Theme.soft.opacity(0.6)).frame(width: 7, height: 7).padding(.top, 5)   // a dot: an empty ring looks like a box to tick
         case .running: ProgressView().controlSize(.small)
-        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-        case .failed: Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
+        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.good)
+        case .failed: Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.bad)
         }
     }
 }
 
 // MARK: - Main
 
-/// Adapter, Open FORScan, then license and version: the one thing people open the app for.
+/// The drawing, what it means, and the next step: the one thing people open the app for.
 struct ForscanCard: View {
     @EnvironmentObject var engine: Engine
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Circle().fill(engine.port == nil || engine.bluetoothWaiting || engine.noAnswer ? Color.secondary.opacity(0.5) : .green).frame(width: 9, height: 9)
-                Text(adapterTitle).fontWeight(.medium)
-                Spacer()
-                if (engine.bluetoothWaiting || engine.noAnswer) && !engine.running {
-                    Button("Connect") { Task { await engine.probeAdapter() } }
-                        .controlSize(.small)
-                        .disabled(!engine.canUseAdapter)
-                        .help("Plug the adapter into the car first. Plugd then checks that it answers.")
+        VStack(alignment: .leading, spacing: 0) {
+            engine.scene.equatable().frame(maxWidth: 700).frame(maxWidth: .infinity)
+            HStack(spacing: 14) {
+                Text(headline).font(.system(size: 32, weight: .bold)).accessibilityAddTraits(.isHeader)
+                    .fixedSize(horizontal: false, vertical: true)
+                if engine.busy || (engine.serialBusy && engine.adapter == nil) { ProgressView().controlSize(.small) }
+            }
+            .padding(.top, 20)
+            VStack(alignment: .leading, spacing: 10) { help }
+                .font(.system(size: 15)).lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 580, alignment: .leading)
+                .padding(.top, 8)
+            HStack(spacing: 12) { actions }.padding(.top, 20)
+        }
+    }
+
+    private var wireless: Bool { engine.port.map { !Engine.isUSB($0) } ?? false }
+    private var waitingWiFi: Bool { engine.port == nil && Settings.adapterPort == Settings.wifiChoice }
+    private var silent: Bool { engine.port != nil && engine.noAnswer && !engine.running && !engine.serialBusy }
+
+    private var headline: String {
+        if engine.running { return L("FORScan is open") }
+        if engine.busy { return L("Starting FORScan…") }
+        if engine.driverMissing != nil { return L("Adapter needs a driver") }
+        guard engine.port != nil else { return L(waitingWiFi ? "Wi-Fi adapter not found" : "Plug in your adapter") }
+        if let adapter = engine.adapter { return L(adapter.inCar ? "Your car is connected" : "Now plug it into the car") }
+        if engine.serialBusy { return L(engine.bluetoothWaiting ? "Connecting to the Bluetooth adapter…" : "Checking the adapter…") }
+        if engine.noAnswer { return L("Adapter not answering") }
+        return L(engine.bluetoothWaiting ? "Bluetooth adapter paired" : "Adapter connected")
+    }
+
+    /// What it means and what to do, in normal-size text.
+    @ViewBuilder private var help: some View {
+        if engine.running {
+            if !engine.hasConnected {
+                Text("Now click Connect at the bottom of the FORScan window.").fontWeight(.semibold)
+            }
+            if engine.adapterChanged {
+                Text("Adapter changed. Quit and reopen FORScan to use it.").foregroundStyle(Theme.warn)
+            }
+            if let port = engine.port {
+                if Engine.isWiFi(port) {
+                    Text("Wi-Fi adapter: in FORScan's connection settings choose WiFi.").foregroundStyle(Theme.soft)
+                } else if !Engine.isUSB(port), !engine.portHeld {
+                    Text("Bluetooth adapter: in FORScan's connection settings choose Auto, not Bluetooth.").foregroundStyle(Theme.soft)
                 }
-                if let volts = engine.adapter?.volts {
-                    Button { Task { await engine.probeAdapter() } } label: {
-                        Label("Car battery \(volts)", systemImage: "bolt.fill").font(.caption.monospacedDigit())
-                    }
+            }
+            Text("Your Mac stays awake while FORScan is open. Keep the lid open.").foregroundStyle(Theme.soft)
+        } else if engine.busy {
+            Text("The first start takes about 30 seconds.").foregroundStyle(Theme.soft)
+        } else if let chip = engine.driverMissing {
+            Text("Your Mac needs a small free program, called a driver, to use this adapter (\(chip) chip). Install it, then unplug the adapter and plug it in again.").foregroundStyle(Theme.soft)
+        } else if waitingWiFi {
+            Text("Join your adapter's Wi-Fi network, with the adapter in the car and the ignition on.").foregroundStyle(Theme.soft)
+        } else if engine.port == nil {
+            Text("Plug in a USB OBD adapter, or pair a Bluetooth one.").foregroundStyle(Theme.soft)
+        } else if silent {
+            Steps(steps: [
+                "Plug it into the car and turn the ignition on. Its light should come on.",
+                engine.bluetoothWaiting ? "Turn Bluetooth off and on, then click Connect within a minute."
+                    : "Click Connect. Still nothing? Unplug the adapter from the car and the Mac, wait 10 seconds and plug it back in.",
+            ])
+        } else if let adapter = engine.adapter {
+            if !adapter.inCar {
+                Text("The adapter works, but it gets no power from the car. The socket is under the dashboard, on the driver's side.").foregroundStyle(Theme.soft)
+            } else if adapter.lowBattery {
+                Text("Car battery is low. Put a charger on before you change any settings.").foregroundStyle(Theme.warn)
+            }
+            facts
+        } else if !engine.serialBusy, engine.bluetoothWaiting {
+            Text("Plug the adapter into the car first. Plugd then checks that it answers.").foregroundStyle(Theme.soft)
+        } else {
+            facts
+        }
+    }
+
+    /// Battery and which adapter it is, on one line.
+    private var facts: some View {
+        HStack(spacing: 18) {
+            if let adapter = engine.adapter, adapter.inCar, let volts = adapter.volts {
+                Button { Task { await engine.probeAdapter() } } label: { Label("Car battery \(volts)", systemImage: "bolt.fill") }
                     .buttonStyle(.plain)
-                    .foregroundStyle(engine.adapter?.lowBattery == true ? Color.orange : Color.secondary)
+                    .foregroundStyle(adapter.lowBattery ? Theme.warn : Theme.soft)
                     .disabled(!engine.canUseAdapter)
                     .help("Voltage at the OBD port. Click to read it again.")
-                }
             }
-            .accessibilityElement(children: .combine)
-            if engine.adapter?.lowBattery == true {
-                Label("Car battery is low. Put a charger on before you change any settings.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            let name = [engine.chip, engine.adapter?.version].compactMap { $0 }.joined(separator: ", ")
+            if !name.isEmpty { Label { Text(verbatim: name) } icon: { Image(systemName: wireless ? "antenna.radiowaves.left.and.right" : OS.symbol("cable.connector", or: "bolt.horizontal")) }.foregroundStyle(Theme.soft) }
+        }
+    }
+
+    /// The next step is the filled button; Open FORScan steps back while something else has to happen first.
+    @ViewBuilder private var actions: some View {
+        if engine.running {
+            Button { Task { await engine.quitForscan() } } label: { Label("Quit FORScan", systemImage: "stop.fill") }
+                .buttonStyle(SoftButtonStyle(large: true))
+                .disabled(engine.busy)
+        } else {
+            let first = engine.adapter?.inCar == true || engine.busy || (engine.port != nil && engine.adapter == nil && !silent && !engine.bluetoothWaiting)
+            if silent || (engine.bluetoothWaiting && !engine.serialBusy) {
+                Button("Connect") { Task { await engine.probeAdapter() } }
+                    .buttonStyle(BrandButtonStyle(large: true))
+                    .disabled(!engine.canUseAdapter)
+                    .help("Plug the adapter into the car first. Plugd then checks that it answers.")
             }
-            if engine.port != nil && engine.noAnswer && !engine.running && !engine.serialBusy {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("The adapter didn't answer. Try this:").fontWeight(.semibold)
-                    Text("1. Plug it into the car and turn the ignition on. Its light should come on.")
-                    if engine.bluetoothWaiting {
-                        Text("2. Turn Bluetooth off and on, then click Connect within a minute.")
-                        Link("More fixes", destination: Links.bluetoothHelp)
-                    } else {
-                        Text("2. Click Connect. Still nothing? Unplug the adapter from the car and the Mac, wait 10 seconds and plug it back in.")
-                    }
-                }
-                .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            if engine.adapter?.inCar == false {
+                Button("Check Again") { Task { await engine.probeAdapter() } }
+                    .buttonStyle(BrandButtonStyle(large: true))
+                    .disabled(!engine.canUseAdapter)
             }
-            if let chip = engine.driverMissing {
-                Text("Your Mac needs a small free program, called a driver, to use this adapter (\(chip) chip). Install it, then unplug the adapter and plug it in again.")
-                    .font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-                if let url = Engine.driverURL(chip) { Link("Get the \(chip) driver", destination: url).font(.caption) }
-            } else if engine.port == nil, Settings.adapterPort == Settings.wifiChoice {
-                Text("Join your adapter's Wi-Fi network, with the adapter in the car and the ignition on.").font(.caption).foregroundStyle(.secondary)
-            } else if engine.port == nil {
-                HStack(spacing: 4) {
-                    Text("Plug in a USB OBD adapter, or pair a Bluetooth one.").foregroundStyle(.secondary)
-                    Link("Which one do I need?", destination: Links.adapters)
-                }
-                .font(.caption)
+            if let chip = engine.driverMissing, let url = Engine.driverURL(chip) {
+                Button("Get the \(chip) Driver") { NSWorkspace.shared.open(url) }.buttonStyle(BrandButtonStyle(large: true))
+            }
+            Group {
+                if first { open.buttonStyle(BrandButtonStyle(large: true)) } else { open.buttonStyle(SoftButtonStyle(large: true)) }
+            }
+            .disabled(engine.busy || engine.serialBusy)
+            if silent, engine.bluetoothWaiting { Link("More fixes", destination: Links.bluetoothHelp).buttonStyle(TextButtonStyle()) }
+            if engine.port == nil, engine.driverMissing == nil, !waitingWiFi {
                 // No adapter by name or by hardware: let the person pick the port that is theirs.
-                if !engine.otherPorts.isEmpty {
+                if engine.otherPorts.isEmpty {
+                    Link("Which one do I need?", destination: Links.adapters).buttonStyle(TextButtonStyle())
+                } else {
                     Menu("Is your adapter in this list?") {
                         ForEach(engine.otherPorts, id: \.self) { name in
                             Button(String(name.dropFirst(3))) {
@@ -1083,86 +1254,19 @@ struct ForscanCard: View {
                             }
                         }
                     }
-                    .controlSize(.small)
+                    .fixedSize()
                 }
-            }
-            if engine.running, let port = engine.port, !Engine.isWiFi(port), engine.adapterChanged {
-                Text("Adapter changed. Quit and reopen FORScan to use it.").font(.caption).foregroundStyle(.orange)
-            }
-            if engine.running, let port = engine.port, !Engine.isWiFi(port), !Engine.isUSB(port), !engine.portHeld {
-                Text("Bluetooth adapter: in FORScan's connection settings choose Auto, not Bluetooth.").font(.caption).foregroundStyle(.secondary)
-            }
-            if engine.running, let port = engine.port, Engine.isWiFi(port) {
-                Text("Wi-Fi adapter: in FORScan's connection settings choose WiFi.").font(.caption).foregroundStyle(.secondary)
-            }
-
-            if engine.running {
-                Button { Task { await engine.quitForscan() } } label: {
-                    Label("Quit FORScan", systemImage: "stop.fill").frame(maxWidth: .infinity)
-                }
-                .controlSize(.large)
-                .disabled(engine.busy)
-                if !engine.hasConnected {
-                    Text("Now click Connect at the bottom of the FORScan window.").font(.callout.weight(.semibold))
-                }
-                Text("Your Mac stays awake while FORScan is open. Keep the lid open.").font(.caption).foregroundStyle(.secondary)
-            } else {
-                Button { engine.openForscanOrRemind() } label: {
-                    Label(L(engine.busy ? "Starting FORScan…" : "Open FORScan"), systemImage: "play.fill")
-                }
-                .buttonStyle(BrandButtonStyle())
-                .disabled(engine.busy || engine.serialBusy)
-                if engine.busy {
-                    Text("The first start takes about 30 seconds.").font(.caption).foregroundStyle(.secondary)
-                }
-            }
-
-            HStack(spacing: 4) {
-                licenseText
-                if let v = engine.installedVersion {
-                    Text("·").foregroundStyle(.secondary)   // its own Text: in Arabic the dot must stay next to the license text
-                    Text("FORScan \(v)").foregroundStyle(.secondary)
-                }
-                Spacer()
-                if engine.updateAvailable, let latest = engine.latestVersion {
-                    Button("Update to \(latest)") { Task { await engine.updateForscan() } }
-                        .controlSize(.small)
-                        .disabled(engine.busy || engine.running)
-                        .help(engine.running ? L("Quit FORScan first.") : "")
-                }
-            }
-            .font(.caption)
-        }
-        .padding(14)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
-    }
-
-    private var adapterTitle: String {
-        if engine.driverMissing != nil { return L("Adapter needs a driver") }
-        guard engine.port != nil else { return L(Settings.adapterPort == Settings.wifiChoice ? "Wi-Fi adapter not found" : "No adapter plugged in") }
-        // FORScan being open doesn't mean it found the adapter: only say so when something holds the port (Wi-Fi has none to check).
-        if engine.running { return L(engine.portHeld || engine.port.map(Engine.isWiFi) == true ? "Adapter in use by FORScan" : "FORScan is open") }
-        if engine.bluetoothWaiting { return L(engine.serialBusy ? "Connecting to the Bluetooth adapter…" : "Bluetooth adapter paired") }
-        if engine.noAnswer { return L("Adapter not answering") }
-        let wifi = engine.port.map(Engine.isWiFi) == true ? "Wi-Fi" : nil
-        let name = [engine.chip ?? wifi, engine.adapter?.version].compactMap { $0 }.joined(separator: " · ")
-        return name.isEmpty ? L("Adapter connected") : String(format: L("%@ connected"), name)
-    }
-
-    @ViewBuilder private var licenseText: some View {
-        if let l = engine.license {
-            if let date = l.expires, let days = l.daysLeft {
-                if days < 0 {
-                    Label("Extended license expired", systemImage: "key.fill").foregroundStyle(.red)
-                } else {
-                    Label("Extended license until \(date.formatted(.dateTime.day().month()))", systemImage: "key.fill")
-                        .foregroundStyle(days <= 14 ? .orange : .secondary)
-                }
-            } else {
-                Label("Standard license", systemImage: "key").foregroundStyle(.secondary)
             }
         }
+        if engine.updateAvailable, let latest = engine.latestVersion {
+            Button("Update to \(latest)") { Task { await engine.updateForscan() } }
+                .buttonStyle(TextButtonStyle())
+                .disabled(engine.busy || engine.running)
+                .help(engine.running ? L("Quit FORScan first.") : "")
+        }
     }
+
+    private var open: some View { Button("Open FORScan") { engine.openForscanOrRemind() } }
 }
 
 /// Reads engine trouble codes straight from the adapter, without FORScan.
@@ -1173,17 +1277,26 @@ struct CodesCard: View {
     @State private var copied = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Label("Engine codes", systemImage: OS.engineSymbol).font(.body.weight(.medium))
-                if let summary {
-                    Text(summary).font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 20) {
+                Image(systemName: OS.engineSymbol).font(.system(size: 46)).foregroundStyle(lamp).frame(width: 84, height: 54)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(summary).font(.system(size: 24, weight: .bold))
+                    if let hint { Text(LocalizedStringKey(hint)).font(.system(size: 14)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true) }
+                    if let at = engine.codesCheckedAt, engine.codes != .checking {
+                        // Arabic says "since" before the time, English says "ago" after it.
+                        (Settings.rightToLeft ? Text(verbatim: "منذ ") + Text(at, style: .relative) : Text(at, style: .relative) + Text(" ago")).font(.callout).foregroundStyle(Theme.soft)
+                            .environment(\.locale, OS.westernDigits)
+                    }
                 }
-                if let at = engine.codesCheckedAt, engine.codes != .checking {
-                    (Text("· ") + Text(at, style: .relative) + Text(" ago")).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                if let text = engine.codesText {
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 10) {
+                Button(L(engine.codes == .checking ? "Checking…" : "Check")) { Task { await engine.checkCodes() } }
+                    .buttonStyle(BrandButtonStyle(large: true))
+                    .disabled(!engine.canUseAdapter)
+                if hasCodes, let text = engine.codesText {
                     Button {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(text, forType: .string)
@@ -1193,15 +1306,15 @@ struct CodesCard: View {
                     } label: {
                         if copied { Label("Copied", systemImage: "checkmark") } else { Text("Copy") }
                     }
+                    .buttonStyle(SoftButtonStyle(large: true))
                     .help("Copy the codes, their meanings and the saved readings as text.")
                 }
                 if hasCodes {
                     Button("Clear…") { confirmClear = true }
+                        .buttonStyle(SoftButtonStyle(large: true))
                         .disabled(!engine.canUseAdapter)
                         .help("Erase the engine's codes and turn the check engine light off.")
                 }
-                Button(L(engine.codes == .checking ? "Checking…" : "Check")) { Task { await engine.checkCodes() } }
-                    .disabled(!engine.canUseAdapter)
             }
             .alert("Clear the engine's codes?", isPresented: $confirmClear) {
                 Button("Clear Codes", role: .destructive) { Task { await engine.clearCodes() } }
@@ -1213,16 +1326,14 @@ struct CodesCard: View {
             .task(id: engine.canUseAdapter) {
                 if ProcessInfo.processInfo.environment["PLUGD_AUTOCHECK"] != nil, engine.canUseAdapter, engine.codes == nil { await engine.checkCodes() }
             }
-            if let hint {
-                Text(LocalizedStringKey(hint)).font(.caption).foregroundStyle(.secondary)
-            }
             switch engine.codes {
             case .checking:
-                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Talking to the car…").font(.caption) }
+                ProgressView().controlSize(.small)
             case .failed(let message):
-                Text(LocalizedStringKey(message)).font(.caption).foregroundStyle(.orange)
+                Text(LocalizedStringKey(message)).font(.callout).foregroundStyle(Theme.warn)
             case .ok(let stored, let pending) where !(stored.isEmpty && pending.isEmpty):
-                VStack(spacing: 6) {
+                VStack(spacing: 0) {
+                    Line()
                     ForEach(stored, id: \.self) { row($0, "Stored") }
                     ForEach(pending.filter { !stored.contains($0) }, id: \.self) { row($0, "Pending") }
                 }
@@ -1230,15 +1341,31 @@ struct CodesCard: View {
                 // History and Ford meanings follow FORScan's last car, which may not be the car plugged in now.
                 if let car = engine.codesCar {
                     Text(String(format: L("History and Ford meanings are for %@, the last car FORScan connected to."), car))
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.subheadline).foregroundStyle(Theme.soft)
                 }
-                Text("Other modules (ABS, body, steering) need FORScan.").font(.caption2).foregroundStyle(.secondary)
             default:
                 EmptyView()
             }
+            if let ready = engine.readiness, case .ok = engine.codes {
+                let total = ready.done.count + ready.waiting.count
+                VStack(alignment: .leading, spacing: 3) {
+                    Label(String(format: L("Self-checks: %lld of %lld finished"), ready.done.count, total),
+                          systemImage: ready.waiting.isEmpty ? "checkmark.circle" : "clock")
+                        .font(.callout.weight(.medium))
+                    if !ready.waiting.isEmpty {
+                        Text(L("Still waiting:") + " " + ready.waiting.map(L).joined(separator: L(", ")))
+                            .font(.callout).foregroundStyle(Theme.soft)
+                        Text("The car finishes these by itself over a few days of driving. An inspection can fail until then.")
+                            .font(.subheadline).foregroundStyle(Theme.soft)
+                    }
+                }
+            }
+            if case .ok = engine.codes {
+                Text("Other modules (ABS, body, steering) need FORScan.").font(.callout).foregroundStyle(Theme.soft)
+            }
             if !engine.codeHistory.isEmpty, case .ok = engine.codes {
                 Button("Forget Code History…") { confirmForget = true }
-                    .buttonStyle(.link).font(.caption2)
+                    .buttonStyle(TextButtonStyle()).font(.subheadline)
                     .alert("Forget the code history?", isPresented: $confirmForget) {
                         Button("Forget", role: .destructive) { engine.codeHistory = [:] }
                         Button("Cancel", role: .cancel) {}
@@ -1246,23 +1373,13 @@ struct CodesCard: View {
                         Text("Plugd forgets which codes it read before, for every car. This does not change anything in the car.")
                     }
             }
-            if let ready = engine.readiness, case .ok = engine.codes {
-                let total = ready.done.count + ready.waiting.count
-                VStack(alignment: .leading, spacing: 3) {
-                    Label(String(format: L("Self-checks: %lld of %lld finished"), ready.done.count, total),
-                          systemImage: ready.waiting.isEmpty ? "checkmark.circle" : "clock")
-                        .font(.caption.weight(.medium))
-                    if !ready.waiting.isEmpty {
-                        Text(L("Still waiting:") + " " + ready.waiting.map(L).joined(separator: L(", ")))
-                            .font(.caption).foregroundStyle(.secondary)
-                        Text("The car finishes these by itself over a few days of driving. An inspection can fail until then.")
-                            .font(.caption2).foregroundStyle(.secondary)
-                    }
-                }
-            }
         }
-        .padding(14)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    /// The engine light, as on a car's dashboard: amber with a stored code, green when the check found none.
+    private var lamp: Color {
+        guard case .ok(let s, let p) = engine.codes else { return Theme.soft.opacity(0.55) }
+        return s.isEmpty && p.isEmpty ? Theme.lamp : Theme.amber
     }
 
     private var hasCodes: Bool {
@@ -1270,9 +1387,13 @@ struct CodesCard: View {
         return false
     }
 
-    private var summary: String? {
-        if case .ok(let s, let p) = engine.codes { return s.isEmpty && p.isEmpty ? L("No codes") : String(format: L("%lld found"), s.count + p.filter { !s.contains($0) }.count) }
-        return nil
+    private var summary: String {
+        switch engine.codes {
+        case .ok(let s, let p): s.isEmpty && p.isEmpty ? L("No codes") : String(format: L("Codes found: %lld"), s.count + p.filter { !s.contains($0) }.count)
+        case .checking: L("Talking to the car…")
+        case .failed: L("Check failed")
+        case nil: L("Not checked")
+        }
     }
 
     /// Why Check is greyed out, or what it does before the first check.
@@ -1289,16 +1410,22 @@ struct CodesCard: View {
     }
 
     private func row(_ code: String, _ kind: String) -> some View {
-        HStack(spacing: 10) {
-            Text(code).font(.system(.body, design: .monospaced).weight(.semibold))
-            Text(LocalizedStringKey(kind)).font(.caption2).padding(.horizontal, 6).padding(.vertical, 2)
-                .background((kind == "Stored" ? Color.orange : Color.secondary).opacity(0.18), in: Capsule())
-            VStack(alignment: .leading, spacing: 1) {
-                Text(meaning(code)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                if let seen = seen(code) { Text(seen).font(.caption2).foregroundStyle(.secondary) }
+        VStack(spacing: 0) {
+            HStack(spacing: 16) {
+                Text(code).font(.system(size: 18, weight: .bold, design: .monospaced)).frame(width: 78, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(meaning(code)).font(.system(size: 14)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 6) {
+                        Text(LocalizedStringKey(kind)).foregroundStyle(kind == "Stored" ? Theme.warn : Theme.soft)
+                        if let seen = seen(code) { Text(seen).foregroundStyle(Theme.soft) }
+                    }
+                    .font(.callout)
+                }
+                Spacer()
+                Link("Look up", destination: URL(string: "https://www.google.com/search?q=\(code)+OBD2")!).buttonStyle(TextButtonStyle())
             }
-            Spacer()
-            Link("Look up", destination: URL(string: "https://www.google.com/search?q=\(code)+OBD2")!).font(.caption)
+            .padding(.vertical, 9)
+            Line()
         }
     }
 
@@ -1320,21 +1447,21 @@ private struct FreezeView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("What the engine was doing when \(freeze.code) was set").font(.caption.weight(.medium))
+            Text("What the engine was doing when \(freeze.code) was set").font(.callout.weight(.medium))
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), alignment: .leading)], alignment: .leading, spacing: 4) {
                 ForEach(ELM.pids.filter { freeze.values[$0.id] != nil }, id: \.id) { pid in
                     HStack(spacing: 4) {
-                        Text(LocalizedStringKey(pid.name)).foregroundStyle(.secondary)
+                        Text(LocalizedStringKey(pid.name)).foregroundStyle(Theme.soft)
                         // The marks keep "40 %" in that order when the page is Arabic.
-                        Text(verbatim: "\u{200E}\(pid.format(freeze.values[pid.id] ?? 0)) \(pid.unit)\u{200E}").monospacedDigit()
+                        Text(verbatim: "\u{2066}\(pid.format(freeze.values[pid.id] ?? 0)) \(pid.unit)\u{2069}").monospacedDigit()
                     }
-                    .font(.caption)
+                    .font(.callout)
                 }
             }
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 8))
     }
 }
 
@@ -1346,65 +1473,71 @@ struct FilesCard: View {
     @State private var compareFirst: URL?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Label("Files for FORScan", systemImage: "folder").font(.body.weight(.medium))
-                Spacer()
-                Text(String(format: L("Files: %lld"), engine.files.count) + " · " + String(format: L("Backups: %lld"), engine.backups.count))
-                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 18) {
+                Image(systemName: engine.backups.isEmpty ? "externaldrive.badge.exclamationmark" : "externaldrive.badge.checkmark").font(.system(size: 40))
+                    .symbolRenderingMode(.palette).foregroundStyle(engine.backups.isEmpty ? Theme.amber : Theme.lamp, Theme.ink)
+                    .frame(width: 64).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(engine.backups.isEmpty ? L("No backup yet") : String(format: L("Backups: %lld"), engine.backups.count)).font(.system(size: 20, weight: .bold))
+                    Text(LocalizedStringKey(engine.backups.isEmpty ? "Save one in FORScan before you change any setting, so you can undo it." : "You can undo a change with these."))
+                        .font(.system(size: 14)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 12)
+                Button("How to Back Up") { showBackupHelp = true }
+                    .popover(isPresented: $showBackupHelp, arrowEdge: .bottom) { BackupHelp().frame(width: 320).padding(16) }
             }
-            Text("Drop files anywhere on this window, or use Add Files.")
-                .font(.caption).foregroundStyle(.secondary)
+            .panel(18)
             if !engine.files.isEmpty {
-                VStack(spacing: 2) {
+                VStack(spacing: 0) {
+                    Line()
                     ForEach(engine.files, id: \.self) { url in
                         Button { engine.reveal(url) } label: {
-                            HStack(spacing: 8) {
-                                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 16, height: 16)
+                            HStack(spacing: 10) {
+                                Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 24, height: 24)
                                 Text(url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                                 if Engine.isBackup(url) {
-                                    Text("Backup").font(.caption2).padding(.horizontal, 6).padding(.vertical, 1)
-                                        .background(Color.green.opacity(0.18), in: Capsule())
+                                    Text("Backup").font(.subheadline).padding(.horizontal, 6).padding(.vertical, 1)
+                                        .background(Theme.good.opacity(0.18), in: Capsule())
                                 }
                                 if let car = engine.backupCars[url.lastPathComponent] {
-                                    Text(car).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    Text(car).font(.callout).foregroundStyle(Theme.soft).lineLimit(1)
                                 }
                                 Spacer()
-                                Text(modified(url)).font(.caption).foregroundStyle(.secondary)
+                                Text(modified(url)).font(.callout).foregroundStyle(Theme.soft)
                             }
-                            .contentShape(Rectangle())
-                            .padding(.vertical, 3)
+                            .padding(.vertical, 9).padding(.horizontal, 8)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(RowButtonStyle())
                         .help("Show in Finder")
                         .contextMenu {
                             if Engine.isBackup(url), engine.backups.count > 1 {
                                 Button("Compare with…") { compareFirst = url; comparing = true }
                             }
                         }
+                        Line()
                     }
                 }
             }
-            if engine.backups.isEmpty {
-                Label("No As-Built backup yet. Save one before you change any setting.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption).foregroundStyle(.orange)
+            if engine.files.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "square.and.arrow.down").font(.system(size: 30)).foregroundStyle(Theme.soft)
+                    Text("Drop license keys, profiles or backups anywhere on this window.").font(.system(size: 14)).foregroundStyle(Theme.soft)
+                }
+                .frame(maxWidth: .infinity, minHeight: 170)
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.soft.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
             }
-            HStack {
-                Button("Add Files…") { engine.pickFiles() }
+            HStack(spacing: 10) {
+                if engine.files.isEmpty { Button("Add Files…") { engine.pickFiles() }.buttonStyle(BrandButtonStyle()) } else { Button("Add Files…") { engine.pickFiles() } }
                 Button("Open Folder") { engine.openFilesFolder() }
                 if engine.backups.count > 1 {
                     Button("Compare Backups…") { compareFirst = nil; comparing = true }
                 }
                 Spacer()
-                Button("How to back up") { showBackupHelp = true }
-                    .buttonStyle(.link)
-                    .popover(isPresented: $showBackupHelp, arrowEdge: .bottom) { BackupHelp().frame(width: 320).padding(16) }
+                if !engine.files.isEmpty { Text("Drop files anywhere on this window, or use Add Files.").font(.callout).foregroundStyle(Theme.soft) }
             }
-            .controlSize(.small)
         }
-        .padding(14)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
-        .sheet(isPresented: $comparing) { CompareSheet(backups: engine.backups, cars: engine.backupCars, first: compareFirst) }
+        .sheet(isPresented: $comparing) { CompareSheet(backups: engine.backups, cars: engine.backupCars, first: compareFirst).themed(sheet: true) }
     }
 
     private func modified(_ url: URL) -> String {
@@ -1414,14 +1547,18 @@ struct FilesCard: View {
 }
 
 struct BackupHelp: View {
+    var title = true
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Save an As-Built backup").font(.headline)
-            Text("1. Open FORScan and connect to the car.")
-            Text("2. Go to Configuration and programming, pick the module you will change (for example BCM), and start its As-Built format.")
-            Text("3. In the As-Built editor, click Save and choose drive O:.")
-            Text("The backup then shows up here. To undo a change, load it the same way and write it back.")
-                .foregroundStyle(.secondary)
+            if title { Text("Save an As-Built backup").font(.headline) }
+            Steps(steps: [
+                "Open FORScan and connect to the car.",
+                "Go to Configuration and programming, pick the module you will change (for example BCM), and start its As-Built format.",
+                "In the As-Built editor, click Save and choose drive O:.",
+            ])
+            Text("The backup then shows up under Files & backups. To undo a change, load it the same way and write it back.")
+                .foregroundStyle(Theme.soft)
         }
         .font(.callout)
         .fixedSize(horizontal: false, vertical: true)
@@ -1434,21 +1571,22 @@ struct BackupSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("No As-Built backup yet. Save one before you change any setting.", systemImage: "exclamationmark.triangle.fill")
-                .font(.headline).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-            BackupHelp()
+            Label("No backup of your car's settings yet. Save one before you change anything.", systemImage: "exclamationmark.triangle.fill")
+                .font(.headline).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
+            BackupHelp(title: false)
             if engine.adapter?.lowBattery == true {
                 Label("Car battery is low. Put a charger on before you change any settings.", systemImage: "bolt.fill")
-                    .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Button("Don't Remind Me Again") {
                     UserDefaults.standard.set(false, forKey: "remindBackup")
                     open()
                 }
+                .buttonStyle(.plain).foregroundStyle(Theme.soft)
                 Spacer()
                 Button("Cancel") { engine.prompt = nil }.keyboardShortcut(.cancelAction)
-                Button("Open FORScan") { open() }.keyboardShortcut(.defaultAction)
+                Button("Open FORScan") { open() }.buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
             }
         }
         .padding(24)
@@ -1458,62 +1596,6 @@ struct BackupSheet: View {
     private func open() {
         engine.prompt = nil
         Task { await engine.openForscan() }
-    }
-}
-
-/// Bone on dark, espresso on light: the brand colors from the icon.
-struct BrandButtonStyle: ButtonStyle {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.isEnabled) private var enabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        let bone = Color(red: 0.929, green: 0.910, blue: 0.863), espresso = Color(red: 0.227, green: 0.149, blue: 0.094)
-        return configuration.label
-            .font(.body.weight(.semibold))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 9)
-            .foregroundStyle(scheme == .dark ? espresso : bone)
-            .background(scheme == .dark ? bone : espresso, in: RoundedRectangle(cornerRadius: 9))
-            .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.press, value: configuration.isPressed)
-            .animation(.plugd, value: enabled)
-    }
-}
-
-/// Home's tiles: a small dip while pressed, a little brighter under the pointer.
-struct TileButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { Tile(configuration: configuration) }
-
-    private struct Tile: View {
-        let configuration: Configuration
-        @State private var hovering = false
-
-        var body: some View {
-            configuration.label
-                .brightness(hovering ? 0.04 : 0)
-                .scaleEffect(configuration.isPressed ? 0.98 : 1)
-                .animation(.press, value: configuration.isPressed)
-                .animation(.press, value: hovering)
-                .onHover { hovering = $0 }
-        }
-    }
-}
-
-/// Every movement in the window uses these, so it all feels like one app. With Reduce Motion on, changes are instant.
-extension Animation {
-    private static var still: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-    /// Things that appear, go away or change: fast at first, then settles.
-    static var plugd: Animation? { still ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.25) }
-    /// A press or a hover.
-    static var press: Animation? { still ? nil : .easeOut(duration: 0.12) }
-}
-
-extension AnyTransition {
-    /// Welcome and What's New: pages slide the way you go.
-    static func page(forward: Bool) -> AnyTransition {
-        .asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
-                    removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity))
     }
 }
 
@@ -1543,9 +1625,9 @@ struct EulaSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("FORScan License").font(.headline)
             Text("FORScan is free software by Alexey Savin. Read and accept its license to continue.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(Theme.soft)
             ScrollView {
-                Text(text).font(.caption).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                Text(text).font(.callout).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(height: 260)
             .padding(8)
@@ -1553,7 +1635,7 @@ struct EulaSheet: View {
             HStack {
                 Spacer()
                 Button("Decline") { engine.answerEula(false) }
-                Button("I Accept") { engine.answerEula(true) }.buttonStyle(.borderedProminent)
+                Button("I Accept") { engine.answerEula(true) }.buttonStyle(BrandButtonStyle())
             }
         }
         .padding(20)

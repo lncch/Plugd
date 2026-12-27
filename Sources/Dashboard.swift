@@ -23,12 +23,22 @@ extension Engine {
                 var misses = 0
                 while !Task.isCancelled {
                     var got = false
+                    // The whole window updates with every change, so readings go to the screen at most 10 times a second.
+                    var fresh: [UInt8: Double] = [:]
+                    var shown = Date()
                     for pid in pids where !Task.isCancelled {
                         guard let v = e.value(of: pid) else { continue }
                         got = true
-                        await MainActor.run { self.readings.live[pid.id] = v }
+                        fresh[pid.id] = v
+                        if Date().timeIntervalSince(shown) >= 0.1 {
+                            let new = fresh
+                            await MainActor.run { self.readings.live.merge(new) { $1 } }
+                            fresh = [:]
+                            shown = Date()
+                        }
                     }
-                    if got { await MainActor.run { self.noteHistory(); self.recordRow() } }
+                    let rest = fresh
+                    if got { await MainActor.run { self.readings.live.merge(rest) { $1 }; self.noteHistory(); self.recordRow() } }
                     // Unplugged or ignition off: stop instead of spinning.
                     misses = got ? 0 : misses + 1
                     if misses >= 3 { return Task.isCancelled ? nil : "The car stopped answering." }
@@ -108,34 +118,39 @@ struct DashboardPage: View {
     @State private var stopped = false
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 14) {
             if engine.liveTask != nil {
                 Button { stopped = true; Task { await engine.stopLive() } } label: { Label("Stop", systemImage: "stop.fill") }
+                    .buttonStyle(SoftButtonStyle(large: true))
                 if engine.liveSupported == nil {
                     ProgressView().controlSize(.small)
-                    Text("Finding the car… up to 15 seconds.").font(.caption).foregroundStyle(.secondary)
+                    Text("Finding the car… up to 15 seconds.").foregroundStyle(Theme.soft)
                 } else {
-                    Circle().fill(.green).frame(width: 8, height: 8)
-                    Text("Live").font(.caption).foregroundStyle(.secondary)
-                    Spacer()
                     if let since = engine.recordingSince {
-                        Text(since, style: .timer).font(.caption.monospacedDigit()).foregroundStyle(.red)
                         Button { engine.stopRecording() } label: { Label("Stop Recording", systemImage: "stop.circle") }
+                            .buttonStyle(SoftButtonStyle(large: true))
+                        Text(since, style: .timer).font(.title3.monospacedDigit()).foregroundStyle(Theme.bad)
                     } else {
                         Button { engine.startRecording() } label: { Label("Record", systemImage: "record.circle") }
+                            .buttonStyle(SoftButtonStyle(large: true))
                             .help("Saves every reading to a CSV file you can open in Numbers or Excel.")
                     }
+                    Spacer()
+                    Circle().fill(Theme.lamp).frame(width: 9, height: 9)
+                    Text("Live").fontWeight(.semibold)
                 }
             } else {
                 Button { stopped = false; engine.startLive() } label: { Label("Start", systemImage: "play.fill") }
+                    .buttonStyle(BrandButtonStyle(large: true))
                     .disabled(!engine.canUseAdapter)
-                Text(LocalizedStringKey(hint)).font(.caption).foregroundStyle(engine.liveError == nil ? Color.secondary : .orange)
+                Text(LocalizedStringKey(hint)).font(.system(size: 14)).foregroundStyle(engine.liveError == nil ? Theme.soft : Theme.warn)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        if let ids = engine.liveSupported {
-            Gauges(readings: engine.readings, ids: ids)
+        Gauges(readings: engine.readings, ids: engine.liveSupported ?? [])
+        if engine.liveSupported != nil {
             Text("Only the readings your car reports are shown. Oil life and the odometer need Ford-only requests; they come later.")
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(Theme.soft)
         }
         // Starts by itself once the adapter is free (the window reads its version first). Stop and errors stay stopped.
         Color.clear.frame(height: 0).task(id: engine.canUseAdapter) {
@@ -145,8 +160,8 @@ struct DashboardPage: View {
     }
 
     private var hint: String {
-        if let e = engine.liveError { return e }
         if engine.port == nil { return "Plug in an adapter first." }
+        if let e = engine.liveError { return e }
         if engine.running {
             // Only say FORScan holds the adapter when something does: a Wi-Fi port is never checked by lsof.
             if engine.portHeld || engine.port.map(Engine.isWiFi) == true { return "FORScan is using the adapter. Quit it to see live data." }
@@ -161,12 +176,95 @@ struct DashboardPage: View {
 private struct Gauges: View {
     @ObservedObject var readings: Readings
     let ids: [UInt8]
-    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 12)]
+    /// Engine speed and speed are the two big dials, as in a car. They are there before the first reading too.
+    private static let dials: [(id: UInt8, top: Double, step: Double, scale: Double)] = [(0x0C, 8000, 1000, 1000), (0x0D, 240, 40, 1)]
+    private let columns = [GridItem(.adaptive(minimum: 200), spacing: 28)]
 
     var body: some View {
-        LazyVGrid(columns: columns, spacing: 12) {
-            ForEach(ELM.pids.filter { ids.contains($0.id) }, id: \.id) { pid in
-                Gauge(pid: pid, value: readings.live[pid.id], history: readings.history[pid.id] ?? [])
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 28) {
+                ForEach(Self.dials, id: \.id) { d in
+                    if let pid = ELM.pids.first(where: { $0.id == d.id }) {
+                        Dial(pid: pid, value: readings.live[pid.id], top: d.top, step: d.step, scale: d.scale)
+                    }
+                }
+            }
+            .environment(\.layoutDirection, .leftToRight)   // dials turn the same way in every language
+            let rest = ELM.pids.filter { p in ids.contains(p.id) && !Self.dials.contains { $0.id == p.id } }
+            if !rest.isEmpty {
+                LazyVGrid(columns: columns, spacing: 0) {
+                    ForEach(rest, id: \.id) { pid in
+                        Gauge(pid: pid, value: readings.live[pid.id], history: readings.history[pid.id] ?? [])
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A round dial with a needle. Without a reading the needle rests at zero and the number is a dash.
+private struct Dial: View {
+    let pid: ELM.PID
+    let value: Double?
+    let top, step, scale: Double
+
+    var body: some View {
+        ZStack {
+            Face(top: top, step: step, scale: scale).equatable()
+            Canvas { c, size in
+                let o = CGPoint(x: size.width / 2, y: size.height / 2), r = size.width / 2
+                let a = Face.angle(min(max((value ?? 0) / top, 0), 1))
+                var arc = Path()
+                arc.addArc(center: o, radius: r - 5, startAngle: .degrees(Face.angle(0)), endAngle: .degrees(a), clockwise: false)
+                if value != nil { c.stroke(arc, with: .color(Theme.amber), style: StrokeStyle(lineWidth: 7, lineCap: .round)) }
+                var needle = Path()
+                needle.move(to: Face.point(o, a + 180, r * 0.12))
+                needle.addLine(to: Face.point(o, a, r * 0.5))
+                c.stroke(needle, with: .color(value == nil ? Theme.soft : Theme.amber), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                c.fill(Path(ellipseIn: CGRect(x: o.x - 9, y: o.y - 9, width: 18, height: 18)), with: .color(Theme.ink))
+            }
+            if scale > 1 {
+                Text(verbatim: "\u{2066}× \(Int(scale))\u{2069}").font(.callout).foregroundStyle(Theme.soft).offset(y: 34)
+            }
+            VStack(spacing: 0) {
+                Text(verbatim: value.map { "\u{2066}\(pid.format($0))\u{2069}" } ?? "–").font(.system(size: 32, weight: .bold).monospacedDigit())
+                Text(pid.unit).font(.callout).foregroundStyle(Theme.soft)
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 4)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .frame(maxWidth: 236).frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(LocalizedStringKey(pid.name)))
+        .accessibilityValue(Text(verbatim: value.map { "\(pid.format($0)) \(pid.unit)" } ?? "–"))
+    }
+}
+
+/// The part of a dial that never changes, so a new reading doesn't draw it again.
+private struct Face: View, Equatable {
+    let top, step, scale: Double
+
+    /// 0…1 along the dial, in degrees: from lower left, over the top, to lower right.
+    static func angle(_ part: Double) -> Double { 140 + part * 260 }
+    static func point(_ o: CGPoint, _ degrees: Double, _ r: Double) -> CGPoint {
+        CGPoint(x: o.x + cos(degrees * .pi / 180) * r, y: o.y + sin(degrees * .pi / 180) * r)
+    }
+
+    var body: some View {
+        Canvas { c, size in
+            let o = CGPoint(x: size.width / 2, y: size.height / 2), r = size.width / 2
+            var arc = Path()
+            arc.addArc(center: o, radius: r - 5, startAngle: .degrees(Self.angle(0)), endAngle: .degrees(Self.angle(1)), clockwise: false)
+            c.stroke(arc, with: .color(Theme.line), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+            let big = Int(top / step)
+            for i in 0...(big * 4) {
+                let main = i % 4 == 0, a = Self.angle(Double(i) / Double(big * 4))
+                var tick = Path()
+                tick.move(to: Self.point(o, a, r - 15)); tick.addLine(to: Self.point(o, a, r - (main ? 27 : 20)))
+                c.stroke(tick, with: .color(main ? Theme.ink : Theme.soft.opacity(0.6)), style: StrokeStyle(lineWidth: main ? 2.5 : 1.5, lineCap: .round))
+                if main {
+                    c.draw(Text(verbatim: String(Int(Double(i / 4) * step / scale))).font(.system(size: 14, weight: .semibold)).foregroundColor(Theme.ink), at: Self.point(o, a, r - (top / scale >= 100 ? 47 : 42)))
+                }
             }
         }
     }
@@ -178,17 +276,22 @@ private struct Gauge: View {
     let history: [Double]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(LocalizedStringKey(pid.name)).font(.caption).foregroundStyle(.secondary)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value.map(pid.format) ?? "–").font(.system(size: 28, weight: .semibold, design: .rounded).monospacedDigit())
-                Text(pid.unit).font(.callout).foregroundStyle(.secondary)
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(LocalizedStringKey(pid.name)).font(.callout).foregroundStyle(Theme.soft).lineLimit(1)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(verbatim: value.map { "\u{2066}\(pid.format($0))\u{2069}" } ?? "–").font(.system(size: 22, weight: .bold).monospacedDigit())
+                        Text(pid.unit).font(.callout).foregroundStyle(Theme.soft)
+                    }
+                    .environment(\.layoutDirection, .leftToRight)
+                }
+                Spacer(minLength: 0)
+                Sparkline(values: history).frame(width: 64, height: 26).accessibilityHidden(true)
             }
-            Sparkline(values: history).frame(height: 20).accessibilityHidden(true)
+            .padding(.vertical, 10)
+            Line()
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
         .accessibilityElement(children: .combine)
     }
 }
@@ -204,7 +307,7 @@ struct Sparkline: View {
                     if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
                 }
             }
-            .stroke(Color.accentColor.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+            .stroke(Theme.amber, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
         }
     }
 

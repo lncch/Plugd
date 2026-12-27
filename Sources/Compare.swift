@@ -237,7 +237,7 @@ struct CompareSheet: View {
             Spacer(minLength: 0)
             HStack {
                 Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+                Button("Done") { dismiss() }.buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
@@ -263,11 +263,11 @@ struct CompareSheet: View {
     @ViewBuilder private var result: some View {
         if before != nil, after != nil {
             if before == after {
-                Text("Pick two different backups.").foregroundStyle(.secondary)
+                Text("Pick two different backups.").foregroundStyle(Theme.soft)
             } else {
                 switch outcome {
                 case .working: ProgressView().controlSize(.small)
-                case .unreadable: Label("Plugd could not open one of these files.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                case .unreadable: Label("Plugd could not open one of these files.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Theme.warn)
                 case .done(let r): changes(r)
                 }
             }
@@ -277,13 +277,13 @@ struct CompareSheet: View {
     @ViewBuilder private func changes(_ r: AsBuilt.Result) -> some View {
         switch r {
         case .identical:
-            Label("These backups are the same.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+            Label("These backups are the same.", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good)
         case .blocks(let changes, let sameModules):
             if !sameModules {
                 Label("These backups hold different modules. They may be from different cars.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout).foregroundStyle(.orange)
+                    .font(.callout).foregroundStyle(Theme.warn)
             }
-            Text(String(format: L("Blocks that differ: %lld"), changes.count)).font(.callout).foregroundStyle(.secondary)
+            Text(String(format: L("Blocks that differ: %lld"), changes.count)).font(.callout).foregroundStyle(Theme.soft)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     ForEach(changes.reduce(into: [String]()) { if !$0.contains($1.module) { $0.append($1.module) } }, id: \.self) { module in
@@ -292,7 +292,7 @@ struct CompareSheet: View {
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 Text(verbatim: c.id).frame(width: 100, alignment: .leading)
                                 hex(c.old, other: c.new)
-                                Image(systemName: "arrow.right").foregroundStyle(.secondary)
+                                Image(systemName: "arrow.right").foregroundStyle(Theme.soft)
                                 hex(c.new, other: c.old)
                             }
                             .environment(\.layoutDirection, .leftToRight)   // hex and ids read left to right, also in Arabic
@@ -304,13 +304,13 @@ struct CompareSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         case .lines(let lines, let more):
-            Text("Plugd could not read these as As-Built data, so it shows the lines that differ.").font(.callout).foregroundStyle(.secondary)
+            Text("Plugd could not read these as As-Built data, so it shows the lines that differ.").font(.callout).foregroundStyle(Theme.soft)
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                        Text(verbatim: line).foregroundStyle(line.hasPrefix("-") ? Color.red : Color.green)
+                        Text(verbatim: line).foregroundStyle(line.hasPrefix("-") ? Theme.bad : Theme.good)
                     }
-                    if more > 0 { Text(String(format: L("%lld more lines not shown."), more)).foregroundStyle(.secondary) }
+                    if more > 0 { Text(String(format: L("%lld more lines not shown."), more)).foregroundStyle(Theme.soft) }
                 }
                 .font(.system(.caption, design: .monospaced))
                 .textSelection(.enabled)
@@ -319,18 +319,18 @@ struct CompareSheet: View {
             }
         case .tooLong:
             Label("Plugd could not read these as As-Built data, and they are too long to compare line by line.", systemImage: "exclamationmark.triangle.fill")
-                .font(.callout).foregroundStyle(.orange)
+                .font(.callout).foregroundStyle(Theme.warn)
         }
     }
 
     /// The bytes as FORScan shows them ("AAAA 0100 00"), the ones that differ from `other` in orange.
     private func hex(_ value: String?, other: String?) -> Text {
-        guard let value else { return Text("not in this backup").italic().foregroundColor(.secondary) }
+        guard let value else { return Text("not in this backup").italic().foregroundColor(Theme.soft) }
         let mine = AsBuilt.bytes(value), theirs = AsBuilt.bytes(other ?? "")
         return mine.enumerated().reduce(Text(verbatim: "")) { text, e in
             let byte = Text(verbatim: (e.offset > 0 && e.offset % 2 == 0 ? " " : "") + e.element)
             let changed = other != nil && (e.offset >= theirs.count || theirs[e.offset] != e.element)
-            return text + (changed ? byte.bold().foregroundColor(.orange) : byte)
+            return text + (changed ? byte.bold().foregroundColor(Theme.warn) : byte)
         }
     }
 }

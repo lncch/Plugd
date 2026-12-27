@@ -23,8 +23,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root {
-  --bg: #000; --fg: #ededed; --muted: #a1a1a1; --dim: #6b6b6b;
-  --line: #1f1f1f; --card: #0a0a0a; --accent: #3b82f6; --ok: #22c55e;
+  --bg: #1D1612; --fg: #EDE8DC; --muted: #B8ADA0; --dim: #A19486;
+  --line: #3E332B; --card: #2A211B; --accent: #F2A93B; --ok: #6CC47B;
   --bone: #EDE8DC; --espresso: #3A2618;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -106,6 +106,44 @@ main section { padding: 56px 0; }
 .steps { counter-reset: s; }
 a.step { display: block; text-decoration: none; }
 a.step:hover { border-color: #333; }
+nav { height: 76px; border-bottom: 0; }
+body { min-height: 100dvh; display: flex; flex-direction: column; }
+body > footer { margin-top: auto; }
+body > .wrap, body > footer > .wrap { width: 100%; }
+.req code { direction: ltr; text-align: left; }
+nav .links { display: flex; gap: 28px; }
+nav .links a { font-size: 15px; margin: 0; }
+.req code { display: block; width: fit-content; max-width: 100%; margin-top: 6px; padding: 8px 12px; white-space: nowrap; overflow-x: auto; }
+.hero.guide { text-align: start; padding: 48px 0 32px; }
+.hero.guide h1 { font-size: clamp(38px, 6.4vw, 72px); font-weight: 700; text-wrap: balance; }
+.hero.guide p { margin-inline: 0; }
+.hero.guide p.answer { font-size: 19px; }
+.cta { justify-content: flex-start; }
+.btn { height: 50px; padding: 0 22px; border-radius: 12px; border: 0; font-weight: 600; background: rgb(237 232 220 / .1); }
+.btn:not(.primary):hover { background: rgb(237 232 220 / .17); }
+.btn.primary:hover { background: #fff; }
+main section { border-top: 0; padding: 40px 0; }
+h2 { font-size: 32px; font-weight: 700; }
+.prose p, .prose ul, .prose ol { font-size: 17px; }
+.step { border: 0; border-radius: 14px; padding: 24px; }
+.step::before { content: counter(s); font-size: 38px; font-weight: 700; line-height: 1; font-family: inherit; color: var(--accent); }
+.pill { font: inherit; font-size: 14px; border: 0; padding: 0; margin-bottom: 16px; }
+.step h3 { font-size: 18px; }
+.step p { font-size: 16px; }
+a.step { transition: background-color .15s; }
+.step { padding: 22px; }
+a.step::before { content: none; }
+a.step h3 { margin-top: 0; }
+a.step:hover { background: #352A22; }
+.diagram, code { border: 0; }
+code { background: var(--card); }
+th { text-transform: none; letter-spacing: 0; font-size: 14px; }
+table, details p, details ol { font-size: 16px; }
+summary { font-size: 18px; font-weight: 600; }
+summary::-webkit-details-marker { display: none; }
+summary::after { color: var(--accent); }
+.req, footer { font-size: 14px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
 </style>
 </head>
 <body>
@@ -129,7 +167,7 @@ a.step:hover { border-color: #333; }
       <a class="btn" href="./">All guides</a>
     </div>
     <p class="req">One download for Apple Silicon and Intel · macOS 12 or later · Free and open source</p>
-    <p class="req">With Homebrew: <code dir="ltr">brew trust --cask lncch/tap/plugd &amp;&amp; brew install --cask lncch/tap/plugd</code></p>
+    <p class="req">With Homebrew: <code dir="ltr">brew trust --cask lncch/tap/plugd &amp;&amp;<br>brew install --cask lncch/tap/plugd</code></p>
   </header>
 </div>
 

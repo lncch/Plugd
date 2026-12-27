@@ -7,9 +7,11 @@ struct ELM {
         var version: String
         var volts: String?
         /// Under 12.4 V, the usual line for "charge the battery before changing settings".
-        var lowBattery: Bool {
+        var lowBattery: Bool { voltage.map { $0 < 12.4 } ?? false }
+        /// A USB adapter also answers on the Mac's own power: under 7 V it isn't in the car. No reading counts as in the car.
+        var inCar: Bool { voltage.map { $0 >= 7 } ?? true }
+        private var voltage: Double? {
             volts.flatMap { Double($0.replacingOccurrences(of: "V", with: "").trimmingCharacters(in: .whitespaces)) }
-                .map { $0 < 12.4 } ?? false
         }
     }
 
@@ -512,6 +514,9 @@ enum DTC {
         if !ELM.Info(version: "ELM327", volts: "11.8  V").lowBattery { fails.append("lowBattery missed spaced ATRV") }
         if ELM.Info(version: "ELM327", volts: "12.6 V").lowBattery { fails.append("lowBattery flagged 12.6 V") }
         if ELM.Info(version: "ELM327", volts: "13.6 V").lowBattery { fails.append("lowBattery flagged a running engine or charger") }
+        if ELM.Info(version: "ELM327", volts: "0.4V").inCar { fails.append("inCar took 0.4 V for a car") }
+        if !ELM.Info(version: "ELM327", volts: "9.8V").inCar { fails.append("inCar missed a weak battery") }
+        if !ELM.Info(version: "ELM327", volts: nil).inCar { fails.append("inCar without a reading") }
         if !ELM.Info(version: "ELM327", volts: "12.39 V").lowBattery { fails.append("lowBattery missed just under 12.4 V") }
         return fails
     }

@@ -12,16 +12,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root { --bg: #000; --fg: #ededed; --muted: #a1a1a1; --dim: #6b6b6b; --line: #1f1f1f; }
+:root { --bg: #1D1612; --fg: #EDE8DC; --muted: #B8ADA0; --dim: #A19486; --line: #3E332B; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: var(--bg); color: var(--fg); font: 16px/1.7 Geist, -apple-system, system-ui, sans-serif; }
 a { color: inherit; }
 .wrap { max-width: 720px; margin: 0 auto; padding: 0 20px; }
-nav { display: flex; align-items: center; height: 64px; border-bottom: 1px solid var(--line); }
+nav { display: flex; align-items: center; justify-content: space-between; height: 76px; }
+nav .links { display: flex; gap: 24px; }
 nav a { display: flex; align-items: center; gap: 10px; font-weight: 600; text-decoration: none; }
 nav img { height: 16px; }
+nav .links a { color: var(--muted); font-size: 15px; font-weight: 400; }
+nav .links a:hover { color: var(--fg); }
 main { padding: 56px 0 72px; }
-h1 { font-size: 36px; letter-spacing: -0.02em; font-weight: 600; }
+h1 { font-size: 52px; line-height: 1.1; letter-spacing: -0.04em; font-weight: 700; }
 .date { color: var(--dim); font-size: 14px; margin-top: 6px; }
 h2 { font-size: 20px; font-weight: 600; margin-top: 40px; }
 p, ul { color: var(--muted); margin-top: 12px; }
@@ -33,7 +36,7 @@ footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--d
 </head>
 <body>
 <div class="wrap">
-<nav><a href="./"><img src="img/mark.svg?v=0.3.0" alt="">Plugd</a></nav>
+<nav><a href="./"><img src="img/mark.svg?v=0.3.0" alt="">Plugd</a><div class="links"><a href="guides/">Guides</a><a href="./#faq">FAQ</a><a href="https://github.com/lncch/Plugd">GitHub</a></div></nav>
 <main>
 <h1>Terms of Use</h1>
 <p class="date">Last updated December 2, 2026</p>

@@ -238,29 +238,29 @@ struct ReportSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Report a Problem").font(.title2.weight(.bold))
             if sent {
-                Label("Sent. Thank you.", systemImage: "checkmark.circle.fill").foregroundStyle(.green).font(.headline)
-                Text("I read every report. If you gave your email, I will write back.").foregroundStyle(.secondary)
+                Label("Sent. Thank you.", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good).font(.headline)
+                Text("I read every report. If you gave your email, I will write back.").foregroundStyle(Theme.soft)
                 HStack {
                     Spacer()
-                    Button("Done") { engine.prompt = nil }.keyboardShortcut(.defaultAction)
+                    Button("Done") { engine.prompt = nil }.buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
                 }
             } else {
                 Text("What went wrong?").font(.headline)
                 TextEditor(text: $text)
                     .frame(height: 110)
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.3)))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.soft.opacity(0.3)))
                     .accessibilityLabel(Text("What went wrong?"))
                 Text("Your email, if you want a reply").font(.headline).padding(.top, 4)
                 TextField("Optional", text: $email).textFieldStyle(.roundedBorder)
                 Toggle("Include logs", isOn: $includeLog).padding(.top, 4)
                 Text("Plugd's and FORScan's logs help me find the cause. The license key, hardware id, VIN, your Mac user name and your computer name are removed first.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Spacer()
                     if sending { ProgressView().controlSize(.small) }
                     Button("Cancel") { engine.prompt = nil }.keyboardShortcut(.cancelAction).disabled(sending)
                     Button("Send") { Task { await send() } }
-                        .keyboardShortcut(.defaultAction)
+                        .buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
                         .disabled(sending || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 .padding(.top, 6)
@@ -304,12 +304,12 @@ struct WorkedSheet: View {
             Text("Did it work?").font(.title2.weight(.bold))
             Text("Did FORScan connect to your \(name)?")
             Text("Yes sends only the car's model and year, your adapter type and Plugd's version. It shows other owners which cars work.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(.callout).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Don't Ask Again") { answer(nil) }
                 Spacer()
                 Button("No") { answer(false) }
-                Button("Yes, It Worked") { answer(true) }.keyboardShortcut(.defaultAction)
+                Button("Yes, It Worked") { answer(true) }.buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
             }
             .padding(.top, 6)
         }
@@ -337,7 +337,7 @@ struct ThanksSheet: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: "heart.fill").font(.system(size: 32)).foregroundStyle(.pink).accessibilityHidden(true)
+            Image(systemName: "heart.fill").font(.system(size: 32)).foregroundStyle(Theme.link).accessibilityHidden(true)
             Text("Thank you!").font(.title2.weight(.bold))
             Text(Links.donate == nil
                  ? "Plugd is free and made by one person. If it helped you, a star on GitHub helps other owners find it."
@@ -346,7 +346,7 @@ struct ThanksSheet: View {
             HStack {
                 Button("Close") { engine.prompt = nil }.keyboardShortcut(.cancelAction)
                 if let donate = Links.donate { Button("Support Plugd") { open(donate) } }
-                Button("Star on GitHub") { open(Links.github) }.keyboardShortcut(.defaultAction)
+                Button("Star on GitHub") { open(Links.github) }.buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
             }
             .padding(.top, 6)
         }
@@ -367,7 +367,7 @@ struct PromptHost: ViewModifier {
     func body(content: Content) -> some View {
         content
             // On its own view: two .sheet modifiers on one view can clash on macOS 12.
-            .background(Color.clear.sheet(item: shown) { PromptSheet(prompt: $0).environmentObject(engine) })
+            .background(Color.clear.sheet(item: shown) { PromptSheet(prompt: $0).environmentObject(engine).themed(sheet: true) })
             .onAppear {
                 // PLUGD_PROMPT=report|worked|thanks|backup opens that sheet; setupfail, avfail, sitefail and error show a failure. For screenshots.
                 switch ProcessInfo.processInfo.environment["PLUGD_PROMPT"] {

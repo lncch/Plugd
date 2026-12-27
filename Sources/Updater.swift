@@ -91,17 +91,18 @@ struct WhatsNewSheet: View {
                 .clipped()
             HStack(spacing: 6) {
                 ForEach(pages, id: \.self) { p in
-                    Capsule().fill(p == page ? Color.accentColor : Color.secondary.opacity(0.35))
+                    Capsule().fill(p == page ? Theme.link : Theme.soft.opacity(0.35))
                         .frame(width: p == page ? 20 : 7, height: 7)
                 }
             }
             .padding(.bottom, 18)
             .accessibilityHidden(true)
             HStack {
+                if step < last { Button("Skip", action: done).buttonStyle(TextButtonStyle()).keyboardShortcut(.cancelAction) }
                 if step > 0 { Button("Back") { go(-1) } }
                 Spacer()
                 Button(LocalizedStringKey(step < last ? "Next" : "Done")) { if step < last { go(1) } else { done() } }
-                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
             }
             .padding([.horizontal, .bottom], 20)
         }
@@ -118,13 +119,13 @@ struct WhatsNewSheet: View {
             Text("What's New in Plugd \(Updater.current)").font(.title2.weight(.bold))
             ForEach(notes, id: \.self) { note in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Image(systemName: "circle.fill").font(.system(size: 6)).foregroundStyle(Color.accentColor)
+                    Image(systemName: "circle.fill").font(.system(size: 6)).foregroundStyle(Theme.link)
                     Text(L(note)).fixedSize(horizontal: false, vertical: true)
                 }
             }
             HStack {
                 Spacer()
-                Button("Continue", action: done).keyboardShortcut(.defaultAction)
+                Button("Continue", action: done).buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
             }
             .padding(.top, 6)
         }
@@ -148,10 +149,10 @@ private struct WhatsNewPage: View {
             picture
                 .padding(16)
                 .frame(maxWidth: .infinity, minHeight: 170)
-                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+                .background(Theme.canvas, in: RoundedRectangle(cornerRadius: 12))
             VStack(spacing: 8) {
                 Text(LocalizedStringKey(title)).font(.title3.weight(.semibold))
-                Text(LocalizedStringKey(detail)).foregroundStyle(.secondary)
+                Text(LocalizedStringKey(detail)).foregroundStyle(Theme.soft)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -189,7 +190,7 @@ private struct WhatsNewPage: View {
     private func stop(_ name: String, _ icon: String) -> some View {
         VStack(spacing: 6) {
             Image(systemName: OS.symbol(icon, or: "bolt.horizontal")).font(.title2).frame(height: 28)
-            Text(LocalizedStringKey(name)).font(.caption)
+            Text(LocalizedStringKey(name)).font(.callout)
         }
         .frame(width: 70)
     }
@@ -199,7 +200,7 @@ private struct WhatsNewPage: View {
         case .fast:
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(["38400", "115200", "500000", "2000000"], id: \.self) { speed in
-                    iconRow(speed, "speedometer", mark: "checkmark.circle.fill", .green)
+                    iconRow(speed, "speedometer", mark: "checkmark.circle.fill", Theme.good)
                 }
             }
             .font(.callout.monospacedDigit()).frame(maxWidth: 300, alignment: .leading)
@@ -207,12 +208,12 @@ private struct WhatsNewPage: View {
             VStack(spacing: 14) {
                 HStack(spacing: 12) {
                     stop("Adapter", "antenna.radiowaves.left.and.right")
-                    Image(systemName: "arrow.left.and.right").foregroundStyle(.secondary)
+                    Image(systemName: "arrow.left.and.right").foregroundStyle(Theme.soft)
                     stop("Plugd", "cable.connector")
-                    Image(systemName: "arrow.left.and.right").foregroundStyle(.secondary)
+                    Image(systemName: "arrow.left.and.right").foregroundStyle(Theme.soft)
                     stop("FORScan", "macwindow")
                 }
-                Label(LocalizedStringKey("Adapter is awake"), systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(.green)
+                Label(LocalizedStringKey("Adapter is awake"), systemImage: "checkmark.circle.fill").font(.callout).foregroundStyle(Theme.good)
             }
         case .antivirus:
             VStack(alignment: .leading, spacing: 10) {
@@ -226,9 +227,9 @@ private struct WhatsNewPage: View {
             .frame(maxWidth: 320, alignment: .leading)
         case .retry:
             VStack(alignment: .leading, spacing: 12) {
-                iconRow("First try", "arrow.down.circle", mark: "xmark.circle.fill", .secondary)
-                iconRow("Second try", "arrow.down.circle", mark: "xmark.circle.fill", .secondary)
-                iconRow("Third try", "arrow.down.circle", mark: "checkmark.circle.fill", .green)
+                iconRow("First try", "arrow.down.circle", mark: "xmark.circle.fill", Theme.soft)
+                iconRow("Second try", "arrow.down.circle", mark: "xmark.circle.fill", Theme.soft)
+                iconRow("Third try", "arrow.down.circle", mark: "checkmark.circle.fill", Theme.good)
             }
             .font(.callout).frame(maxWidth: 300, alignment: .leading)
         }

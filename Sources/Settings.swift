@@ -118,25 +118,25 @@ struct SettingsPage: View {
                 }
                 // The menu bar item and Open at login need macOS 13.
                 if OS.modern {
-                    Divider()
+                    Line()
                     row("Open at login", "Plugd starts in the menu bar when you log in, without opening its window.", isOn: Binding(
                         get: { openAtLogin },
                         set: { setOpenAtLogin($0) }))
                     if let loginError {
-                        Text(loginError).font(.caption).foregroundStyle(.orange).padding(.bottom, 10)
+                        Text(loginError).font(.callout).foregroundStyle(Theme.warn).padding(.bottom, 10)
                     }
-                    Divider()
+                    Line()
                     row("Show in menu bar", "Adapter status, Open FORScan and engine codes from the menu bar. Closing the window keeps Plugd running there.", isOn: $showMenuBar)
-                    Divider()
+                    Line()
                     row("Show in Dock", showMenuBar ? "Turn off to keep Plugd only in the menu bar." : "Needed while the menu bar icon is off, so you can reach Plugd.", isOn: $showDock)
                         .disabled(!showMenuBar)
                 }
             }
             group("Reminders and updates") {
                 row("Remind me to back up", "Before FORScan opens, Plugd reminds you once to save an As-Built backup, until you have one.", isOn: $remindBackup)
-                Divider()
+                Line()
                 row("Ask if FORScan worked", "After FORScan first connects to your car, Plugd asks once whether it worked. Nothing is sent unless you answer Yes.", isOn: $askWorked)
-                Divider()
+                Line()
                 row("Check for updates", "When Plugd starts, it looks at forscan.org and GitHub and tells you when a new FORScan or Plugd is out.", isOn: $checkUpdates)
             }
             group("Storage") {
@@ -153,7 +153,7 @@ struct SettingsPage: View {
                     Link("Star on GitHub", destination: Links.github)
                     Link("Follow the developer on X", destination: Links.x)
                 }
-                .buttonStyle(.link)
+                .buttonStyle(TextButtonStyle())
             }
         }
         .alert("Move Wine and FORScan to the Trash?", isPresented: $confirmRemove) {
@@ -181,8 +181,8 @@ struct SettingsPage: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(LocalizedStringKey(title)).font(.headline).accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 0) { rows() }
-                .padding(.horizontal, 16)
-                .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+                .padding(.horizontal, 18)
+                .background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
         }
     }
 
@@ -200,7 +200,7 @@ struct SettingsPage: View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(LocalizedStringKey(title))
-                Text(LocalizedStringKey(detail)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(LocalizedStringKey(detail)).font(.callout).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             control()
