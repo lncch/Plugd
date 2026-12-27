@@ -165,7 +165,17 @@
       var from = Date.now(), tick = function () { var n = Math.floor((Date.now() - from) / 1000); rec.textContent = Math.floor(n / 60) + ':' + ('0' + n % 60).slice(-2); };
       tick(); recording = setInterval(tick, 500);
     };
+    // The sidebar shrinks to a strip of icons. The strip opens over the page under a mouse, as in the app.
+    var side = $('.sidebar', app), folded, away = true;
+    side.addEventListener('pointerover', function (e) {
+      if (folded && away && e.pointerType === 'mouse' && !e.target.closest('.fold, .dots') && e.target !== side) app.classList.add('over');
+    });
+    side.addEventListener('pointerleave', function () { away = true; app.classList.remove('over'); });
     var act = {
+      fold: function (b) {
+        folded = !folded; away = !folded || !side.matches(':hover');   // after a click on Hide the pointer must leave first
+        app.classList.remove('over'); app.classList.toggle('slim', folded); b.setAttribute('aria-label', b.dataset[folded ? 'on' : 'off']);
+      },
       check: function () { clearTimeout(checking); found('wait'); checking = setTimeout(function () { found('found'); }, 1300); },
       clear: function () { found('none'); $('[data-do=check]', app).focus({ preventScroll: true }); },
       record: function () { record(!recording); },

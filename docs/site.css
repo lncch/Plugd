@@ -178,7 +178,7 @@ figcaption { color: var(--dim); font-size: 14px; margin-top: 14px; }
 .w path { vector-effect: non-scaling-stroke; }
 .w .sidebar { display: flex; flex-direction: column; border-inline-end: var(--hair); padding: 0 calc(var(--u) * 10) calc(var(--u) * 14); }
 .w .dots { display: flex; gap: calc(var(--u) * 9); padding: calc(var(--u) * 19) calc(var(--u) * 9) 0; height: calc(var(--u) * 52); flex: none; }
-.w .dots i { width: calc(var(--u) * 14); height: calc(var(--u) * 14); border-radius: 50%; background: #3A3A3A; }
+.w .dots i { flex: none; width: calc(var(--u) * 14); height: calc(var(--u) * 14); border-radius: 50%; background: #3A3A3A; }
 .w .car { padding: calc(var(--u) * 8) calc(var(--u) * 10) calc(var(--u) * 17); font-size: calc(var(--u) * 14); }
 .w .stops { background: #151515; border: var(--hair); border-radius: calc(var(--u) * 10); padding: calc(var(--u) * 11) calc(var(--u) * 13) calc(var(--u) * 2); }
 .w .stops li { position: relative; padding-inline-start: calc(var(--u) * 24); height: calc(var(--u) * 46); font-size: calc(var(--u) * 12); line-height: 1.25; }
@@ -193,6 +193,34 @@ figcaption { color: var(--dim); font-size: 14px; margin-top: 14px; }
 .w .menu-list svg { width: calc(var(--u) * 16); height: calc(var(--u) * 18); flex: none; }
 .w .menu-list em { margin-inline-start: auto; color: var(--amber); }
 .cleared .menu-list em { display: none; }
+.fold { display: none; }
+/* The sidebar can shrink to a strip of its icons, and opens over the page under the pointer (site.js). On a phone it is a row */
+@media (min-width: 701px) {
+  .w { position: relative; transition: grid-template-columns .35s var(--ease); }
+  .w .page { grid-column: 2; grid-row: 1; }
+  .w .sidebar { position: absolute; z-index: 2; inset-block: 0; inset-inline-start: 0; width: calc(var(--u) * 236); border: 0; transition: width .35s var(--ease), box-shadow .35s; }
+  .w .sidebar::before { content: ""; position: absolute; z-index: -1; inset: 0; background: #0C0C0C; border-inline-end: var(--hair); }
+  .w .fold { display: grid; place-items: center; position: absolute; top: calc(var(--u) * 12); inset-inline-start: calc(var(--u) * 198); width: calc(var(--u) * 28); height: calc(var(--u) * 28); border-radius: calc(var(--u) * 7); transition: inset-inline-start .35s var(--ease), background-color .15s; }
+  .w .fold:hover { background: #191919; }
+  .w .fold svg { width: calc(var(--u) * 17); height: calc(var(--u) * 19); }
+  .w .car { position: relative; white-space: nowrap; }
+  .w .car::after { content: attr(data-first); position: absolute; inset-inline-start: calc(var(--u) * 7); top: calc(var(--u) * 4); width: calc(var(--u) * 24); height: calc(var(--u) * 24); border-radius: calc(var(--u) * 7); background: #212121; font-size: calc(var(--u) * 12); line-height: calc(var(--u) * 24); text-align: center; opacity: 0; }
+  .w .stops, .w .menu-list button { overflow: hidden; }
+  .w .stops li { white-space: nowrap; }
+  .w .menu-list button { position: relative; }
+  .w .menu-list em::after { content: ""; position: absolute; top: calc(var(--u) * 5); inset-inline-end: calc(var(--u) * 5); width: calc(var(--u) * 6); height: calc(var(--u) * 6); border-radius: 50%; background: var(--amber); opacity: 0; }
+  .w :is(.car span, .car, .stops b, .stops li, .menu-list span, .menu-list em), .w .car::after, .w .menu-list em::after { transition: opacity .2s, color .2s; }
+  .w .tools > b { transition: margin-inline-start .35s var(--ease); }
+  .slim .w { grid-template-columns: calc(var(--u) * 58) minmax(0, 1fr); }
+  .slim .tools > b { margin-inline-start: calc(var(--u) * 46); }
+  .slim:not(.over) .sidebar { width: calc(var(--u) * 58); }
+  .slim:not(.over) .sidebar::before { top: calc(var(--u) * 52); }
+  .slim:not(.over) .fold { inset-inline-start: calc(var(--u) * 88); }
+  .slim:not(.over) :is(.car span, .menu-list span, .stops b) { opacity: 0; }
+  .slim:not(.over) :is(.stops li, .menu-list em) { color: transparent; }
+  .slim:not(.over) .car::after, .slim:not(.over) .menu-list em::after { opacity: 1; }
+  .slim.over .sidebar { box-shadow: 0 0 calc(var(--u) * 24) rgb(0 0 0 / .7); }
+}
 .w .page { min-width: 0; min-height: 0; display: flex; flex-direction: column; animation: turn .35s var(--ease); }
 .w [hidden] { display: none !important; }
 @keyframes turn { from { opacity: 0; transform: translateY(6px); } }

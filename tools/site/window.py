@@ -12,6 +12,7 @@ ICONS = {
     "backup": "M2 9.5h12v4H2zM2 9.5 4 4.5h8l2 5M11 11.5h.01",
     "key": "M8 3a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M8 8v7M8 12.5h2",
     "down": "M4 7.5l4 4 4-4",
+    "sidebar": "M2 4h12v10H2zM6 4v10M3.6 6.3h.8M3.6 8.3h.8",
     "check": "M3.5 9.5l3 3 6-7",
 }
 PAGES = (("home", "My car"), ("codes", "Engine codes"), ("live", "Live readings"), ("files", "Files & backups"), ("guide", "How to use"), ("settings", "Settings"))
@@ -108,7 +109,8 @@ def window(lang, alt):
         f'<b>{w(g)}</b><ul class="box">{"".join(f"""<li><label><span><b>{w(n)}</b>{w(d)}</span><input type="checkbox" role="switch"{" checked" if on else ""}></label></li>""" for n, d, on in rows)}</ul>' for g, rows in SETTINGS) + "</div>"
 
     return f'''<div class="live win" role="group" aria-label="{alt}"><div class="w">
-  <div class="sidebar"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><b class="car">{w("Your car")}</b><ul class="stops">{stops}</ul>
+  <div class="sidebar"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><b class="car" data-first="{w("Your car")[0]}"><span>{w("Your car")}</span></b><ul class="stops">{stops}</ul>
+    <button type="button" class="fold" data-do="fold" aria-label="{w("Hide Sidebar")}" data-off="{w("Hide Sidebar")}" data-on="{w("Show Sidebar")}">{icon("sidebar")}</button>
     <div class="menu-list" role="tablist" aria-orientation="vertical" aria-label="Plugd">{"".join(tab(*p) for p in PAGES)}</div></div>
   {page("home", home)}
   {page("codes", codes, button("Check Again", "check", " white"))}
