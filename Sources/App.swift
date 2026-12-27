@@ -161,9 +161,9 @@ enum Launcher {
                 await e.stopLive()
                 print(e.log.joined(separator: "\n"))
                 print("SUPPORTED=\(e.liveSupported?.map { String(format: "%02X", $0) } ?? [])")
-                for p in ELM.pids where e.live[p.id] != nil { print("\(p.name)=\(e.live[p.id]!) \(p.unit)") }
+                for p in ELM.pids where e.readings.live[p.id] != nil { print("\(p.name)=\(e.readings.live[p.id]!) \(p.unit)") }
                 print("ERROR=\(e.liveError ?? "none") BUSY=\(e.serialBusy)")
-                exit(e.live.isEmpty ? 1 : 0)
+                exit(e.readings.live.isEmpty ? 1 : 0)
             }
             RunLoop.main.run()
         }
@@ -230,7 +230,7 @@ enum Launcher {
 @available(macOS 13, *)
 struct PlugdApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
-    @StateObject private var engine = Engine()
+    @StateObject private var engine = Engine(window: true)
     @AppStorage("showMenuBar") private var showMenuBar = true
 
     var body: some Scene {
@@ -252,7 +252,7 @@ struct PlugdApp: App {
 /// macOS 12: one window and no menu bar item, so closing the window quits (Settings.showMenuBar is off).
 struct PlugdLegacyApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
-    @StateObject private var engine = Engine()
+    @StateObject private var engine = Engine(window: true)
 
     var body: some Scene {
         WindowGroup("Plugd") {
@@ -369,6 +369,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// With the menu bar item on, closing the window leaves Plugd running there.
     func applicationWillTerminate(_ notification: Notification) {
         Engine.active?.stopRecording(reveal: false)   // a recording lives in memory until it is saved
+        NSApp.windows.forEach { $0.orderOut(nil) }   // stopping Wine can take seconds: don't leave a frozen window up
+        CATransaction.flush()
         Engine.active?.coolWine()
     }
 
@@ -382,6 +384,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ note: Notification) {
         _ = Updater.shared   // starts Sparkle
+        Task { await Settings.checkOpenAtLogin() }
         // Started by "Open at login": stay in the menu bar, don't pop the window up.
         let event = NSAppleEventManager.shared().currentAppleEvent
         if event?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem, Settings.showMenuBar {
@@ -427,6 +430,8 @@ struct ContentView: View {
                 main
             }
         }
+        .animation(.plugd, value: engine.look)
+        .animation(.plugd, value: seenWelcome)
         .frame(minWidth: 780, minHeight: 540)
         .onReceive(NotificationCenter.default.publisher(for: .showSettings)) { _ in page = .settings }
         // Wine warms up once the window is showing a set-up Plugd, and stops with Plugd.
@@ -448,8 +453,10 @@ struct ContentView: View {
                     .overlay(Text("Drop to give FORScan these files (drive O:)").font(.headline)
                         .padding(10).background(.regularMaterial, in: Capsule()))
                     .padding(6)
+                    .transition(.opacity)
             }
         }
+        .animation(.plugd, value: dropTargeted)
         .sheet(isPresented: Binding(get: { engine.eulaText != nil }, set: { _ in })) {
             EulaSheet(text: engine.eulaText ?? "")
         }
@@ -529,7 +536,8 @@ struct ContentView: View {
 
     private var detail: some View {
         let current = page ?? .home
-        return ScrollView {
+        // The new page fades in and starts at its top; the old one goes at once, so a click always feels instant.
+        return ZStack { ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(LocalizedStringKey(current.title)).font(.largeTitle.weight(.bold))
@@ -548,6 +556,9 @@ struct ContentView: View {
             .frame(maxWidth: 640, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .id(current)
+        .transition(.asymmetric(insertion: .opacity, removal: .identity)) }
+        .animation(.plugd, value: current)
         .navigationTitle(LocalizedStringKey(current.title))
     }
 
@@ -633,9 +644,9 @@ struct HomePage: View {
                 "Click Open FORScan above.",
                 "In the FORScan window, click Connect at the bottom.",
                 "If FORScan asks about demo mode, click Yes.",
-            ], onClose: { hideHowTo = true })
+            ], onClose: { withAnimation(.plugd) { hideHowTo = true } })
             HStack(spacing: 16) {
-                Button("Adapter not found?") { showAdapterHelp.toggle() }
+                Button("Adapter not found?") { withAnimation(.plugd) { showAdapterHelp.toggle() } }
                 Button("More help") { page = .guide }
             }
             .buttonStyle(.link)
@@ -701,7 +712,7 @@ struct SummaryTile: View {
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TileButtonStyle())
     }
 }
 
@@ -712,7 +723,13 @@ struct WelcomeView: View {
     let done: () -> Void
     // PLUGD_WELCOME_STEP opens a page directly, for screenshots.
     @State private var step = Int(ProcessInfo.processInfo.environment["PLUGD_WELCOME_STEP"] ?? "") ?? 0
+    @State private var forward = true
     private let last = 2
+
+    private func go(_ by: Int) {
+        forward = by > 0
+        withAnimation(.plugd) { step += by }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -726,6 +743,8 @@ struct WelcomeView: View {
             }
             .frame(maxWidth: 520)
             .padding(.horizontal, 40)
+            .id(step)
+            .transition(.page(forward: forward))
             Spacer()
             HStack {
                 Button("Skip", action: done).buttonStyle(.link).opacity(step < last ? 1 : 0)
@@ -739,8 +758,8 @@ struct WelcomeView: View {
                 .accessibilityLabel("Page \(step + 1) of \(last + 1)")
                 Spacer()
                 HStack(spacing: 10) {
-                    if step > 0 { Button("Back") { step -= 1 }.controlSize(.large) }
-                    Button(L(step < last ? "Continue" : "Get Started")) { step < last ? (step += 1) : done() }
+                    if step > 0 { Button("Back") { go(-1) }.controlSize(.large) }
+                    Button(L(step < last ? "Continue" : "Get Started")) { step < last ? go(1) : done() }
                         .buttonStyle(BrandButtonStyle())
                         .frame(width: 130)
                         .keyboardShortcut(.defaultAction)
@@ -819,7 +838,9 @@ let connectFirstSteps = [
 ]
 
 struct GuidePage: View {
-    var body: some View {
+    var body: some View { LazyVStack(spacing: 18) { cards } }   // only the cards on screen are drawn, so the page opens fast
+
+    @ViewBuilder private var cards: some View {
         GuideCard(title: "Connect to your car", icon: "car.fill", steps: connectFirstSteps + [
             "On Home, click Open FORScan. In FORScan, click Connect at the bottom.",
             "If FORScan asks about demo mode, click Yes.",
@@ -1058,7 +1079,7 @@ struct ForscanCard: View {
                         ForEach(engine.otherPorts, id: \.self) { name in
                             Button(String(name.dropFirst(3))) {
                                 UserDefaults.standard.set(name, forKey: "adapterPort")
-                                engine.poll()
+                                Task { await engine.pollNow() }
                             }
                         }
                     }
@@ -1166,9 +1187,9 @@ struct CodesCard: View {
                     Button {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(text, forType: .string)
-                        copied = true
+                        withAnimation(.plugd) { copied = true }
                         // Back to "Copy" after 2 seconds.
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copied = false }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { withAnimation(.plugd) { copied = false } }
                     } label: {
                         if copied { Label("Copied", systemImage: "checkmark") } else { Text("Copy") }
                     }
@@ -1454,6 +1475,63 @@ struct BrandButtonStyle: ButtonStyle {
             .foregroundStyle(scheme == .dark ? espresso : bone)
             .background(scheme == .dark ? bone : espresso, in: RoundedRectangle(cornerRadius: 9))
             .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.press, value: configuration.isPressed)
+            .animation(.plugd, value: enabled)
+    }
+}
+
+/// Home's tiles: a small dip while pressed, a little brighter under the pointer.
+struct TileButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Tile(configuration: configuration) }
+
+    private struct Tile: View {
+        let configuration: Configuration
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .brightness(hovering ? 0.04 : 0)
+                .scaleEffect(configuration.isPressed ? 0.98 : 1)
+                .animation(.press, value: configuration.isPressed)
+                .animation(.press, value: hovering)
+                .onHover { hovering = $0 }
+        }
+    }
+}
+
+/// Every movement in the window uses these, so it all feels like one app. With Reduce Motion on, changes are instant.
+extension Animation {
+    private static var still: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    /// Things that appear, go away or change: fast at first, then settles.
+    static var plugd: Animation? { still ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.25) }
+    /// A press or a hover.
+    static var press: Animation? { still ? nil : .easeOut(duration: 0.12) }
+}
+
+extension AnyTransition {
+    /// Welcome and What's New: pages slide the way you go.
+    static func page(forward: Bool) -> AnyTransition {
+        .asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
+                    removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity))
+    }
+}
+
+extension Engine {
+    /// The state the window animates between. Download percentages and live readings are left out: they change all the time.
+    struct Look: Equatable {
+        var ready, busy, running, serialBusy, noAnswer, portHeld, hasConnected, live, finding, recording: Bool
+        var port, chip, adapter, volts, driver, liveError, version, latest: String?
+        var codes: ELM.Codes?
+        var files: [URL], otherPorts: [String], steps: [String]
+    }
+
+    var look: Look {
+        Look(ready: ready, busy: busy, running: running, serialBusy: serialBusy, noAnswer: noAnswer, portHeld: portHeld,
+             hasConnected: hasConnected, live: liveTask != nil, finding: liveSupported == nil, recording: recordingSince != nil,
+             port: port, chip: chip, adapter: adapter?.version, volts: adapter?.volts, driver: driverMissing, liveError: liveError,
+             version: installedVersion, latest: latestVersion, codes: codes, files: files, otherPorts: otherPorts,
+             steps: [rosetta, wine, forscan].map { if case .running = $0 { return "running" } else { return "\($0)" } })
     }
 }
 

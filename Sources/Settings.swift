@@ -61,6 +61,9 @@ enum Settings {
         guard #available(macOS 13, *) else { return false }
         return SMAppService.mainApp.status == .enabled
     }
+    /// The last answer. macOS takes 7 to 18 ms to give one, too slow to ask each time the page is drawn.
+    @MainActor static var openAtLoginKnown = false
+    @MainActor static func checkOpenAtLogin() async { openAtLoginKnown = await Task.detached { openAtLogin }.value }
 }
 
 struct SettingsPage: View {
@@ -74,13 +77,13 @@ struct SettingsPage: View {
     @AppStorage("seenWelcome") private var seenWelcome = false
     @AppStorage("adapterPort") private var adapterPort = ""
     @AppStorage("wifiAddress") private var wifiAddress = Settings.wifiDefault
-    @State private var openAtLogin = Settings.openAtLogin
+    @State private var openAtLogin = Settings.openAtLoginKnown
     @State private var loginError: String?
     @State private var language = Settings.language
     private let languageAtStart = Settings.languageAtStart
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        LazyVStack(alignment: .leading, spacing: 20) {
             group("Adapter") {
                 row("Adapter to use", "Automatic finds USB adapters, and paired Bluetooth ones with OBD in the name. Pick yours if Plugd misses it.") {
                     Picker("Adapter", selection: $adapterPort) {
@@ -163,6 +166,7 @@ struct SettingsPage: View {
             if !on { showDock = true }
             Settings.applyDock()
         }
+        .task { await Settings.checkOpenAtLogin(); openAtLogin = Settings.openAtLoginKnown }
         .onChange(of: checkUpdates) { on in Updater.shared.setAutomatic(on) }
         .onChange(of: language) { Settings.language = $0 }
         .onChange(of: showDock) { _ in
@@ -213,5 +217,6 @@ struct SettingsPage: View {
             loginError = String(format: L("macOS said no: %@. Move Plugd to Applications and try again."), error.localizedDescription)
         }
         openAtLogin = Settings.openAtLogin
+        Settings.openAtLoginKnown = openAtLogin
     }
 }

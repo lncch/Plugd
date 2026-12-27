@@ -126,8 +126,12 @@ extension Engine {
         forscanLogStart = nil
         if case .report? = prompt { return }   // never replace a report being written
         guard Settings.on("askWorked"), !UserDefaults.standard.bool(forKey: "askedWorked"),
-              let url = forscanLog(), let car = Self.sessionCar(url, from: start) else { return }
-        prompt = .worked(car, Date())
+              let url = forscanLog() else { return }
+        Task {
+            guard let car = await Task.detached(operation: { Self.sessionCar(url, from: start) }).value else { return }
+            if case .report? = prompt { return }   // started while the log was read
+            prompt = .worked(car, Date())
+        }
     }
 
     /// The car in the part of FORScan's log written after byte `start`.

@@ -35,7 +35,13 @@ extension Engine {
             codesCheckedAt = nil
             freeze = nil
             readiness = nil
-            chip = port.map(Self.isUSB) == true ? Self.usbChip() : nil
+            chip = nil
+            if let port {
+                Task {
+                    let c = await Task.detached { Self.isUSB(port) ? Self.usbChip() : nil }.value
+                    if self.port == port { chip = c }
+                }
+            }
             if port != nil { Task { await probeAdapter() } }
             if port != nil, warmed || warmTaskRunning { warmWine() }   // a new adapter: map COM1 now, not at Open
         }
@@ -379,15 +385,12 @@ extension Engine {
 
     /// Values under one key of a Wine .reg file; by default HKCU\Software\Astech\FORScan in user.reg.
     nonisolated static func forscanRegistry(_ reg: String, key: String = #"Software\\Astech\\FORScan"#) -> [String: String] {
-        var inside = false
         var values: [String: String] = [:]
-        for line in reg.split(separator: "\n") {
-            if line.hasPrefix("[") {
-                if inside { break }
-                inside = line.hasPrefix("[\(key)]")
-                continue
-            }
-            guard inside, line.hasPrefix("\""), line.hasSuffix("\""), let eq = line.range(of: "\"=\"") else { continue }
+        // system.reg is over 3 MB: go straight to the key instead of splitting all of it.
+        guard let start = reg.hasPrefix("[\(key)]") ? reg.startIndex : reg.range(of: "\n[\(key)]", options: .literal).map({ reg.index(after: $0.lowerBound) }) else { return [:] }
+        let end = reg.range(of: "\n[", options: .literal, range: start..<reg.endIndex)?.lowerBound ?? reg.endIndex
+        for line in reg[start..<end].split(separator: "\n") {
+            guard line.hasPrefix("\""), line.hasSuffix("\""), let eq = line.range(of: "\"=\"") else { continue }
             values[String(line[line.index(after: line.startIndex)..<eq.lowerBound])] = String(line[eq.upperBound...].dropLast())
         }
         return values
@@ -536,7 +539,7 @@ extension Engine {
         installedVersion = nil
         wine = .waiting; forscan = .waiting   // an old red "failed" text means nothing once the folder is gone
         refreshSteps()
-        poll()
+        await pollNow()
     }
 
     /// What Remove moves to the Trash: the base folder, or what is in it when the files folder is inside it (tests, PLUGD_HOME).
@@ -779,6 +782,8 @@ extension Engine {
         if date.map({ Calendar(identifier: .gregorian).component(.year, from: $0) }) != 2026 { fails.append("license date \(String(describing: date))") }
         let ports = "[Software\\\\Wine\\\\Ports] 1\n#time=1\n\"COM1\"=\"/dev/cu.usbserial-120\"\n"
         if forscanRegistry(ports, key: #"Software\\Wine\\Ports"#)["COM1"] != "/dev/cu.usbserial-120" { fails.append("COM1 not read") }
+        if forscanRegistry("REGEDIT4\n\n" + reg + ports, key: #"Software\\Wine\\Ports"#) != ["COM1": "/dev/cu.usbserial-120"] { fails.append("COM1 not read after other keys") }
+        if !forscanRegistry(reg, key: "Nope").isEmpty { fails.append("values for a missing key") }
         return fails
     }
 }

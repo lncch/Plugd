@@ -7,8 +7,8 @@ extension Engine {
         serialBusy = true
         liveError = nil
         liveSupported = nil   // back to "Finding the car…" until this session's car answers
-        live = [:]
-        history = [:]
+        readings.live = [:]
+        readings.history = [:]
         liveTask = Task {
             // The loop runs off the main thread; pass Stop (cancel) through to it.
             let loop = Task.detached { [self] () -> String? in
@@ -26,7 +26,7 @@ extension Engine {
                     for pid in pids where !Task.isCancelled {
                         guard let v = e.value(of: pid) else { continue }
                         got = true
-                        await MainActor.run { self.live[pid.id] = v }
+                        await MainActor.run { self.readings.live[pid.id] = v }
                     }
                     if got { await MainActor.run { self.noteHistory(); self.recordRow() } }
                     // Unplugged or ignition off: stop instead of spinning.
@@ -52,7 +52,7 @@ extension Engine {
 
     /// Keeps the newest 120 passes of every reading.
     func noteHistory() {
-        for (id, v) in live { history[id] = Self.pushed(v, onto: history[id] ?? [], keep: 120) }
+        for (id, v) in readings.live { readings.history[id] = Self.pushed(v, onto: readings.history[id] ?? [], keep: 120) }
     }
 
     nonisolated static func pushed(_ v: Double, onto a: [Double], keep: Int) -> [Double] {
@@ -69,7 +69,7 @@ extension Engine {
     /// One CSV row after each pass over the readings.
     func recordRow() {
         guard let since = recordingSince, let ids = liveSupported else { return }
-        recordRows.append(Self.csvRow(Date().timeIntervalSince(since), ids.map { live[$0] }))
+        recordRows.append(Self.csvRow(Date().timeIntervalSince(since), ids.map { readings.live[$0] }))
     }
 
     /// Saves the recording into the files folder and shows it in Finder.
@@ -106,7 +106,6 @@ extension Engine {
 struct DashboardPage: View {
     @EnvironmentObject var engine: Engine
     @State private var stopped = false
-    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 12)]
 
     var body: some View {
         HStack(spacing: 10) {
@@ -134,11 +133,7 @@ struct DashboardPage: View {
             }
         }
         if let ids = engine.liveSupported {
-            LazyVGrid(columns: columns, spacing: 12) {
-                ForEach(ELM.pids.filter { ids.contains($0.id) }, id: \.id) { pid in
-                    Gauge(pid: pid, value: engine.live[pid.id], history: engine.history[pid.id] ?? [])
-                }
-            }
+            Gauges(readings: engine.readings, ids: ids)
             Text("Only the readings your car reports are shown. Oil life and the odometer need Ford-only requests; they come later.")
                 .font(.caption).foregroundStyle(.secondary)
         }
@@ -162,6 +157,21 @@ struct DashboardPage: View {
     }
 }
 
+/// The numbers change without an animation: readings never stop, so rolling digits took most of a processor core.
+private struct Gauges: View {
+    @ObservedObject var readings: Readings
+    let ids: [UInt8]
+    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 12)]
+
+    var body: some View {
+        LazyVGrid(columns: columns, spacing: 12) {
+            ForEach(ELM.pids.filter { ids.contains($0.id) }, id: \.id) { pid in
+                Gauge(pid: pid, value: readings.live[pid.id], history: readings.history[pid.id] ?? [])
+            }
+        }
+    }
+}
+
 private struct Gauge: View {
     let pid: ELM.PID
     let value: Double?
@@ -172,7 +182,6 @@ private struct Gauge: View {
             Text(LocalizedStringKey(pid.name)).font(.caption).foregroundStyle(.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(value.map(pid.format) ?? "–").font(.system(size: 28, weight: .semibold, design: .rounded).monospacedDigit())
-                    .numberTransition()
                 Text(pid.unit).font(.callout).foregroundStyle(.secondary)
             }
             Sparkline(values: history).frame(height: 20).accessibilityHidden(true)
@@ -227,12 +236,5 @@ enum DashboardTests {
 extension ELM.PID {
     func format(_ v: Double) -> String {
         unit == "V" ? String(format: "%.1f", v) : String(format: "%.0f", v)
-    }
-}
-
-private extension View {
-    /// Digits roll when a value changes; macOS 12 just swaps them.
-    @ViewBuilder func numberTransition() -> some View {
-        if #available(macOS 13, *) { contentTransition(.numericText()) } else { self }
     }
 }

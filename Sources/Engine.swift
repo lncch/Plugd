@@ -6,6 +6,15 @@ enum StepState: Equatable {
     case waiting, running(String), done, failed(String)
 }
 
+/// The Dashboard's numbers. Apart from Engine: they change many times a second, and a change in Engine redraws the whole window.
+@MainActor
+final class Readings: ObservableObject {
+    /// Latest value per mode-01 PID.
+    @Published var live: [UInt8: Double] = [:]
+    /// The last two minutes or so of each reading, for the small line under it. Redrawn with `live`.
+    var history: [UInt8: [Double]] = [:]
+}
+
 /// Everything Plugd does outside its window: Rosetta, Wine, FORScan, the adapter.
 @MainActor
 final class Engine: ObservableObject {
@@ -106,11 +115,9 @@ final class Engine: ObservableObject {
     /// FORScan's log size at the last checkConnected() that read it.
     private var logSizeChecked: UInt64?
     private var filesLoaded = false
-    /// Dashboard: latest value per mode-01 PID, the PIDs the car supports, and the reading loop.
-    @Published var live: [UInt8: Double] = [:]
+    /// Dashboard: the readings, the PIDs the car supports, and the reading loop.
+    let readings = Readings()
     @Published var liveSupported: [UInt8]?
-    /// The last two minutes or so of each reading, for the small line under it. Redrawn with `live`.
-    var history: [UInt8: [Double]] = [:]
     @Published var liveError: String?
     var liveTask: Task<Void, Never>?
     @Published var license: License?
@@ -129,7 +136,8 @@ final class Engine: ObservableObject {
 
     var ready: Bool { rosetta == .done && wine == .done && forscan == .done }
 
-    init() {
+    /// `window`: started by the app, so Rosetta is checked after the window shows. The test hooks need the answer on the next line.
+    init(window: Bool = false) {
         // PLUGD_HOME lets a test run start from an empty folder.
         if let home = ProcessInfo.processInfo.environment["PLUGD_HOME"] {
             base = URL(fileURLWithPath: home)
@@ -147,13 +155,18 @@ final class Engine: ObservableObject {
             }
         }
         Self.active = self
+        // FORScan is installed, so Rosetta was there: show the window now and check it right after.
+        if window, FileManager.default.fileExists(atPath: forscanExe.path) {
+            rosetta = .done
+            Task { if !(await Task.detached { Self.rosettaInstalled() }.value) { rosetta = .waiting } }
+        }
         refreshSteps()
         // COM1 stays in the registry between launches; re-mapping it costs a full Wine start.
         let system = try? String(contentsOf: prefix.appendingPathComponent("system.reg"), encoding: .utf8)
         mappedPort = system.flatMap { Self.forscanRegistry($0, key: #"Software\\Wine\\Ports"#)["COM1"] }
         readLicense()
         readInstalledVersion()
-        poll()
+        poll()   // not in the background: nothing may touch Wine before Plugd knows whether FORScan is open
         if Settings.checkUpdates { Task { await checkForscanUpdate() } }
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.pollInBackground() }
@@ -171,7 +184,8 @@ final class Engine: ObservableObject {
             if case .failed = old { return old }
             return .waiting
         }
-        rosetta = state(rosetta, Self.rosettaInstalled())
+        // Asking about Rosetta starts a program (70 ms), so a yes is kept while Plugd runs.
+        if rosetta != .done { rosetta = state(rosetta, Self.rosettaInstalled()) }
         wine = state(wine, fm.fileExists(atPath: wineBin.appendingPathComponent("wine").path) && fm.fileExists(atPath: driveC.path))
         forscan = state(forscan, fm.fileExists(atPath: forscanExe.path))
     }
@@ -233,6 +247,15 @@ final class Engine: ObservableObject {
     func poll() {
         pollCount += 1
         apply(Self.snapshot(chosen: Settings.adapterPort, wifi: Settings.wifiAddress, keep: wifiInUse, forscanDir: forscanDir, link: comLink.path), serialWasBusy: serialBusy)
+    }
+
+    /// poll() without blocking the window, for buttons.
+    func pollNow() async {
+        let chosen = Settings.adapterPort, wifi = Settings.wifiAddress, keep = wifiInUse, dir = forscanDir, link = comLink.path
+        pollCount += 1   // an older background poll still in flight must not overwrite this one
+        let count = pollCount
+        let s = await Task.detached { Self.snapshot(chosen: chosen, wifi: wifi, keep: keep, forscanDir: dir, link: link) }.value
+        if count == pollCount { apply(s, serialWasBusy: serialBusy) }
     }
 
     /// The timer's poll: the slow part runs off the main thread, so the window never stutters.
@@ -360,10 +383,14 @@ final class Engine: ObservableObject {
         let sorted = all.sorted { date($0) > date($1) }
         // A backup that shows up while FORScan is open was just saved from the car FORScan is connected to.
         let new = sorted.filter { Self.isBackup($0) && !files.contains($0) }
-        if filesLoaded, running, !new.isEmpty, let log = forscanLog().flatMap({ try? Data(contentsOf: $0) }),
-           let car = Self.carLabel(log: String(decoding: log, as: UTF8.self)) {
-            for url in new where !copiedIn.contains(url.lastPathComponent) { backupCars[url.lastPathComponent] = car }
-            checkConnected()
+        let saved = new.map(\.lastPathComponent).filter { !copiedIn.contains($0) }
+        if filesLoaded, running, !saved.isEmpty, let log = forscanLog() {
+            Task {   // the log can be big: read it off the main thread
+                let car = await Task.detached { (try? Data(contentsOf: log)).flatMap { Self.carLabel(log: String(decoding: $0, as: UTF8.self)) } }.value
+                guard let car else { return }
+                for name in saved { backupCars[name] = car }
+                checkConnected()
+            }
         }
         filesLoaded = true
         if sorted != files { files = sorted }
@@ -567,7 +594,8 @@ final class Engine: ObservableObject {
             // 2. Fallback: place the installer's own files, unchanged. Copy over, never delete, so an update keeps anything else in the folder.
             say("Official installer failed under Wine, copying its files instead")
             forscan = .running("Copying FORScan files…")
-            try copyOver(unpacked.appendingPathComponent("app"), to: forscanDir)
+            let from = unpacked.appendingPathComponent("app"), to = forscanDir
+            try await Task.detached { try Self.copyOver(from, to: to) }.value
         }
         if let v = Self.setupVersion(installer.lastPathComponent) {
             try? v.write(to: base.appendingPathComponent("forscan-version.txt"), atomically: true, encoding: .utf8)
@@ -580,7 +608,7 @@ final class Engine: ObservableObject {
 
     /// Copies a folder tree over another, replacing files with the same name.
     /// innoextract keeps a trailing space in "FORScan.exe ", which Wine cannot open, so names are trimmed.
-    private func copyOver(_ src: URL, to dst: URL) throws {
+    private nonisolated static func copyOver(_ src: URL, to dst: URL) throws {
         let fm = FileManager.default
         try fm.createDirectory(at: dst, withIntermediateDirectories: true)
         for name in try fm.contentsOfDirectory(atPath: src.path) {
@@ -802,11 +830,7 @@ final class Engine: ObservableObject {
         // The first start under Rosetta can take 20 s or more.
         for _ in 0..<240 {
             try? await Task.sleep(nanoseconds: 250_000_000)
-            // Off the main thread, as pollInBackground does: the lsof and port checks take a moment.
-            let chosen = Settings.adapterPort, wifi = Settings.wifiAddress, keep = wifiInUse, dir = forscanDir, link = comLink.path
-            pollCount += 1   // an older background poll still in flight must not overwrite this one
-            let s = await Task.detached { Self.snapshot(chosen: chosen, wifi: wifi, keep: keep, forscanDir: dir, link: link) }.value
-            apply(s, serialWasBusy: serialBusy)
+            await pollNow()
             if running { say("FORScan is open"); return }
         }
         say("FORScan has not appeared after 60 s. Check the Dock for 'wine'.")
@@ -815,7 +839,7 @@ final class Engine: ObservableObject {
     func quitForscan() async {
         _ = await wineRun("wineserver", ["-k"])
         warmed = false
-        poll()
+        await pollNow()
         say("FORScan closed")
         warmWine()
     }

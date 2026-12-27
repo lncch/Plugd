@@ -14,10 +14,11 @@ final class Updater: NSObject, ObservableObject, SPUUpdaterDelegate {
     static var current: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
 
     /// What's new in this version, from CHANGELOG.md in the app. The same file feeds Sparkle's update window (tools/appcast.sh).
-    static var currentNotes: [String] {
+    /// Read once: the sidebar asks on every redraw.
+    static let currentNotes: [String] = {
         let file = Bundle.main.url(forResource: "CHANGELOG", withExtension: "md")
         return notes(for: current, in: file.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
-    }
+    }()
 
     /// The "- " lines under "## <version>".
     nonisolated static func notes(for version: String, in text: String) -> [String] {
@@ -85,8 +86,7 @@ struct WhatsNewSheet: View {
             Text("What's New in Plugd \(Updater.current)").font(.title2.weight(.bold)).padding(.top, 26)
             WhatsNewPage(page: page)
                 .id(page)
-                .transition(.asymmetric(insertion: .move(edge: forward ? .trailing : .leading).combined(with: .opacity),
-                                        removal: .move(edge: forward ? .leading : .trailing).combined(with: .opacity)))
+                .transition(.page(forward: forward))
                 .frame(height: 340)
                 .clipped()
             HStack(spacing: 6) {
@@ -110,7 +110,7 @@ struct WhatsNewSheet: View {
 
     private func go(_ by: Int) {
         forward = by > 0
-        withAnimation(.easeInOut(duration: 0.25)) { step += by }
+        withAnimation(.plugd) { step += by }
     }
 
     private var list: some View {
