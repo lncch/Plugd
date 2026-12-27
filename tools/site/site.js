@@ -73,50 +73,122 @@
         setTimeout(function () { e.target.style.transitionDelay = ''; }, 1500);
       });
     }, { rootMargin: '0px 0px -8% 0px' });
-    all('.home section:not(.story) :is(h2, .lead, .codes div, .side .shot, #live li, .how li, .more, .feats div, details, .cta), .home section:not(.story) .wrap > .req').forEach(function (x) {
+    all('.home section:not(.story) :is(h2, .lead, .codes div, .side .shot, #live li, .how ol > li, .more, .feats div, details, .cta, .dial, #hold), .home section:not(.story) .wrap > .req').forEach(function (x) {
       if (x.getBoundingClientRect().top < innerHeight) return;
       x.classList.add('rise', 'wait'); rising.observe(x);
     });
   }
 
-  // Live readings: a new value every second, and the line moves along. Still while out of sight or with less motion.
-  var live = $('#live');
-  if (live) {
-    var clock = 60, seen = false;
-    var car = [
-      function (t) { return 1840 + 420 * Math.sin(t / 5) + 160 * Math.sin(t / 1.7); },
-      function (t) { return 62 + 9 * Math.sin(t / 9); },
-      function (t) { return 90 + 1.4 * Math.sin(t / 14); },
-      function (t) { return 34 + 13 * Math.sin(t / 5 + .6) + 5 * Math.sin(t / 1.9); },
-      function (t) { return 14.2 + .12 * Math.sin(t / 3); }
-    ], span = [[1100, 2500], [45, 79], [80, 100], [8, 60], [13.6, 14.8]];
-    var rows = all('li', live).map(function (li, i) { return { value: $('i', li), line: $('path', li), at: car[i], lo: span[i][0], hi: span[i][1], digits: i === 4 ? 1 : 0 }; });
-    var draw = function () {
-      rows.forEach(function (r) {
-        var d = '';
-        for (var k = 0; k <= 61; k++) d += (k ? 'L' : 'M') + k * 10 + ' ' + (44 - 40 * (r.at(clock - 60 + k) - r.lo) / (r.hi - r.lo)).toFixed(1);
-        r.line.setAttribute('d', d);
-        if (seen && !still.matches && r.line.animate) r.line.animate([{ transform: 'none' }, { transform: 'translateX(-10px)' }], { duration: 1000, fill: 'forwards' });
+  // A small engine: gears, load, coolant. It drives by itself; holding the button is the pedal.
+  // The app's window at the top and the readings further down both show it.
+  var engine = $('#live');
+  if (engine) {
+    var RATE = 10, KEEP = 600, GEARS = [128, 76, 51, 38, 30, 25], PULL = [24, 17, 12, 8, 6, 4];
+    var RANGE = { rpm: [400, 6400], speed: [0, 150], coolant: [60, 110], load: [0, 100], throttle: [0, 100], air: [10, 50], pressure: [0, 105], battery: [12.8, 15] };
+    var CLOSE = { rpm: [900, 3900], speed: [15, 105], coolant: [70, 105], load: [0, 85], throttle: [0, 75], air: [20, 40], pressure: [15, 85], battery: [13.4, 14.8] };   // the calmer drive at the top
+    var past = {}, car = { rpm: 1800, speed: 58, coolant: 88, load: 30, throttle: 20, air: 30, pressure: 40, battery: 14.2 }, gear = 3, foot = 0, held = false, time = 0, shifted = 0, stored = 0;
+    Object.keys(RANGE).forEach(function (k) { past[k] = []; });
+    var drive = function (dt) {
+      time += dt;
+      var want = 60 + 27 * Math.sin(time / 6.5) + 9 * Math.sin(time / 2.7);
+      var press = held ? 1 : Math.max(0, Math.min(.65, .26 + (want - car.speed) * .05));
+      if (!held && car.speed > want + 14) press = 0;
+      foot += (press - foot) * Math.min(1, dt * 7);
+      if (time - shifted > .55) {
+        if (car.speed * GEARS[gear] > 2100 + foot * 4000 && gear < 5) { gear++; shifted = time; }
+        else if (car.speed * GEARS[gear] < 1150 + foot * 1500 && gear) { gear--; shifted = time; }
+      }
+      var changing = time - shifted < .16;
+      car.speed = Math.max(0, Math.min(145, car.speed + dt * (changing ? 0 : foot * PULL[gear] - (1 - foot) * (1.5 + car.speed * .05))));
+      var turn = Math.max(820, car.speed * GEARS[gear]) + 26 * Math.sin(time * 9) + foot * 60 * Math.sin(time * 23);
+      car.rpm += (turn - car.rpm) * Math.min(1, dt * 9);
+      var slow = function (k, to, by) { car[k] += (to - car[k]) * Math.min(1, dt * by); };
+      slow('load', changing ? 12 : 16 + foot * 76 + 2 * Math.sin(time * 3), 8);
+      slow('throttle', 13 + foot * 78, 10);
+      slow('pressure', changing ? 34 : 30 + foot * 70, 7);
+      slow('coolant', 88 + foot * 9, .12); slow('air', 31 - car.speed * .05 + foot * 3, .3);
+      slow('battery', 14.2 - foot * .25 + .05 * Math.sin(time * 2), 2);
+      while (stored < time * RATE) { stored++; for (var k in past) { past[k].push(car[k]); if (past[k].length > KEEP + 20) past[k].shift(); } }
+    };
+    while (time < 64) drive(.05);
+    // the line of one reading over the last `count` samples, every `step`th, moving evenly to the left
+    var trace = function (k, count, step, high, range) {
+      var list = past[k], lo = range[k][0], hi = range[k][1], first = stored - list.length, d = '';
+      var y = function (v) { return (high - 2 - (high - 4) * Math.max(0, Math.min(1, (v - lo) / (hi - lo)))).toFixed(1); };
+      for (var n = Math.ceil((stored - count) / step) * step; n <= stored; n += step) {
+        var x = 600 - (time * RATE + 1 - n) / count * 600;
+        if (list[n - 1 - first] !== undefined) d += (d ? 'L' : 'M') + x.toFixed(1) + ' ' + y(list[n - 1 - first]);
+      }
+      return d + 'L600 ' + y(car[k]);
+    };
+    var digits = function (k) { return k === 'battery' ? 1 : 0; };
+    var rows = all('li', engine).map(function (li, i) { return { k: ['speed', 'coolant', 'load', 'battery'][i], value: $('i', li), line: $('path', li) }; });
+    var app = $('.win'), lines = all('[data-row]', app).map(function (li) { return { k: li.dataset.row, value: $('i', li), range: $('em', li), line: $('.line', li) }; });
+    var ticks = all('.dial path'), rpm = $('#rpm'), lit = -1, spoke = 0, seen = { app: true, engine: false };
+    var show = function (now) {
+      var speak = now - spoke > 120;   // numbers change eight times a second, so they can be read
+      if (speak) spoke = now;
+      if (seen.engine) {
+        rows.forEach(function (r) { r.line.setAttribute('d', trace(r.k, 150, 1, 48, RANGE)); if (speak) r.value.textContent = car[r.k].toFixed(digits(r.k)); });
+        var to = Math.round(car.rpm / 100);
+        if (to !== lit) { ticks.forEach(function (x, i) { x.classList.toggle('on', i <= to); }); lit = to; }
+        if (speak) rpm.textContent = Math.round(car.rpm / 10) * 10;
+      }
+      if (seen.app) lines.forEach(function (r) {
+        r.line.setAttribute('d', trace(r.k, 600, 5, 50, CLOSE));
+        if (speak) { r.value.textContent = car[r.k].toFixed(digits(r.k)); r.range.textContent = Math.min.apply(0, past[r.k]).toFixed(digits(r.k)) + ' – ' + Math.max.apply(0, past[r.k]).toFixed(digits(r.k)); }
       });
     };
-    var count = function (from) {   // the numbers glide to the new value
-      var start = performance.now(), step = function (now) {
-        var k = Math.min(1, (now - start) / 700), e = 1 - Math.pow(1 - k, 3);
-        rows.forEach(function (r) { r.value.textContent = (r.at(from) + (r.at(clock) - r.at(from)) * e).toFixed(r.digits); });
-        if (k < 1) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
+    var last = 0, frame = function (now) {
+      var dt = Math.min(.05, (now - last) / 1000); last = now;
+      if ((seen.app || seen.engine) && (!still.matches || held)) { drive(dt); show(now); }
+      requestAnimationFrame(frame);
     };
-    draw(); count(clock);
-    setInterval(function () { if (seen && !still.matches && !document.hidden) { clock++; draw(); count(clock - 1); } }, 1000);
-    if (window.IntersectionObserver) new IntersectionObserver(function (e) { seen = e[0].isIntersecting; }).observe(live);
+    seen.engine = true; show(1e9); spoke = 0; seen.engine = false;
+    requestAnimationFrame(frame);
+    if (window.IntersectionObserver) {
+      new IntersectionObserver(function (e) { seen.app = e[0].isIntersecting; }).observe(app);
+      new IntersectionObserver(function (e) { seen.engine = e[0].isIntersecting; }).observe($('.drive'));
+    } else seen.engine = true;
+    var hold = $('#hold'), pedal = function (on) { held = on; hold.classList.toggle('down', on); };
+    hold.addEventListener('pointerdown', function (e) { if (e.button) return; hold.setPointerCapture(e.pointerId); pedal(true); });
+    ['pointerup', 'pointercancel', 'lostpointercapture', 'blur'].forEach(function (n) { hold.addEventListener(n, function () { pedal(false); }); });
+    hold.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    hold.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); pedal(true); } });
+    hold.addEventListener('keyup', function () { pedal(false); });
   }
 
-  // The port at the end gets power when it comes into view.
-  var port = $('.port');
-  if (port && window.IntersectionObserver) {
-    port.classList.add('wait');
-    new IntersectionObserver(function (e, o) { if (e[0].isIntersecting) { port.classList.remove('wait'); o.disconnect(); } }, { threshold: .6 }).observe(port);
+  // The last port: its pins light up near the cursor, and once in a row when it comes into view.
+  var far = $('.far');
+  if (far) {
+    var pins = all('rect', far), end = $('.end');
+    end.addEventListener('pointermove', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      pins.forEach(function (p) { var r = p.getBoundingClientRect(); p.classList.toggle('near', Math.hypot(r.left + r.width / 2 - e.clientX, r.top + r.height / 2 - e.clientY) < 150); });
+    });
+    end.addEventListener('pointerleave', function () { pins.forEach(function (p) { p.classList.remove('near'); }); });
+    if (window.IntersectionObserver && !still.matches) new IntersectionObserver(function (e, o) {
+      if (!e[0].isIntersecting) return;
+      o.disconnect();
+      pins.forEach(function (p, i) { setTimeout(function () { p.classList.add('near'); setTimeout(function () { p.classList.remove('near'); }, 260); }, 250 + (i % 8) * 80 + (i > 7 ? 120 : 0)); });
+    }, { threshold: .5 }).observe(end);
+  }
+
+  // The top starts unplugged and plugs itself in. After that the port is a switch, and its pins say what they do.
+  var plug = $('#plug'), top = $('.top');
+  if (plug) {
+    var note = $('.wire p'), say = note.dataset.say.split('|');
+    var set = function (on) {
+      top.classList.toggle('off', !on); plug.setAttribute('aria-pressed', on);
+      note.textContent = say[on ? 0 : 1]; plug.setAttribute('aria-label', note.textContent);
+    };
+    var first;
+    if (!still.matches) { set(false); first = setTimeout(function () { set(true); }, 1150); }
+    plug.addEventListener('click', function () { clearTimeout(first); set(top.classList.contains('off')); });
+    note.addEventListener('click', function () { plug.click(); });
+    all('[data-pin]', plug).forEach(function (g) { g.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') note.textContent = say[2 + +g.dataset.pin]; }); });
+    plug.addEventListener('pointerover', function (e) { if (!e.target.closest('[data-pin]')) note.textContent = say[top.classList.contains('off') ? 1 : 0]; });
+    plug.addEventListener('pointerleave', function () { note.textContent = say[top.classList.contains('off') ? 1 : 0]; });
   }
 
   if (navigator.clipboard) all('.copy').forEach(function (b) {
