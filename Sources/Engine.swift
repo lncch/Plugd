@@ -73,9 +73,8 @@ final class Engine: ObservableObject {
     @Published var running = false { didSet { keepAwake(running) } }
     @Published var mappedPort: String?
     @Published var eulaText: String?
-    @Published var notice: String?
-    /// The notice is an error worth a report: its alert gets a Report This Problem button.
-    var noticeReportable = false
+    /// The messages in the window's corner.
+    @Published var notes: [Note] = []
     @Published var log: [String] = []
     @Published var files: [URL] = []
     @Published var adapter: ELM.Info?    // read while FORScan is closed
@@ -899,11 +898,16 @@ final class Engine: ObservableObject {
                 say("Added O:\\\(dst.lastPathComponent)")
             } catch {
                 say("Could not add \(src.lastPathComponent): \(error.localizedDescription)")
+                showError(String(format: L("Could not add %@: %@"), src.lastPathComponent, error.localizedDescription))
             }
         }
         refreshFiles(copiedIn: Set(added))
         if let key = added.first(where: { $0.lowercased().hasSuffix(".key") }) {
-            notice = String(format: L("License key added as O:\\%@\n\nIn FORScan: click the last icon on the left (About), then Load key, and pick it from the O: drive."), key)
+            tell(String(format: L("License key added as O:\\%@\n\nIn FORScan: click the last icon on the left (About), then Load key, and pick it from the O: drive."), key), stays: true)
+        } else if let first = added.first {
+            let url = filesDir.appendingPathComponent(first)
+            tell(added.count == 1 ? String(format: L("Added: %@"), first) : String(format: L("Files added: %lld"), added.count),
+                 action: (L("Show in Finder"), { [weak self] in self?.reveal(url) }))
         }
     }
 

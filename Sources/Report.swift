@@ -157,12 +157,6 @@ extension Engine {
         #endif
     }
 
-    /// An error alert that gets a Report This Problem button.
-    func showError(_ message: String) {
-        notice = message
-        noticeReportable = true
-    }
-
     static func setupFailureSelfTest() -> [String] {
         var fails: [String] = []
         if setupFailure([("Rosetta", .done), ("Wine", .failed("Download failed (error 404)")), ("FORScan", .failed("later"))])
@@ -254,7 +248,7 @@ struct ReportSheet: View {
                     .font(.ui(12)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     Spacer()
-                    if sending { ProgressView().controlSize(.small) }
+                    if sending { Wait() }
                     Button("Cancel") { engine.prompt = nil }.keyboardShortcut(.cancelAction).disabled(sending)
                     Button("Send") { Task { await send() } }
                         .buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
@@ -376,22 +370,17 @@ struct StarCard: View {
                     Button { Task { await engine.starPlugd() } } label: {
                         HStack(spacing: 6) {
                             Text("Star on GitHub")
-                            if note == .sending { ProgressView().controlSize(.mini) } else if opensPage { Image(systemName: "arrow.up.forward").font(.system(size: 10, weight: .semibold)) }
+                            if note == .sending { Wait(size: .mini) } else if opensPage { Image(systemName: "arrow.up.forward").font(.system(size: 10, weight: .semibold)) }
                         }
                     }
                     .buttonStyle(BrandButtonStyle()).disabled(note == .sending).padding(.top, 8)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button { engine.starNote = nil } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.dim).frame(width: 20, height: 20).contentShape(Rectangle()) }
-                .buttonStyle(.plain).help("Close").accessibilityLabel("Close")
+            CloseButton { engine.starNote = nil }
         }
-        .padding(14).frame(width: 320)
-        .background(Theme.sheet, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.edge))
-        .shadow(color: .black.opacity(0.16), radius: 14, y: 5)
+        .noteCard()
         .task { opensPage = await Engine.signedInGitHub() == nil }
-        .accessibilityElement(children: .contain)
     }
 }
 

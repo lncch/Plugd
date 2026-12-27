@@ -84,7 +84,7 @@ struct HomePage: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 10) {
                     Text(engine.headline).headline().fadesWhenChanged()
-                    if engine.stage == .busy { ProgressView().controlSize(.small) }
+                    if engine.stage == .busy { Wait() }
                 }
                 VStack(alignment: .leading, spacing: 6) { help }.foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
@@ -167,7 +167,7 @@ struct HomePage: View {
                         .buttonStyle(TextButtonStyle()).padding(.top, 12)
                 }
             case .checking:
-                HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Talking to the car…").foregroundStyle(Theme.soft) }.frame(height: 44)
+                HStack(spacing: 10) { Wait(); Text("Talking to the car…").foregroundStyle(Theme.soft) }.frame(height: 44)
             case .failed(let message):
                 Text(LocalizedStringKey(message)).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)
             case nil:
@@ -260,7 +260,7 @@ struct GuideStage: View {
                 .opacity(stage == .ignition ? 1 : 0).accessibilityHidden(stage != .ignition).padding(.top, 10)
             HStack(spacing: 10) {
                 Text(engine.headline).headline()
-                if stage == .checking { ProgressView().controlSize(.small) }
+                if stage == .checking { Wait() }
             }
             .padding(.top, 12)
             if let detail { detail.foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true).padding(.top, 4) }

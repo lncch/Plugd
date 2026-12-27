@@ -31,10 +31,13 @@ extension Engine {
         if port != oldPort {
             adapter = nil
             noAnswer = false
-            codes = nil
-            codesCheckedAt = nil
-            freeze = nil
-            readiness = nil
+            // Unplugged: the codes that were read stay on screen, to look up indoors. The next adapter may be in another car.
+            if case .ok = codes, port == nil {} else {
+                codes = nil
+                codesCheckedAt = nil
+                freeze = nil
+                readiness = nil
+            }
             chip = nil
             if let port {
                 Task {
@@ -671,7 +674,7 @@ extension Engine {
             ? base : FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop")
         let out = dir.appendingPathComponent("Plugd report \(f.string(from: Date())).txt")
         do { try r.write(to: out, atomically: true, encoding: .utf8) } catch {
-            notice = String(format: L("Could not save the report: %@"), error.localizedDescription)
+            tell(String(format: L("Could not save the report: %@"), error.localizedDescription), stays: true, warn: true)
             return nil
         }
         say("Report saved: \(out.path)")
@@ -680,7 +683,7 @@ extension Engine {
             var mail = URLComponents(string: "mailto:plugd@almoayyad.dev")!
             mail.queryItems = [URLQueryItem(name: "subject", value: "Plugd problem"), URLQueryItem(name: "body", value: text)]
             if let url = mail.url { NSWorkspace.shared.open(url) }
-            notice = L("Could not send the report. It is saved on your Desktop, with the license key and hardware id removed.\n\nAttach it to the email that just opened.")
+            tell(L("Could not send the report. It is saved on your Desktop, with the license key and hardware id removed.\n\nAttach it to the email that just opened."), stays: true, warn: true)
         }
         return out
     }

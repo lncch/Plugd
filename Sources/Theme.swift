@@ -13,6 +13,8 @@ enum Theme {
     static let soft = color(0x5E5E5E, 0xA2A2A2)
     static let dim = color(0x6E6E6E, 0x8E8E8E)
     /// Thin lines between things, and the slightly stronger one around buttons and drawings.
+    /// The face of an ordinary button.
+    static let button = color(0xFFFFFF, 0x191919)
     static let line = color(0xE8E8E8, 0x232323), edge = color(0xD9D9D9, 0x343434)
     static let good = color(0x26803F, 0x5FC27A)
     static let warn = color(0xA85A00, 0xF0A93A)
@@ -68,6 +70,7 @@ struct BrandButtonStyle: ButtonStyle {
             .padding(.horizontal, large ? 16 : 12).frame(height: large ? 34 : 28)
             .foregroundStyle(enabled ? Theme.canvas : Theme.soft)
             .background(enabled ? Theme.ink : Theme.marked, in: RoundedRectangle(cornerRadius: large ? 8 : 7))
+            .modifier(Raised(radius: large ? 8 : 7, filled: true, down: configuration.isPressed || !enabled))
             .contentShape(.focusEffect, RoundedRectangle(cornerRadius: large ? 8 : 7))
             .pressable(configuration.isPressed, enabled)
     }
@@ -86,7 +89,9 @@ struct SoftButtonStyle: ButtonStyle {
             .padding(.horizontal, large ? 16 : 12).frame(height: large ? 34 : 28)
             .contentShape(shape).contentShape(.focusEffect, shape)
             .modifier(Hover(base: 0, radius: large ? 8 : 7))
+            .background(Theme.button, in: shape)
             .overlay(shape.strokeBorder(Theme.edge))
+            .modifier(Raised(radius: large ? 8 : 7, filled: false, down: configuration.isPressed || !enabled))
             .pressable(configuration.isPressed, enabled)
     }
 }
@@ -128,6 +133,26 @@ struct RowButtonStyle: ButtonStyle {
             }
             .opacity(configuration.isPressed ? 0.7 : 1)
             .animation(.press, value: configuration.isPressed)
+    }
+}
+
+/// A light upper edge and a hair of shadow, gone while the button is pressed: it goes down under the click.
+private struct Raised: ViewModifier {
+    let radius: CGFloat
+    /// The main button is dark in light mode and light in dark mode, so its edge is the other way around.
+    let filled: Bool, down: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let light = filled == (scheme == .light) ? (filled ? 0.22 : 0.07) : 0
+        content
+            .overlay {
+                RoundedRectangle(cornerRadius: radius - 1).strokeBorder(LinearGradient(colors: [.white.opacity(light), .clear], startPoint: .top, endPoint: .center))
+                    .padding(1).opacity(down ? 0 : 1).allowsHitTesting(false)
+            }
+            .compositingGroup()   // the shadow is the button's, not each letter's
+            .shadow(color: .black.opacity(down ? 0 : scheme == .light ? 0.09 : 0.35), radius: 1, y: 1)
+            .animation(.press, value: down)
     }
 }
 

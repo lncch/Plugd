@@ -94,7 +94,7 @@ extension Engine {
             try Self.csv(ids, recordRows).write(to: url, atomically: true, encoding: .utf8)
             say("Saved \(recordRows.count) readings to \(url.lastPathComponent)")
             refreshFiles()
-            if reveal { self.reveal(url) }
+            if reveal { tell(L("Recording saved"), action: (L("Show in Finder"), { [weak self] in self?.reveal(url) })) }
             recordRows = []
         } catch {
             // Stop Recording can try again while its button is on screen; otherwise the recording ends here.

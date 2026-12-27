@@ -38,6 +38,23 @@ struct Ladder: View, Equatable {
     }
 }
 
+/// The connection line lying down, without words: for the top bar while the sidebar is hidden.
+struct LadderDots: View, Equatable {
+    let stops: [Connection.Stop]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(stops.enumerated()), id: \.offset) { i, stop in
+                if i > 0 { Rectangle().fill(stop.state == .on && stops[i - 1].state == .on ? Theme.good : Theme.edge).frame(width: 8, height: 1.5) }
+                Dot(state: stop.state, step: i)
+            }
+        }
+        .help(words).accessibilityElement(children: .ignore).accessibilityLabel(words)
+    }
+
+    private var words: String { stops.map { L($0.title) + ": " + $0.detail }.joined(separator: "\n") }
+}
+
 private struct Dot: View {
     let state: Connection.State
     let step: Int

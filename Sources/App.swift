@@ -63,7 +63,7 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest() + Engine.carsSelfTest()
+            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Trail.selfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest() + Engine.carsSelfTest()
             if !Engine.remindBackup(backups: 0, on: true, reminded: false) || Engine.remindBackup(backups: 1, on: true, reminded: false)
                 || Engine.remindBackup(backups: 0, on: false, reminded: false) || Engine.remindBackup(backups: 0, on: true, reminded: true) { fails.append("remindBackup") }
             if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400, 2_000_000, 500_000] { fails.append("baudOrder default") }
@@ -213,7 +213,7 @@ enum Launcher {
             e.addFiles(CommandLine.arguments[(i + 1)...].map { URL(fileURLWithPath: $0) })
             print(e.log.joined(separator: "\n"))
             print("FILES=" + e.files.map(\.lastPathComponent).joined(separator: ","))
-            if let n = e.notice { print("NOTICE=" + n.prefix(40)) }
+            if let n = e.notes.last { print("NOTICE=" + n.title.prefix(40)) }
             exit(0)
         }
         // Test hook: press "Open FORScan" with no window, report what happened, leave FORScan open.
@@ -286,6 +286,18 @@ struct PlugdCommands: Commands {
         CommandGroup(replacing: .appSettings) {
             SettingsButton()
         }
+        CommandGroup(before: .sidebar) {
+            Button("Show or Hide Sidebar") { Go.sidebar.send() }.keyboardShortcut("s", modifiers: [.command, .control])
+            Divider()
+            ForEach(Array(Page.allCases.enumerated()), id: \.element) { i, p in
+                Button(LocalizedStringKey(p.title)) { Go.page(p).send() }.keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
+            }
+            Divider()
+            Button("Back") { Go.back.send() }.keyboardShortcut("[")
+            Button("Forward") { Go.forward.send() }.keyboardShortcut("]")
+            Divider()
+        }
+        CommandMenu("Car") { CarMenu(engine: engine) }
         CommandGroup(replacing: .help) {
             Link("Which adapter do I need?", destination: Links.adapters)
             ReportButton(engine: engine)
@@ -311,6 +323,21 @@ struct PlugdCommands: Commands {
         ])
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
         NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+private struct CarMenu: View {
+    @ObservedObject var engine: Engine
+
+    var body: some View {
+        Button("Check Engine Codes") { Go.page(.codes).send(); Task { await engine.checkCodes() } }
+            .keyboardShortcut("r").disabled(!engine.ready || !engine.canUseAdapter)
+        Group {
+            if engine.running { Button("Quit FORScan") { Task { await engine.quitForscan() } } } else { Button("Open FORScan") { engine.openForscanOrRemind() } }
+        }
+        .keyboardShortcut("o").disabled(!engine.ready || engine.busy || !engine.running && engine.serialBusy && engine.liveTask == nil)
+        Divider()
+        Button("Add Files…") { engine.pickFiles() }.disabled(!engine.ready)
     }
 }
 
@@ -415,6 +442,10 @@ struct ContentView: View {
     @State private var showWhatsNew = ProcessInfo.processInfo.environment["PLUGD_WHATSNEW"] != nil
     // PLUGD_PAGE opens a page directly, for screenshots.
     @State private var page: Page? = Page(rawValue: ProcessInfo.processInfo.environment["PLUGD_PAGE"] ?? "") ?? .home
+    @State private var trail = Trail(Page(rawValue: ProcessInfo.processInfo.environment["PLUGD_PAGE"] ?? "") ?? .home)
+    @AppStorage("sidebarHidden") private var sidebarSaved = false
+    /// What is drawn; a saved setting changes without an animation.
+    @State private var sidebarHidden = UserDefaults.standard.bool(forKey: "sidebarHidden")
     @State private var dropTargeted = false
     @Namespace private var marked
 
@@ -440,23 +471,23 @@ struct ContentView: View {
         }
         .animation(.plugd, value: engine.look)
         .animation(.plugd, value: seenWelcome)
-        .frame(minWidth: 860, minHeight: 580)
+        .frame(minWidth: sidebarHidden && engine.ready && seenWelcome ? 720 : 860, minHeight: 580)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topTrailing) { if !engine.ready || !seenWelcome { helpMenu.fixedSize().padding(12) } }
         .overlay(alignment: .topTrailing) {
-            if let note = engine.starNote, engine.ready, seenWelcome {
-                StarCard(note: note).padding(.top, Theme.bar + 12).padding(.trailing, 12)
-                    .transition(.offset(y: -12).combined(with: .opacity))
-            }
+            NoteStack(star: engine.ready && seenWelcome).padding(.top, Theme.bar + 12).padding(.trailing, 12)
         }
-        .animation(.plugd, value: engine.starNote)
         .ignoresSafeArea(.container, edges: .top)   // no title bar: the page starts at the top
         .themed()
         .background(WindowSetup())
         .onReceive(NotificationCenter.default.publisher(for: .showSettings)) { _ in page = .settings }
         // Wine warms up once the window is showing a set-up Plugd, and stops with Plugd.
         .task(id: engine.ready) { engine.warmWine() }
-        .onChange(of: page) { new in if new != .dashboard { Task { await engine.stopLive() } } }
+        .onChange(of: page) { new in
+            if let new { trail.visit(new) }
+            if new != .dashboard { Task { await engine.stopLive() } }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Go.name)) { go($0.object as? Go) }
         // Files can be dropped anywhere on the window once FORScan is set up.
         .onDrop(of: [.fileURL], isTargeted: Binding(get: { dropTargeted }, set: { dropTargeted = $0 && engine.ready })) { providers in
             guard engine.ready else { return false }
@@ -477,19 +508,20 @@ struct ContentView: View {
         .sheet(isPresented: Binding(get: { engine.eulaText != nil }, set: { _ in })) {
             EulaSheet(text: engine.eulaText ?? "").themed(sheet: true)
         }
-        .alert(Text(engine.notice ?? ""), isPresented: Binding(get: { engine.notice != nil }, set: { if !$0 { engine.notice = nil; engine.noticeReportable = false } })) {
-            Button("OK") { engine.notice = nil; engine.noticeReportable = false }
-            if engine.noticeReportable {
-                Button("Report This Problem") {
-                    let text = engine.notice ?? ""
-                    engine.notice = nil
-                    engine.noticeReportable = false
-                    // The form is a sheet: wait for the alert to finish closing first.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { engine.prompt = .report(text) }
-                }
-            }
-        }
         .modifier(PromptHost(engine: engine))
+    }
+
+    private func go(_ to: Go?) {
+        guard engine.ready, seenWelcome else { return }
+        switch to {
+        case .page(let p): page = p
+        case .back: page = trail.back()
+        case .forward: page = trail.forward()
+        case .sidebar:
+            withAnimation(.plugd) { sidebarHidden.toggle() }
+            sidebarSaved = sidebarHidden
+        case nil: break
+        }
     }
 
     /// The dropped files, all at once, on the main thread.
@@ -510,10 +542,16 @@ struct ContentView: View {
 
     private var main: some View {
         HStack(spacing: 0) {
-            sidebar.frame(width: 236)
-            Rectangle().fill(Theme.line).frame(width: 1)
+            if !sidebarHidden {
+                HStack(spacing: 0) {
+                    sidebar.frame(width: 236)
+                    Rectangle().fill(Theme.line).frame(width: 1)
+                }
+                .transition(.move(edge: .leading))
+            }
             detail.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .environment(\.sidebarHidden, sidebarHidden)
         .onAppear {
             if whatsNewSeen != Updater.current { showWhatsNew = !Updater.currentNotes.isEmpty }
         }
@@ -545,6 +583,7 @@ struct ContentView: View {
         }
         .padding(.horizontal, 10).padding(.top, Theme.bar).padding(.bottom, 10)
         .frame(maxHeight: .infinity)
+        .overlay(alignment: .topTrailing) { SidebarButton().padding(.top, 12).padding(.trailing, 10) }
         .animation(.plugd, value: page)
         .background(Theme.side)
     }
@@ -564,7 +603,6 @@ struct ContentView: View {
             .padding(.horizontal, 10).frame(height: 32)
         }
         .buttonStyle(RowButtonStyle(selected: selected, glide: marked))
-        .keyboardShortcut(KeyEquivalent(Character("\((Page.allCases.firstIndex(of: p) ?? 0) + 1)")))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -650,6 +688,7 @@ enum Page: String, CaseIterable, Identifiable {
 /// Every page: its name, its buttons and Open FORScan stay at the top while the rest scrolls.
 struct PageFrame<Actions: View, Content: View>: View {
     @EnvironmentObject var engine: Engine
+    @Environment(\.sidebarHidden) private var sidebarHidden
     let page: Page
     let narrow: Bool
     let actions: Actions
@@ -665,13 +704,19 @@ struct PageFrame<Actions: View, Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
+                if sidebarHidden {
+                    SidebarButton()
+                    Button { Go.sidebar.send() } label: { LadderDots(stops: engine.connection.stops).equatable().padding(.horizontal, 6).frame(height: 28) }
+                        .buttonStyle(RowButtonStyle()).padding(.trailing, 6)
+                }
                 Text(LocalizedStringKey(page.title)).font(.ui(13, .semibold)).lineLimit(1).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 16)
                 HStack(spacing: 8) { actions }.fixedSize()
                 if Actions.self != EmptyView.self { Rectangle().fill(Theme.line).frame(width: 1, height: 16).padding(.horizontal, 4) }
                 ForscanButton(main: page == .home && (engine.stage == .ready || engine.stage == .busy)).fixedSize()
             }
-            .padding(.leading, 28).padding(.trailing, 12).frame(height: Theme.bar)
+            // Without the sidebar, the window's own buttons stand in this bar.
+            .padding(.leading, sidebarHidden ? 88 : 28).padding(.trailing, 12).frame(height: Theme.bar)
             Line()
             if paused {
                 HStack(spacing: 8) {
@@ -738,29 +783,10 @@ struct CarRow: View {
     }
 }
 
-/// Asks before a car is removed.
-private struct RemoveCar: ViewModifier {
-    @EnvironmentObject var engine: Engine
-    @Binding var car: Car?
-
-    func body(content: Content) -> some View {
-        content.alert("Remove this car?", isPresented: Binding(get: { car != nil }, set: { if !$0 { car = nil } }), presenting: car) { c in
-            Button("Remove", role: .destructive) { engine.remove(c) }
-            Button("Cancel", role: .cancel) {}
-        } message: { c in
-            Text(verbatim: c.title + "\n\n" + L("Plugd forgets its name and code history. Its backup files stay. If you connect FORScan to this car again, it comes back."))
-        }
-    }
-}
-
-private extension View {
-    func removeCar(_ car: Binding<Car?>) -> some View { modifier(RemoveCar(car: car)) }
-}
-
 /// The cars Plugd knows, and the name of the current one.
 struct CarEditor: View {
     @EnvironmentObject var engine: Engine
-    @State private var removing: Car?
+    @Environment(\.dismiss) private var dismiss
     @State private var name = ""
 
     var body: some View {
@@ -779,6 +805,7 @@ struct CarEditor: View {
                             .padding(.horizontal, 8).frame(height: 32)
                         }
                         .buttonStyle(RowButtonStyle())
+                        .contextMenu { Button("Remove This Car") { dismiss(); engine.remove(c) } }
                         .accessibilityAddTraits(c.id == car.id ? .isSelected : [])
                     }
                 }
@@ -798,10 +825,9 @@ struct CarEditor: View {
             if car.id.isEmpty {
                 Text("Plugd fills in the model after FORScan connects.").font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             } else {
-                Button("Remove This Car…") { removing = car }.buttonStyle(TextButtonStyle()).font(.ui(12))
+                Button("Remove This Car") { dismiss(); engine.remove(car) }.buttonStyle(TextButtonStyle()).font(.ui(12))
             }
         }
-        .removeCar($removing)
         .padding(16).frame(width: 280)
         .themed(sheet: true)
         .onAppear { name = car.name ?? "" }
@@ -1085,8 +1111,8 @@ struct SetupPanel: View {
                 HStack {
                     if failure.hasSuffix(Blocked.label) {
                         Button("Copy Folder Path") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(engine.base.path, forType: .string)
+                            engine.copy(engine.base.path)
+                            engine.tell(L("Copied"))
                         }
                     }
                     Button("Report This Problem") { engine.prompt = .report(failure) }
@@ -1126,7 +1152,6 @@ extension Engine {
 struct CodesCard: View {
     @EnvironmentObject var engine: Engine
     @State private var confirmClear = false
-    @State private var confirmForget = false
     @State private var copied = false
 
     var body: some View {
@@ -1149,7 +1174,7 @@ struct CodesCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 10) {
                         Text(summary).headline().fadesWhenChanged()
-                        if engine.codes == .checking { ProgressView().controlSize(.small) }
+                        if engine.codes == .checking { Wait() }
                     }
                     if let hint { Text(LocalizedStringKey(hint)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true) }
                     if let at = engine.codesCheckedAt, engine.codes != .checking { CheckedAgo(at: at) }
@@ -1192,14 +1217,13 @@ struct CodesCard: View {
     }
 
     private var forget: some View {
-        Button("Forget Code History…") { confirmForget = true }
-            .buttonStyle(TextButtonStyle())
-            .alert("Forget the code history?", isPresented: $confirmForget) {
-                Button("Forget", role: .destructive) { engine.codeHistory = [:] }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Plugd forgets which codes it read before, for every car. This does not change anything in the car.")
-            }
+        Button("Forget Code History") {
+            let old = engine.codeHistory
+            engine.codeHistory = [:]
+            engine.tell(Note(title: L("Code history forgotten"), detail: L("Plugd forgets which codes it read before, for every car. This does not change anything in the car."),
+                             action: (L("Undo"), { engine.codeHistory = old })))
+        }
+        .buttonStyle(TextButtonStyle())
     }
 
     private var check: some View {
@@ -1211,8 +1235,7 @@ struct CodesCard: View {
     @ViewBuilder private var copyAndClear: some View {
         if let text = engine.codesText {
             Button {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(text, forType: .string)
+                engine.copy(text)
                 withAnimation(.plugd) { copied = true }
                 // Back to "Copy" after 2 seconds.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) { withAnimation(.plugd) { copied = false } }
@@ -1272,10 +1295,16 @@ struct CodeRow: View {
             }
             Spacer(minLength: 8)
             Text(stored ? "Stored" : "Pending").font(.ui(12)).foregroundStyle(stored ? Theme.warn : Theme.dim).fixedSize()
-            if full { Link("Look up", destination: URL(string: "https://www.google.com/search?q=\(code)+OBD2")!).buttonStyle(TextButtonStyle()).font(.ui(12)).fixedSize() }
+            if full { Link("Look up", destination: lookUp).buttonStyle(TextButtonStyle()).font(.ui(12)).fixedSize() }
         }
         .contentShape(Rectangle())
+        .contextMenu {
+            Button("Copy") { engine.copy("\(code): \(meaning)"); engine.tell(L("Copied") + ": " + code) }
+            Link("Look up", destination: lookUp)
+        }
     }
+
+    private var lookUp: URL { URL(string: "https://www.google.com/search?q=\(code)+OBD2")! }
 
     /// The standard meaning, else Ford's own (marked, since other makers use the same code for other faults), else the system.
     private var meaning: String {
@@ -1348,15 +1377,17 @@ struct FilesCard: View {
 
     var body: some View {
         PageFrame(.files) {
-            if engine.backups.count > 1 { Button("Compare Backups…") { compareFirst = nil; comparing = true } }
-            Button("Open Folder") { engine.openFilesFolder() }
             Button("Add Files…") { engine.pickFiles() }.buttonStyle(BrandButtonStyle())
         } content: {
             Columns {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(engine.backups.isEmpty ? L("No backup yet") : String(format: L("Backups: %lld"), engine.backups.count)).headline()
-                    Text(LocalizedStringKey(engine.backups.isEmpty ? "Save one in FORScan before you change any setting, so you can undo it." : "You can undo a change with these."))
-                        .foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(engine.backups.isEmpty ? L("No backup yet") : String(format: L("Backups: %lld"), engine.backups.count)).headline()
+                        Text(LocalizedStringKey(engine.backups.isEmpty ? "Save one in FORScan before you change any setting, so you can undo it." : "You can undo a change with these."))
+                            .foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    if engine.backups.count > 1 { Button("Compare Backups…") { compareFirst = nil; comparing = true }.fixedSize() }
                 }
                 if engine.files.isEmpty {
                     VStack(alignment: .leading, spacing: 16) {
@@ -1368,7 +1399,12 @@ struct FilesCard: View {
                 } else {
                     VStack(spacing: 0) { ForEach(engine.files, id: \.self) { Line(); row($0) }; Line() }
                 }
-                Text("Drop files anywhere on this window, or use Add Files.").font(.ui(12)).foregroundStyle(Theme.dim)
+                HStack(alignment: .firstTextBaseline, spacing: 16) {
+                    Text("Drop files anywhere on this window, or use Add Files.").foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Button("Open Folder") { engine.openFilesFolder() }.buttonStyle(TextButtonStyle()).fixedSize()
+                }
+                .font(.ui(12))
             } side: {
                 BackupHelp().panel()
                 if let license = engine.licenseText {
@@ -1395,6 +1431,7 @@ struct FilesCard: View {
         .buttonStyle(RowButtonStyle())
         .help("Show in Finder")
         .contextMenu {
+            Button("Show in Finder") { engine.reveal(url) }
             if Engine.isBackup(url), engine.backups.count > 1 {
                 Button("Compare with…") { compareFirst = url; comparing = true }
             }
