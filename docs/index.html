@@ -15,7 +15,7 @@
 <meta property="og:url" content="https://plugd.almoayyad.dev/">
 <meta property="og:title" content="Plugd: Run FORScan on Mac, free">
 <meta property="og:description" content="One-click FORScan for Mac. Sets up Wine, finds your OBD adapter, opens FORScan. Free and open source.">
-<meta property="og:image" content="https://plugd.almoayyad.dev/img/main.png?v=0.3.8">
+<meta property="og:image" content="https://plugd.almoayyad.dev/img/social-preview.png?v=0.5.0">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Plugd","description":"Runs FORScan, the Ford diagnostic tool, on a Mac with Wine. Free and open source.","url":"https://plugd.almoayyad.dev/","downloadUrl":"https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 12 or later","softwareVersion":"0.4.4","license":"https://www.gnu.org/licenses/gpl-3.0.html","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Almoayyad Abuljdail","url":"https://almoayyad.dev"}}
@@ -23,13 +23,13 @@
 <link rel="icon" href="img/icon.png?v=0.3.2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=8e7ca87c">
-<script src="site.js?v=8e7ca87c" defer></script>
+<link rel="stylesheet" href="site.css?v=9f30bd4c">
+<script src="site.js?v=9f30bd4c" defer></script>
 </head>
 <body class="home">
 <a class="skip" href="#main">Skip to the page</a>
 <header class="bar dark"><div class="wrap">
-  <a class="brand" href="#"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="220 350 584 324" width="584" height="324"><defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><path d="M242 372 L782 372 L712 652 L312 652 Z" fill="#fff" stroke="#fff" stroke-width="44" stroke-linejoin="round"/><rect x="311" y="433" width="22" height="58" rx="11" fill="#000"/><rect x="339" y="533" width="22" height="58" rx="11" fill="#000"/><rect x="365.3" y="433" width="22" height="58" rx="11" fill="#000"/><rect x="385.3" y="533" width="22" height="58" rx="11" fill="#000"/><rect x="419.6" y="433" width="22" height="58" rx="11" fill="#000"/><rect x="431.6" y="533" width="22" height="58" rx="11" fill="#000"/><rect x="473.9" y="433" width="22" height="58" rx="11" fill="#000"/><rect x="477.9" y="533" width="22" height="58" rx="11" fill="#000"/><rect x="528.1" y="433" width="22" height="58" rx="11" fill="#000"/><rect x="524.1" y="533" width="22" height="58" rx="11" fill="#000"/><rect x="582.4" y="433" width="22" height="58" rx="11" fill="#000"/><rect x="570.4" y="533" width="22" height="58" rx="11" fill="#000"/><rect x="636.7" y="433" width="22" height="58" rx="11" fill="#000"/><rect x="616.7" y="533" width="22" height="58" rx="11" fill="#000"/><rect x="691" y="433" width="22" height="58" rx="11" fill="#000"/><rect x="663" y="533" width="22" height="58" rx="11" fill="#000"/></mask></defs><rect width="1024" height="1024" fill="#FFFFFF" mask="url(#m)"/></svg>Plugd</a>
+  <a class="brand" href="#"><i></i>Plugd</a>
   <nav class="links" aria-label="Menu"><a href="#how">How it works</a><a href="#tested">Tested</a><a href="#faq">FAQ</a><a href="guides/">Guides</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="ar/" lang="ar" hreflang="ar">العربية</a></nav>
   <a class="btn primary get" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download</a>
   <details class="menu"><summary>Menu</summary><nav aria-label="Menu"><a href="#how">How it works</a><a href="#tested">Tested</a><a href="#faq">FAQ</a><a href="guides/">Guides</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="ar/" lang="ar" hreflang="ar">العربية</a></nav></details>
@@ -42,7 +42,7 @@
     <div class="cta"><a class="btn primary" id="get" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download for Mac</a><a class="btn" href="https://github.com/lncch/Plugd">Star on GitHub</a></div>
     <p class="req">Apple Silicon and Intel. macOS 12 or later. USB, Bluetooth or Wi-Fi adapter.</p>
   </div>
-  <div class="photo"><img src="img/studio-off.webp?v=0.5.0" width="2400" height="1350" alt=""><img src="img/studio-on.webp?v=0.5.0" width="2400" height="1350" alt="A laptop with Plugd open, in front of a car with its headlights on" class="lit"></div>
+  <div class="photo"><picture><source media="(max-width: 700px)" srcset="img/studio-off-tall.webp?v=0.5.0"><img src="img/studio-off.webp?v=0.5.0" width="2400" height="1350" alt=""></picture><picture><source media="(max-width: 700px)" srcset="img/studio-on-tall.webp?v=0.5.0"><img src="img/studio-on.webp?v=0.5.0" width="2400" height="1350" alt="A laptop with Plugd open, in front of a car with its headlights on" class="lit"></picture></div>
 </div>
 
 <section><div class="wrap">
@@ -66,7 +66,7 @@
   <ol><li><h3>Set up once</h3><p>Click Set Up and Plugd gets everything FORScan needs, including FORScan itself from forscan.org. You only read and accept FORScan’s license.</p></li><li><h3>Plug in</h3><p>Plug the adapter into the car and your Mac. Using Bluetooth? Pair it with your Mac first.</p></li><li><h3>Open FORScan</h3><p>The full Windows FORScan, with its Extended license, configuration and As-Built editing.</p></li></ol>
   <p class="req">FORScan is a Windows app. Plugd runs it with Wine, a free layer that runs Windows programs on macOS, and connects it to your adapter.</p>
   <h3 class="more">Also in the box</h3>
-  <dl class="feats"><div><dt>Files on drive O:</dt><dd>Drag license keys, As-Built backups or profiles into Plugd. FORScan sees them on drive O:. Anything FORScan saves there lands in Documents/Plugd on your Mac.</dd></div><div><dt>Backups in sight</dt><dd>Your As-Built backups by date and car. Plugd warns you when there are none before you change a setting.</dd></div><div><dt>Stays current</dt><dd>See when your Extended license runs out, and update FORScan from forscan.org in one click.</dd></div><div><dt>In the menu bar</dt><dd>Adapter status, Open FORScan and engine codes. It can start at login and hide from the Dock. Needs macOS 13 or later.</dd></div></dl>
+  <dl class="feats"><div><dt>Files FORScan can see</dt><dd>Drag license keys, As-Built backups or profiles into Plugd. FORScan sees them on the O: drive. Anything FORScan saves there lands in Documents/Plugd on your Mac.</dd></div><div><dt>Backups in sight</dt><dd>Your As-Built backups by date and car. Plugd warns you when there are none before you change a setting.</dd></div><div><dt>Stays current</dt><dd>See when your Extended license runs out, and update FORScan from forscan.org in one click.</dd></div><div><dt>In the menu bar</dt><dd>Adapter status, Open FORScan and engine codes. It can start at login and hide from the Dock. Needs macOS 13 or later.</dd></div></dl>
 </div></section>
 
 <section id="tested">
@@ -108,7 +108,7 @@
         <tr><td>USB ELM327 with CH340 chip</td><td><span class="ok">✓</span> Tested, and works for users (10 reports)</td></tr>
         <tr><td>USB with FTDI chip, like the OBDLink EX</td><td><span class="ok">✓</span> Works for users (29 reports)</td></tr>
         <tr><td>USB with CP210x, PL2303 or another chip</td><td>Plugd finds any USB serial port.</td></tr>
-        <tr><td>Wi-Fi ELM327</td><td>New in 0.3.8: pick "Wi-Fi adapter" in Settings.</td></tr>
+        <tr><td>Wi-Fi ELM327</td><td>Pick "Wi-Fi adapter" in Settings.</td></tr>
         <tr><td>Bluetooth Classic, like the OBDLink MX+</td><td>Works for some users (4 reports: B-Max, Escape/Kuga 2017, Fiesta 2006, Mustang 2017)</td></tr>
         <tr><td>Bluetooth LE only</td><td>Not yet: macOS gives them no serial port</td></tr>
         <tr><td>J2534 tools (VCM II, VXDIAG)</td><td>No, they need Windows drivers</td></tr>
@@ -169,8 +169,8 @@
 <div class="photo"><img src="img/tail.webp?v=0.5.0" width="2400" height="1200" alt="" loading=lazy></div></section>
 </main>
 <footer class="dark">
-  <div class="wrap cols"><a class="brand" href="#"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="220 350 584 324" width="584" height="324"><defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024"><path d="M242 372 L782 372 L712 652 L312 652 Z" fill="#fff" stroke="#fff" stroke-width="44" stroke-linejoin="round"/><rect x="311" y="433" width="22" height="58" rx="11" fill="#000"/><rect x="339" y="533" width="22" height="58" rx="11" fill="#000"/><rect x="365.3" y="433" width="22" height="58" rx="11" fill="#000"/><rect x="385.3" y="533" width="22" height="58" rx="11" fill="#000"/><rect x="419.6" y="433" width="22" height="58" rx="11" fill="#000"/><rect x="431.6" y="533" width="22" height="58" rx="11" fill="#000"/><rect x="473.9" y="433" width="22" height="58" rx="11" fill="#000"/><rect x="477.9" y="533" width="22" height="58" rx="11" fill="#000"/><rect x="528.1" y="433" width="22" height="58" rx="11" fill="#000"/><rect x="524.1" y="533" width="22" height="58" rx="11" fill="#000"/><rect x="582.4" y="433" width="22" height="58" rx="11" fill="#000"/><rect x="570.4" y="533" width="22" height="58" rx="11" fill="#000"/><rect x="636.7" y="433" width="22" height="58" rx="11" fill="#000"/><rect x="616.7" y="533" width="22" height="58" rx="11" fill="#000"/><rect x="691" y="433" width="22" height="58" rx="11" fill="#000"/><rect x="663" y="533" width="22" height="58" rx="11" fill="#000"/></mask></defs><rect width="1024" height="1024" fill="#FFFFFF" mask="url(#m)"/></svg>Plugd</a><div><h2>Plugd</h2><ul><li><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download for Mac</a></li><li><a href="#how">How it works</a></li><li><a href="#tested">Works with</a></li><li><a href="https://github.com/lncch/Plugd">Source on GitHub</a></li><li><a href="https://github.com/sponsors/lncch">Support Plugd</a></li></ul></div><div><h2>Help</h2><ul><li><a href="guides/">Guides</a></li><li><a href="guides/forscan-mac-adapter.html">Which adapter?</a></li><li><a href="#faq">FAQ</a></li><li><a href="https://github.com/lncch/Plugd/issues">Report a problem</a></li><li><a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a></li></ul></div><div><h2>Legal</h2><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li></ul></div></div>
-  <div class="wrap small"><p>FORScan is made by Alexey Savin (forscan.org). Plugd is an independent project, not affiliated with FORScan, Ford or Mazda.</p><p>Built by Almoayyad Abuljdail, <a href="https://almoayyad.dev">almoayyad.dev</a>. More projects coming. Follow me on <a href="https://github.com/lncch">GitHub</a> or <a href="https://x.com/1lnch">X (@1lnch)</a>.</p></div>
+  <div class="wrap cols"><a class="brand" href="#"><i></i>Plugd</a><div><h2>Plugd</h2><ul><li><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download for Mac</a></li><li><a href="#how">How it works</a></li><li><a href="#tested">Works with</a></li><li><a href="https://github.com/lncch/Plugd">Source on GitHub</a></li><li><a href="https://github.com/sponsors/lncch">Support Plugd</a></li></ul></div><div><h2>Help</h2><ul><li><a href="guides/">Guides</a></li><li><a href="guides/forscan-mac-adapter.html">Which adapter?</a></li><li><a href="#faq">FAQ</a></li><li><a href="https://github.com/lncch/Plugd/issues">Report a problem</a></li><li><a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a></li></ul></div><div><h2>Legal</h2><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li></ul></div></div>
+  <div class="wrap small"><p>FORScan is made by Alexey Savin (forscan.org). Plugd is an independent project, not affiliated with FORScan, Ford or Mazda.</p><p>Built by Almoayyad Abuljdail, <a href="https://almoayyad.dev">almoayyad.dev</a>. More projects coming. Follow me on <a href="https://github.com/lncch">GitHub</a> or <a href="https://x.com/1lnch">X (@1lnch)</a>.</p><p>The cars are made from <a href="https://sketchfab.com/3d-models/20f9af9b8a404d5cb022ac6fe87f21f5">Generic passenger car pack</a> by Comrade1280 (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), with changed shapes and paint.</p></div>
 </footer>
 </body>
 </html>

@@ -46,6 +46,8 @@ def footer(t, lang, path, up):
 def home(t, f, tested_faq):
     img = lambda n, a: f'<img class="shot" src="{{{{up}}}}img/{f["img"]}{n}.png?v=0.5.0" width="1760" height="1224" alt="{a}" loading="lazy">'
     photo = lambda n, w, h, a="", cls="", late=False: f'<img src="{{{{up}}}}img/{n}.webp?v=0.5.0" width="{w}" height="{h}" alt="{a}"{f" class={chr(34)}{cls}{chr(34)}" if cls else ""}{" loading=lazy" if late else ""}>'
+    # phones get their own photo, taller, with the laptop in front of the car
+    tall = lambda n, *a: f'<picture><source media="(max-width: 700px)" srcset="{{{{up}}}}img/{f["img"]}{n}-tall.webp?v=0.5.0">{photo(f["img"] + n, 2400, 1350, *a)}</picture>'
     tested, faq = tested_faq.split("\n\n", 1)
     return f'''<div class="hero-photo dark">
   <div class="wrap intro">
@@ -54,7 +56,7 @@ def home(t, f, tested_faq):
     <div class="cta"><a class="btn primary" id="get" href="{DMG}">{t["dl"]}</a><a class="btn" href="{REPO}">{t["gh"]}</a></div>
     <p class="req">{t["req"]}</p>
   </div>
-  <div class="photo">{photo(f["img"] + "studio-off", 2400, 1350)}{photo(f["img"] + "studio-on", 2400, 1350, t["photo_alt"], "lit")}</div>
+  <div class="photo">{tall("studio-off")}{tall("studio-on", t["photo_alt"], "lit")}</div>
 </div>
 
 <section><div class="wrap">

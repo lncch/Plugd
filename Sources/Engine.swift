@@ -898,7 +898,7 @@ final class Engine: ObservableObject {
         }
         refreshFiles(copiedIn: Set(added))
         if let key = added.first(where: { $0.lowercased().hasSuffix(".key") }) {
-            notice = String(format: L("License key added as O:\\%@\n\nIn FORScan: click the last icon on the left (About), then Load key, and pick it from drive O:."), key)
+            notice = String(format: L("License key added as O:\\%@\n\nIn FORScan: click the last icon on the left (About), then Load key, and pick it from the O: drive."), key)
         }
     }
 

@@ -38,8 +38,7 @@ p { text-wrap: pretty; }
 .menu summary::-webkit-details-marker { display: none; }
 .menu nav { position: absolute; inset-inline-end: 0; top: calc(100% + 10px); width: 232px; background: var(--bg); border-radius: 16px; padding: 8px; box-shadow: 0 0 0 1px var(--line), 0 24px 50px -12px rgb(0 0 0 / .35); }
 .menu nav a { display: block; padding: 11px 14px; font-size: 17px; color: var(--fg); border-radius: 9px; }
-.bar .get { height: 36px; padding: 0 16px; font-size: 14.5px; transition: opacity .2s, visibility .2s, transform .12s; }
-.bar.hold .get { opacity: 0; visibility: hidden; }
+.bar .get { height: 36px; padding: 0 16px; font-size: 14.5px; transition: transform .12s; }
 
 /* Type and buttons */
 h1, .huge, .large { font-weight: 620; font-stretch: var(--wide); letter-spacing: -.035em; line-height: 1.04; text-wrap: balance; }
@@ -68,10 +67,10 @@ code { font: 13.5px/1.65 ui-monospace, "SF Mono", Menlo, monospace; background: 
 .hero-photo .intro > p { color: var(--muted); font-size: 20px; line-height: 1.5; max-width: 32em; margin: 20px auto 0; text-wrap: balance; }
 [dir=rtl] .hero-photo .intro > p { line-height: 1.8; }
 .hero-photo .cta { justify-content: center; margin-top: 30px; }
-.hero-photo .intro > .req { margin-top: 16px; font-size: 14px; color: var(--dim); }
-.photo { position: relative; max-width: 1760px; margin: -5vw auto 0; aspect-ratio: 16 / 9; }
+.hero-photo .intro > .req { max-width: none; margin-top: 16px; font-size: 14px; color: var(--dim); }
+.photo { position: relative; max-width: 1760px; margin: -7vw auto 0; aspect-ratio: 16 / 9; }
 .photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0B0B0B, transparent 16%), linear-gradient(90deg, #0B0B0B, transparent 9%, transparent 91%, #0B0B0B); }
+.photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0B0B0B, transparent 16%, transparent 66%, #0B0B0B), linear-gradient(90deg, #0B0B0B, transparent 6%, transparent 97.5%, #0B0B0B); }
 .photo .lit { animation: lit 1.1s .7s both cubic-bezier(.3, 0, .2, 1); }
 @keyframes lit { from { opacity: 0; } }
 
@@ -140,7 +139,7 @@ main details > :last-child { padding-bottom: 10px; }
 .end .req { margin: 18px auto 0; max-width: 46em; text-wrap: balance; }
 .end .brew { justify-content: center; }
 .end .photo { margin-top: -3vw; aspect-ratio: 2 / 1; }
-.end .photo::after { background: linear-gradient(#0B0B0B, transparent 16%, transparent 80%, #0B0B0B), linear-gradient(90deg, #0B0B0B, transparent 9%, transparent 91%, #0B0B0B); }
+.end .photo::after { background: linear-gradient(#0B0B0B, transparent 16%, transparent 80%, #0B0B0B), linear-gradient(90deg, #0B0B0B, transparent 6%, transparent 97.5%, #0B0B0B); }
 
 /* Footer */
 .cols { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 40px; padding-top: 72px; }
@@ -208,7 +207,11 @@ ol.rows li::before { content: counter(s); position: absolute; inset-inline-start
   .cols { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 700px) {
-  .photo { width: 150%; margin-inline: -25%; margin-top: 0; }
+  .photo { aspect-ratio: 10 / 11; margin-top: -24px; }
+  .photo::after { background: linear-gradient(#0B0B0B, transparent 14%, transparent 86%, #0B0B0B); }
+  /* only the page, without the sidebar, so its words can be read */
+  .shot { aspect-ratio: 1.07; object-fit: cover; object-position: right; }
+  [dir=rtl] .shot { object-position: left; }
   .how ol, .feats { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   .how ol { margin-top: 40px; }
   .how h3 { margin-top: 10px; }

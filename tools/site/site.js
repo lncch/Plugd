@@ -1,11 +1,7 @@
 (function () {
   var $ = function (s, el) { return (el || document).querySelector(s); }, all = function (s, el) { return [].slice.call((el || document).querySelectorAll(s)); };
-  var bar = $('.bar'), menu = $('.menu'), get = $('#get') || $('main .btn.primary');
+  var bar = $('.bar'), menu = $('.menu');
 
-  // The small Download button shows up once the page's own one has scrolled away.
-  if (get && 'IntersectionObserver' in window) {
-    new IntersectionObserver(function (e) { bar.classList.toggle('hold', e[0].isIntersecting); }, { rootMargin: '-64px 0px 0px' }).observe(get);
-  }
   // The header takes the color of the part of the page under it.
   var darks = all('main .dark, footer.dark'), waiting = false;
   function look() {

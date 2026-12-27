@@ -636,7 +636,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .home: "Plug in your adapter and open FORScan."
         case .dashboard: "Straight from your car, while FORScan is closed."
         case .codes: "A quick look at the engine's trouble codes, without FORScan."
-        case .files: "License keys, profiles and As-Built backups. FORScan sees them as drive O:."
+        case .files: "License keys, profiles and As-Built backups. FORScan sees them on the O: drive."
         case .guide: "Short steps for the things people do most."
         case .settings: "How Plugd starts, where it shows up, and which adapter it uses."
         }
@@ -1185,7 +1185,7 @@ struct GuidePage: View {
         GuideTopic(title: "Back up before a change", icon: "externaldrive", steps: [
             "Connect, then open Configuration and programming.",
             "Pick the module you will change, for example BCM. A module is one of the car's small computers. Open its As-Built format, which is the module's saved settings.",
-            "Click Save and choose drive O:. That is your Plugd folder on the Mac. The backup shows up under Files & backups.",
+            "Click Save and choose the O: drive. That is your Plugd folder on the Mac. The backup shows up under Files & backups.",
         ])
         GuideTopic(title: "Change a setting", icon: "slider.horizontal.3", steps: [
             "You need FORScan's Extended license. Back up the module first.",
@@ -1843,7 +1843,7 @@ struct BackupHelp: View {
             Steps(steps: [
                 "Open FORScan and connect to the car.",
                 "Go to Configuration and programming, pick the module you will change (for example BCM), and start its As-Built format.",
-                "In the As-Built editor, click Save and choose drive O:.",
+                "In the As-Built editor, click Save and choose the O: drive.",
             ])
             Text("The backup then shows up under Files & backups. To undo a change, load it the same way and write it back.")
                 .foregroundStyle(Theme.soft)

@@ -18,7 +18,7 @@ HOME = {
            ("Open FORScan", "The full Windows FORScan, with its Extended license, configuration and As-Built editing.")],
     wine="FORScan is a Windows app. Plugd runs it with Wine, a free layer that runs Windows programs on macOS, and connects it to your adapter.",
     more="Also in the box",
-    feats=[("Files on drive O:", "Drag license keys, As-Built backups or profiles into Plugd. FORScan sees them on drive O:. Anything FORScan saves there lands in Documents/Plugd on your Mac."),
+    feats=[("Files FORScan can see", "Drag license keys, As-Built backups or profiles into Plugd. FORScan sees them on the O: drive. Anything FORScan saves there lands in Documents/Plugd on your Mac."),
            ("Backups in sight", "Your As-Built backups by date and car. Plugd warns you when there are none before you change a setting."),
            ("Stays current", "See when your Extended license runs out, and update FORScan from forscan.org in one click."),
            ("In the menu bar", "Adapter status, Open FORScan and engine codes. It can start at login and hide from the Dock. Needs macOS 13 or later.")],

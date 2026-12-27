@@ -34,7 +34,11 @@ im=nt.nodes.new('ShaderNodeTexImage'); nt.links.new(im.outputs[0],b.inputs['Emis
 for o in parts: o.parent=R
 for o in lid+[scr]: o.parent=H
 R.scale=(1.05,)*3; f=(C-aim); f.z=0; f.normalize(); side=Vector((-f.y,f.x,0)); p=aim+f*3.2+side*1.92; R.location=(p.x,p.y,0); R.rotation_euler=(0,0,math.atan2(f.y,f.x)+math.pi/2+math.radians(-9))
+TALL=os.environ.get('TALL')   # for phones: the laptop stands in front of the car
+if TALL:
+    C=Vector((math.sin(y)*d,-math.cos(y)*d,3.9)); aim=Vector((0,0,-.22)); cam.location=C; cam.rotation_euler=(aim-C).to_track_quat('-Z','Y').to_euler(); cam.data.lens=36/5.3*d; cam.data.sensor_fit='HORIZONTAL'
+    p=f*5.5+side*.62; R.location=(p.x,p.y,0); R.rotation_euler=(0,0,math.atan2(f.y,f.x)+math.pi/2+math.radians(-6)); R.scale=(1.22,)*3
 for w in what:
     n,_,s=w.partition(':'); im.image=bpy.data.images.load(s); k.lights(6 if n=='on' else 0)
     for h in heads: h.data.energy=420 if n=='on' else 0
-    k.shoot(f'{out}/{n}.png',W,W*9//16)
+    k.shoot(f'{out}/{n}.png',W,W*11//10 if TALL else W*9//16)

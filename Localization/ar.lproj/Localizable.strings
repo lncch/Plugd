@@ -55,7 +55,7 @@
 "Plug in your adapter and open FORScan." = "وصّل القطعة وافتح FORScan.";
 "Live readings from your car, while FORScan is closed." = "قراءات مباشرة من سيارتك عندما يكون FORScan مغلقًا.";
 "A quick look at the engine's trouble codes, without FORScan." = "نظرة سريعة على أعطال المحرك بدون FORScan.";
-"License keys, profiles and As-Built backups. FORScan sees them as drive O:." = "مفاتيح الترخيص وملفات السيارات ونسخ As-Built. يراها FORScan على القرص O:‎.";
+"License keys, profiles and As-Built backups. FORScan sees them on the O: drive." = "مفاتيح الترخيص وملفات السيارات ونسخ As-Built. يراها FORScan على القرص O:‎.";
 "Short steps for the things people do most." = "خطوات قصيرة لأكثر المهام شيوعًا.";
 "How Plugd starts, where it shows up, and which adapter it uses." = "كيف يبدأ Plugd، وأين يظهر، وأي قطعة يستخدم.";
 "Plugd %@ is out" = "صدر Plugd %@";
@@ -105,7 +105,7 @@
 "Connect the adapter to your Mac: plug in its USB cable, or pair it in System Settings > Bluetooth." = "وصّل القطعة بالماك: بكابل USB، أو اقرنها من إعدادات النظام > Bluetooth.";
 "Turn the ignition on: press the Start button without the brake, or turn the key to ON. If the adapter has an HS/MS switch, set it to HS." = "ضع السيارة في وضع التشغيل (ON) دون تشغيل المحرك: اضغط زر Start من غير الضغط على الفرامل، أو أدر المفتاح إلى ON. وإذا كان في القطعة مفتاح HS/MS، فاجعله على HS.";
 "Pick the module you will change, for example BCM. A module is one of the car's small computers. Open its As-Built format, which is the module's saved settings." = "اختر الوحدة التي ستغيّرها، مثلًا BCM. الوحدة كمبيوتر صغير داخل السيارة. ثم افتح As-Built format الخاص بها، وفيه إعدادات الوحدة المحفوظة.";
-"Click Save and choose drive O:. That is your Plugd folder on the Mac. The backup shows up under Files & backups." = "اضغط Save واختر القرص O:‎. هذا هو مجلد Plugd على الماك. تظهر النسخة تحت «الملفات والنسخ».";
+"Click Save and choose the O: drive. That is your Plugd folder on the Mac. The backup shows up under Files & backups." = "اضغط Save واختر القرص O:‎. هذا هو مجلد Plugd على الماك. تظهر النسخة تحت «الملفات والنسخ».";
 "Pick the key on drive O:, which is your Plugd folder on the Mac. You do this once; the key stays." = "اختر المفتاح من القرص O:‎، وهو مجلد Plugd على الماك. تفعل هذا مرة واحدة فقط، ويبقى المفتاح محفوظًا.";
 "Your Mac needs a small free program, called a driver, to use this adapter (%@ chip). Install it, then unplug the adapter and plug it in again." = "يحتاج الماك إلى برنامج صغير مجاني يُسمّى تعريفًا (driver) ليعمل مع هذه القطعة (شريحة %@). ثبّته، ثم افصل القطعة وأعد توصيلها.";
 "Read and clear engine codes" = "قراءة أعطال المحرك ومسحها";
@@ -327,14 +327,14 @@
 "Save an As-Built backup" = "حفظ نسخة As-Built";
 "Open FORScan and connect to the car." = "افتح FORScan واتصل بالسيارة.";
 "Go to Configuration and programming, pick the module you will change (for example BCM), and start its As-Built format." = "انتقل إلى Configuration and programming، اختر الوحدة التي ستغيّرها (مثلًا BCM)، وابدأ As-Built format.";
-"In the As-Built editor, click Save and choose drive O:." = "في محرّر As-Built اضغط Save واختر القرص O:‎.";
+"In the As-Built editor, click Save and choose the O: drive." = "في محرّر As-Built اضغط Save واختر القرص O:‎.";
 "The backup then shows up under Files & backups. To undo a change, load it the same way and write it back." = "بعدها تظهر النسخة تحت «الملفات والنسخ». للتراجع عن تغيير، افتحها بالطريقة نفسها (Load) ثم اكتبها إلى السيارة (Write).";
 "FORScan License" = "ترخيص FORScan";
 "FORScan is free software by Alexey Savin. Read and accept its license to continue." = "‏FORScan برنامج مجاني من Alexey Savin. اقرأ الترخيص ووافق عليه للمتابعة.";
 "Decline" = "لا أوافق";
 "I Accept" = "أوافق";
 "Choose files for FORScan: license keys, As-Built backups, profiles" = "اختر ملفات لـ FORScan: مفاتيح ترخيص، نسخ As-Built، ملفات السيارات";
-"License key added as O:\\%@\n\nIn FORScan: click the last icon on the left (About), then Load key, and pick it from drive O:." = "أُضيف مفتاح الترخيص باسم O:\\%@\n\nفي FORScan: اضغط آخر أيقونة على اليسار (About)، ثم Load key، واختره من القرص O:‎.";
+"License key added as O:\\%@\n\nIn FORScan: click the last icon on the left (About), then Load key, and pick it from the O: drive." = "أُضيف مفتاح الترخيص باسم O:\\%@\n\nفي FORScan: اضغط آخر أيقونة على اليسار (About)، ثم Load key، واختره من القرص O:‎.";
 "Could not move Wine and FORScan to the Trash: %@" = "تعذّر نقل Wine و FORScan إلى سلة المهملات: %@";
 "Could not save the report: %@" = "تعذّر حفظ التقرير: %@";
 "Could not send the report. It is saved on your Desktop, with the license key and hardware id removed.\n\nAttach it to the email that just opened." = "تعذّر إرسال التقرير. حُفظ على سطح المكتب بعد حذف مفتاح الترخيص ورقم الجهاز منه.\n\nأرفقه مع البريد الذي فُتح للتو.";
