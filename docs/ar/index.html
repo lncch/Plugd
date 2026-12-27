@@ -19,8 +19,8 @@
 <meta property="og:image" content="https://plugd.almoayyad.dev/img/social-preview.png?v=0.5.0">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="../img/icon.png?v=0.5.0">
-<link rel="stylesheet" href="../site.css?v=58b974ca">
-<script src="../site.js?v=58b974ca" defer></script>
+<link rel="stylesheet" href="../site.css?v=7a3023e5">
+<script src="../site.js?v=7a3023e5" defer></script>
 </head>
 <body class="home">
 <a class="skip" href="#main">انتقل إلى المحتوى</a>
@@ -31,30 +31,32 @@
   <details class="menu"><summary>القائمة</summary><nav aria-label="القائمة"><a href="#how">طريقة العمل</a><a href="#faq">أسئلة شائعة</a><a href="../ar/guides/">الأدلة</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="../" lang="en" hreflang="en">English</a></nav></details>
 </div></header>
 <main id="main">
-<div class="hero-photo dark">
+<div class="top dark">
   <div class="wrap intro">
     <h1>FORScan على&nbsp;الماك.</h1>
     <p>يجهّز Plugd كل ما يحتاجه FORScan، ويجد قطعة OBD، ويفتح FORScan بضغطة واحدة. بدون ويندوز، ومجانًا.</p>
     <div class="cta"><a class="btn primary" id="get" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a><a class="btn" href="https://github.com/lncch/Plugd">نجمة على GitHub</a></div>
     <p class="req">أجهزة Apple Silicon و Intel. نظام macOS 12 أو أحدث. قطعة USB أو Bluetooth أو Wi-Fi.</p>
   </div>
-  <div class="photo"><picture><source media="(max-width: 700px)" srcset="../img/ar/studio-off-tall.webp?v=0.5.0"><img src="../img/ar/studio-off.webp?v=0.5.0" width="2400" height="1350" alt=""></picture><picture><source media="(max-width: 700px)" srcset="../img/ar/studio-on-tall.webp?v=0.5.0"><img src="../img/ar/studio-on.webp?v=0.5.0" width="2400" height="1350" alt="جهاز ماك عليه Plugd، وخلفه سيارة أنوارها مضاءة" class="lit"></picture></div>
+  <div class="wrap"><div class="app"><picture class="off"><source media="(max-width: 700px)" srcset="../img/ar/off-phone.webp?v=0.5.0" width="1440" height="1520"><img class="shot" src="../img/ar/off.webp?v=0.5.0" width="2400" height="1520" alt=""></picture><picture class="live"><source media="(max-width: 700px)" srcset="../img/ar/live-phone.webp?v=0.5.0" width="1440" height="1520"><img class="shot" src="../img/ar/live.webp?v=0.5.0" width="2400" height="1520" alt="صفحة القراءات المباشرة في Plugd، ولكل قراءة خط يعرض آخر دقيقة"></picture></div></div>
 </div>
 
 <section><div class="wrap">
   <div class="head"><h2 class="huge">توجد مشكلة؟ ترى مكانها.</h2><p class="lead">يتتبّع Plugd الاتصال من الماك إلى القطعة إلى السيارة. ويحدّد أين توقّف، ويكتب لك الخطوة التالية.</p></div>
-  <figure><img class="shot" src="../img/ar/fix.png?v=0.5.0" width="1760" height="1292" alt="صفحة سيارتي في Plugd: القطعة لا تستجيب، ومعها خطوتان للحل" loading="lazy"></figure>
+  <div class="tabs" role="tablist" aria-label="توجد مشكلة؟ ترى مكانها."><button type="button" role="tab" id="p0" aria-controls="s0" aria-selected="true"><b>القطعة لا تستجيب</b><span>تأكد من ضوئها، ثم أعد الاتصال.</span></button><button type="button" role="tab" id="p1" aria-controls="s1" aria-selected="false" tabindex=-1><b>السيارة لا تستجيب</b><span>السيارة ليست في وضع التشغيل (ON). شغّله.</span></button><button type="button" role="tab" id="p2" aria-controls="s2" aria-selected="false" tabindex=-1><b>القطعة تحتاج تعريفًا</b><span>يعطيك Plugd رابط التعريف المناسب لشريحتها.</span></button></div>
+  <div role="tabpanel" id="s0" aria-labelledby="p0"><img class="shot" src="../img/ar/fix-1.webp?v=0.5.0" width="2080" height="1280" alt="القطعة لا تستجيب. تأكد من ضوئها، ثم أعد الاتصال." loading="lazy"></div><div role="tabpanel" id="s1" aria-labelledby="p1" hidden><img class="shot" src="../img/ar/fix-2.webp?v=0.5.0" width="2080" height="1280" alt="السيارة لا تستجيب. السيارة ليست في وضع التشغيل (ON). شغّله." loading="lazy"></div><div role="tabpanel" id="s2" aria-labelledby="p2" hidden><img class="shot" src="../img/ar/fix-3.webp?v=0.5.0" width="2080" height="1280" alt="القطعة تحتاج تعريفًا. يعطيك Plugd رابط التعريف المناسب لشريحتها." loading="lazy"></div>
 </div></section>
 
-<section><div class="wrap side">
-  <div><h2 class="huge">محرك سيارتك، مباشرة.</h2><p class="lead">دوران المحرك والسرعة وحرارة المحرك والبطارية ومستوى الوقود وغيرها، مرة كل ثانية تقريبًا. تظهر القراءات التي تدعمها سيارتك. وسجّل مشوارك في ملف CSV يفتحه Numbers أو Excel.</p></div>
-  <figure><img class="shot" src="../img/ar/dashboard.png?v=0.5.0" width="1760" height="1292" alt="صفحة القراءات المباشرة في Plugd، ولكل قراءة خط يعرض آخر دقيقة" loading="lazy"></figure>
+<section class="dark readings"><div class="wrap">
+  <div class="head"><h2 class="huge">محرك سيارتك، مباشرة.</h2><p class="lead">دوران المحرك والسرعة وحرارة المحرك والبطارية ومستوى الوقود وغيرها، مرة كل ثانية تقريبًا. تظهر القراءات التي تدعمها سيارتك. وسجّل مشوارك في ملف CSV يفتحه Numbers أو Excel.</p></div>
+  <ul id="live"><li><span>دورات المحرك</span><b class="ltr"><i>1840</i> <small>rpm</small></b><svg viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path/></svg></li><li><span>السرعة</span><b class="ltr"><i>62</i> <small>km/h</small></b><svg viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path/></svg></li><li><span>حرارة سائل التبريد</span><b class="ltr"><i>90</i> <small>°C</small></b><svg viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path/></svg></li><li><span>حمل المحرك</span><b class="ltr"><i>34</i> <small>%</small></b><svg viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path/></svg></li><li><span>البطارية</span><b class="ltr"><i>14.2</i> <small>V</small></b><svg viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path/></svg></li></ul>
+  <p class="req">قراءات للتوضيح.</p>
 </div></section>
 
 <section><div class="wrap side">
   <div><h2 class="huge">الأعطال بكلمات واضحة.</h2><p class="lead">اقرأ أعطال المحرك في ثوانٍ، بدون فتح FORScan. ومع كل عطل مخزّن ترى معناه وحالة المحرك لحظة تسجيله.</p>
-  <dl class="codes"><div><dt>P0171</dt><dd>خليط الوقود فقير (الصف 1)</dd></div><div><dt>P0420</dt><dd>كفاءة المحوّل الحفّاز أقل من الحد (الصف 1)</dd></div><div><dt>P0302</dt><dd>خلل احتراق في الأسطوانة 2</dd></div></dl></div>
-  <figure><img class="shot" src="../img/ar/codes.png?v=0.5.0" width="1760" height="1292" alt="صفحة أعطال المحرك في Plugd وفيها ثلاثة أعطال ومعانيها" loading="lazy"></figure>
+  <dl class="codes"><div><dt>P0171</dt><dd>خليط الوقود فقير (الصف&nbsp;1)</dd></div><div><dt>P0420</dt><dd>كفاءة المحوّل الحفّاز أقل من الحد (الصف&nbsp;1)</dd></div><div><dt>P0302</dt><dd>خلل احتراق في الأسطوانة 2</dd></div></dl></div>
+  <figure><img class="shot" src="../img/ar/codes.webp?v=0.5.0" width="1760" height="1292" alt="صفحة أعطال المحرك في Plugd وفيها ثلاثة أعطال ومعانيها" loading="lazy"></figure>
 </div></section>
 
 <section class="how" id="how"><div class="wrap">
@@ -117,12 +119,12 @@
 </section>
 
 <section class="end dark"><div class="wrap">
+  <svg class="port" viewBox="0 0 440 202" aria-hidden="true"><path d="M4.0 24.8Q1.0 1.0 25.0 1.0L415.0 1.0Q439.0 1.0 436.0 24.8L417.0 177.2Q414.0 201.0 390.0 201.0L50.0 201.0Q26.0 201.0 23.0 177.2Z"/><path class="in" d="M17.3 30.8Q15.0 15.0 31.0 15.0L409.0 15.0Q425.0 15.0 422.7 30.8L402.3 171.2Q400.0 187.0 384.0 187.0L56.0 187.0Q40.0 187.0 37.7 171.2Z"/><path class="in" d="M158.5 101.5h123"/><rect x="61.0" y="54" width="10" height="26" rx="2.5"/><rect x="105.0" y="54" width="10" height="26" rx="2.5"/><rect x="149.0" y="54" width="10" height="26" rx="2.5"/><rect class="on" style="--n:4" x="193.0" y="54" width="10" height="26" rx="2.5"/><rect class="on" style="--n:5" x="237.0" y="54" width="10" height="26" rx="2.5"/><rect class="on" style="--n:6" x="281.0" y="54" width="10" height="26" rx="2.5"/><rect x="325.0" y="54" width="10" height="26" rx="2.5"/><rect x="369.0" y="54" width="10" height="26" rx="2.5"/><rect x="66.3" y="123" width="10" height="26" rx="2.5"/><rect x="108.8" y="123" width="10" height="26" rx="2.5"/><rect x="151.3" y="123" width="10" height="26" rx="2.5"/><rect x="193.8" y="123" width="10" height="26" rx="2.5"/><rect x="236.2" y="123" width="10" height="26" rx="2.5"/><rect class="on" style="--n:6" x="278.7" y="123" width="10" height="26" rx="2.5"/><rect x="321.2" y="123" width="10" height="26" rx="2.5"/><rect class="on" style="--n:0" x="363.7" y="123" width="10" height="26" rx="2.5"/></svg>
   <h2 class="huge">سيارتك بانتظارك.</h2>
   <div class="cta"><a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a><a class="btn" href="https://github.com/lncch/Plugd">نجمة على GitHub</a></div>
   <p class="req">عبر Homebrew: <span class="brew"><code dir="ltr">brew trust --cask lncch/tap/plugd &amp;&amp;<br>brew install --cask lncch/tap/plugd</code><button type="button" class="copy" data-copy="brew trust --cask lncch/tap/plugd &amp;&amp; brew install --cask lncch/tap/plugd" data-done="تم النسخ" hidden>نسخ</button></span></p>
   <p class="req"><b>الجديد في 0.4.4.</b> صارت القطع المضبوطة على سرعات أعلى تعمل. ويوقظ Plugd قطع Bluetooth قبل فتح FORScan. ويشرح التجهيز ما تفعله إذا منع برنامج مكافحة الفيروسات أو شبكتك التنزيل.</p>
-</div>
-<div class="photo"><img src="../img/tail.webp?v=0.5.0" width="2400" height="1200" alt="" loading=lazy></div></section>
+</div></section>
 </main>
 <footer class="dark">
   <div class="wrap cols"><a class="brand" href="#"><i></i>Plugd</a><div><h2>Plugd</h2><ul><li><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a></li><li><a href="#how">طريقة العمل</a></li><li><a href="https://github.com/lncch/Plugd">الكود على GitHub</a></li><li><a href="https://github.com/sponsors/lncch">ادعم Plugd</a></li></ul></div><div><h2>المساعدة</h2><ul><li><a href="../ar/guides/">الأدلة</a></li><li><a href="../ar/guides/forscan-mac-adapter.html">أي قطعة أحتاج؟</a></li><li><a href="#faq">أسئلة شائعة</a></li><li><a href="https://github.com/lncch/Plugd/issues">الإبلاغ عن مشكلة</a></li><li><a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a></li></ul></div><div><h2>قانوني</h2><ul><li><a href="../ar/privacy.html">الخصوصية</a></li><li><a href="../ar/terms.html">الشروط</a></li></ul></div></div>

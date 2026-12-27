@@ -1,6 +1,6 @@
 #!/bin/bash
 # Renders brand/social-preview.html to docs/img/social-preview.png (2560x1280, GitHub's
-# 1280x640 at 2x) with headless Chrome, as tools/icon.sh does. Needs network for the Geist font.
+# 1280x640 at 2x) with headless Chrome, as tools/icon.sh does.
 # Upload the PNG in GitHub: Settings > General > Social preview.
 set -euo pipefail
 cd "$(dirname "$0")/.."

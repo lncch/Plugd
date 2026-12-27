@@ -21,10 +21,9 @@
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Plugd","description":"Runs FORScan, the Ford diagnostic tool, on a Mac with Wine. Free and open source.","url":"https://plugd.almoayyad.dev/","downloadUrl":"https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg","applicationCategory":"UtilitiesApplication","operatingSystem":"macOS 12 or later","softwareVersion":"0.4.4","license":"https://www.gnu.org/licenses/gpl-3.0.html","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Almoayyad Abuljdail","url":"https://almoayyad.dev"}}
 </script>
 <link rel="icon" href="img/icon.png?v=0.5.0">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=58b974ca">
-<script src="site.js?v=58b974ca" defer></script>
+<link rel="preload" href="font/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css?v=7a3023e5">
+<script src="site.js?v=7a3023e5" defer></script>
 </head>
 <body class="home">
 <a class="skip" href="#main">Skip to the page</a>
@@ -35,35 +34,37 @@
   <details class="menu"><summary>Menu</summary><nav aria-label="Menu"><a href="#how">How it works</a><a href="#faq">FAQ</a><a href="guides/">Guides</a><a href="https://github.com/lncch/Plugd">GitHub</a><a href="ar/" lang="ar" hreflang="ar">العربية</a></nav></details>
 </div></header>
 <main id="main">
-<div class="hero-photo dark">
+<div class="top dark">
   <div class="wrap intro">
     <h1>FORScan on&nbsp;your&nbsp;Mac.</h1>
     <p>Plugd sets up everything FORScan needs, finds your OBD adapter and opens FORScan with one click. No Windows, and it’s free.</p>
     <div class="cta"><a class="btn primary" id="get" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download for Mac</a><a class="btn" href="https://github.com/lncch/Plugd">Star on GitHub</a></div>
     <p class="req">Apple Silicon and Intel. macOS 12 or later. USB, Bluetooth or Wi-Fi adapter.</p>
   </div>
-  <div class="photo"><picture><source media="(max-width: 700px)" srcset="img/studio-off-tall.webp?v=0.5.0"><img src="img/studio-off.webp?v=0.5.0" width="2400" height="1350" alt=""></picture><picture><source media="(max-width: 700px)" srcset="img/studio-on-tall.webp?v=0.5.0"><img src="img/studio-on.webp?v=0.5.0" width="2400" height="1350" alt="A laptop with Plugd open, in front of a car with its headlights on" class="lit"></picture></div>
+  <div class="wrap"><div class="app"><picture class="off"><source media="(max-width: 700px)" srcset="img/off-phone.webp?v=0.5.0" width="1440" height="1520"><img class="shot" src="img/off.webp?v=0.5.0" width="2400" height="1520" alt=""></picture><picture class="live"><source media="(max-width: 700px)" srcset="img/live-phone.webp?v=0.5.0" width="1440" height="1520"><img class="shot" src="img/live.webp?v=0.5.0" width="2400" height="1520" alt="The Live readings page in Plugd, with a line for each reading over the last minute"></picture></div></div>
 </div>
 
 <section><div class="wrap">
   <div class="head"><h2 class="huge">Something wrong? It shows you where.</h2><p class="lead">Plugd follows the line from your Mac to the adapter to the car. It marks where the line stops and tells you the next step.</p></div>
-  <figure><img class="shot" src="img/fix.png?v=0.5.0" width="1760" height="1292" alt="The My car page in Plugd: the adapter is not answering, with two steps to fix it" loading="lazy"></figure>
+  <div class="tabs" role="tablist" aria-label="Something wrong? It shows you where."><button type="button" role="tab" id="p0" aria-controls="s0" aria-selected="true"><b>Adapter not answering</b><span>Check its light, then connect again.</span></button><button type="button" role="tab" id="p1" aria-controls="s1" aria-selected="false" tabindex=-1><b>Car not answering</b><span>The ignition is off. Turn it on.</span></button><button type="button" role="tab" id="p2" aria-controls="s2" aria-selected="false" tabindex=-1><b>Adapter needs a driver</b><span>Plugd links to the right one for its chip.</span></button></div>
+  <div role="tabpanel" id="s0" aria-labelledby="p0"><img class="shot" src="img/fix-1.webp?v=0.5.0" width="2080" height="1280" alt="Adapter not answering. Check its light, then connect again." loading="lazy"></div><div role="tabpanel" id="s1" aria-labelledby="p1" hidden><img class="shot" src="img/fix-2.webp?v=0.5.0" width="2080" height="1280" alt="Car not answering. The ignition is off. Turn it on." loading="lazy"></div><div role="tabpanel" id="s2" aria-labelledby="p2" hidden><img class="shot" src="img/fix-3.webp?v=0.5.0" width="2080" height="1280" alt="Adapter needs a driver. Plugd links to the right one for its chip." loading="lazy"></div>
 </div></section>
 
-<section><div class="wrap side">
-  <div><h2 class="huge">Your engine, live.</h2><p class="lead">Engine speed, speed, coolant, battery, fuel level and more, about once a second. You see the readings your car supports. Record a drive to a CSV file for Numbers or Excel.</p></div>
-  <figure><img class="shot" src="img/dashboard.png?v=0.5.0" width="1760" height="1292" alt="The Live readings page in Plugd, with a line for each reading over the last minute" loading="lazy"></figure>
+<section class="dark readings"><div class="wrap">
+  <div class="head"><h2 class="huge">Your engine, live.</h2><p class="lead">Engine speed, speed, coolant, battery, fuel level and more, about once a second. You see the readings your car supports. Record a drive to a CSV file for Numbers or Excel.</p></div>
+  <ul id="live"><li><span>Engine speed</span><b class="ltr"><i>1840</i> <small>rpm</small></b><svg viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path/></svg></li><li><span>Speed</span><b class="ltr"><i>62</i> <small>km/h</small></b><svg viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path/></svg></li><li><span>Coolant</span><b class="ltr"><i>90</i> <small>°C</small></b><svg viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path/></svg></li><li><span>Engine load</span><b class="ltr"><i>34</i> <small>%</small></b><svg viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path/></svg></li><li><span>Battery</span><b class="ltr"><i>14.2</i> <small>V</small></b><svg viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path/></svg></li></ul>
+  <p class="req">Example readings.</p>
 </div></section>
 
 <section><div class="wrap side">
   <div><h2 class="huge">Codes in plain words.</h2><p class="lead">Read the engine’s error codes in a few seconds, without opening FORScan. For each stored code, see what it means and what the engine was doing when it was set.</p>
-  <dl class="codes"><div><dt>P0171</dt><dd>Fuel mixture too lean (bank 1)</dd></div><div><dt>P0420</dt><dd>Catalytic converter efficiency below limit (bank 1)</dd></div><div><dt>P0302</dt><dd>Misfire on cylinder 2</dd></div></dl></div>
-  <figure><img class="shot" src="img/codes.png?v=0.5.0" width="1760" height="1292" alt="The Engine codes page in Plugd, with three codes and their meanings" loading="lazy"></figure>
+  <dl class="codes"><div><dt>P0171</dt><dd>Fuel mixture too lean (bank&nbsp;1)</dd></div><div><dt>P0420</dt><dd>Catalytic converter efficiency below limit (bank&nbsp;1)</dd></div><div><dt>P0302</dt><dd>Misfire on cylinder 2</dd></div></dl></div>
+  <figure><img class="shot" src="img/codes.webp?v=0.5.0" width="1760" height="1292" alt="The Engine codes page in Plugd, with three codes and their meanings" loading="lazy"></figure>
 </div></section>
 
 <section class="how" id="how"><div class="wrap">
   <h2 class="huge">Two minutes to set up.</h2>
-  <ol><li><h3>Set up once</h3><p>Click Set Up and Plugd gets everything FORScan needs, including FORScan itself from forscan.org. You only read and accept FORScan’s license.</p></li><li><h3>Plug in</h3><p>Plug the adapter into the car and your Mac. Using Bluetooth? Pair it with your Mac first.</p></li><li><h3>Open FORScan</h3><p>The full Windows FORScan, with its Extended license, configuration and As-Built editing.</p></li></ol>
+  <ol><li><h3>Set up once</h3><p>Click Set Up and Plugd gets everything FORScan needs, including FORScan itself from forscan.org. You only read and accept FORScan’s license.</p></li><li><h3>Plug in</h3><p>Plug the adapter into the car and your Mac. Using Bluetooth? Pair it with your Mac first.</p></li><li><h3>Open FORScan</h3><p>The full Windows FORScan, with its Extended license, configuration and <span class='keep'>As-Built</span> editing.</p></li></ol>
   <p class="req">FORScan is a Windows app. Plugd runs it with Wine, a free layer that runs Windows programs on macOS, and connects it to your adapter.</p>
   <h3 class="more">Also in the box</h3>
   <dl class="feats"><div><dt>Files FORScan can see</dt><dd>Drag license keys, As-Built backups or profiles into Plugd. FORScan sees them on the O: drive. Anything FORScan saves there lands in Documents/Plugd on your Mac.</dd></div><div><dt>Backups in sight</dt><dd>Your As-Built backups by date and car. Plugd warns you when there are none before you change a setting.</dd></div><div><dt>Stays current</dt><dd>See when your Extended license runs out, and update FORScan from forscan.org in one click.</dd></div><div><dt>In the menu bar</dt><dd>Adapter status, Open FORScan and engine codes. It can start at login and hide from the Dock. Needs macOS 13 or later.</dd></div></dl>
@@ -112,12 +113,12 @@
 </section>
 
 <section class="end dark"><div class="wrap">
+  <svg class="port" viewBox="0 0 440 202" aria-hidden="true"><path d="M4.0 24.8Q1.0 1.0 25.0 1.0L415.0 1.0Q439.0 1.0 436.0 24.8L417.0 177.2Q414.0 201.0 390.0 201.0L50.0 201.0Q26.0 201.0 23.0 177.2Z"/><path class="in" d="M17.3 30.8Q15.0 15.0 31.0 15.0L409.0 15.0Q425.0 15.0 422.7 30.8L402.3 171.2Q400.0 187.0 384.0 187.0L56.0 187.0Q40.0 187.0 37.7 171.2Z"/><path class="in" d="M158.5 101.5h123"/><rect x="61.0" y="54" width="10" height="26" rx="2.5"/><rect x="105.0" y="54" width="10" height="26" rx="2.5"/><rect x="149.0" y="54" width="10" height="26" rx="2.5"/><rect class="on" style="--n:4" x="193.0" y="54" width="10" height="26" rx="2.5"/><rect class="on" style="--n:5" x="237.0" y="54" width="10" height="26" rx="2.5"/><rect class="on" style="--n:6" x="281.0" y="54" width="10" height="26" rx="2.5"/><rect x="325.0" y="54" width="10" height="26" rx="2.5"/><rect x="369.0" y="54" width="10" height="26" rx="2.5"/><rect x="66.3" y="123" width="10" height="26" rx="2.5"/><rect x="108.8" y="123" width="10" height="26" rx="2.5"/><rect x="151.3" y="123" width="10" height="26" rx="2.5"/><rect x="193.8" y="123" width="10" height="26" rx="2.5"/><rect x="236.2" y="123" width="10" height="26" rx="2.5"/><rect class="on" style="--n:6" x="278.7" y="123" width="10" height="26" rx="2.5"/><rect x="321.2" y="123" width="10" height="26" rx="2.5"/><rect class="on" style="--n:0" x="363.7" y="123" width="10" height="26" rx="2.5"/></svg>
   <h2 class="huge">Your car is waiting.</h2>
   <div class="cta"><a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download for Mac</a><a class="btn" href="https://github.com/lncch/Plugd">Star on GitHub</a></div>
   <p class="req">With Homebrew: <span class="brew"><code dir="ltr">brew trust --cask lncch/tap/plugd &amp;&amp;<br>brew install --cask lncch/tap/plugd</code><button type="button" class="copy" data-copy="brew trust --cask lncch/tap/plugd &amp;&amp; brew install --cask lncch/tap/plugd" data-done="Copied" hidden>Copy</button></span></p>
   <p class="req"><b>New in 0.4.4.</b> Adapters set to faster speeds now work. Plugd wakes Bluetooth adapters before FORScan opens. Set Up explains what to do when an antivirus app or your network blocks a download.</p>
-</div>
-<div class="photo"><img src="img/tail.webp?v=0.5.0" width="2400" height="1200" alt="" loading=lazy></div></section>
+</div></section>
 </main>
 <footer class="dark">
   <div class="wrap cols"><a class="brand" href="#"><i></i>Plugd</a><div><h2>Plugd</h2><ul><li><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">Download for Mac</a></li><li><a href="#how">How it works</a></li><li><a href="https://github.com/lncch/Plugd">Source on GitHub</a></li><li><a href="https://github.com/sponsors/lncch">Support Plugd</a></li></ul></div><div><h2>Help</h2><ul><li><a href="guides/">Guides</a></li><li><a href="guides/forscan-mac-adapter.html">Which adapter?</a></li><li><a href="#faq">FAQ</a></li><li><a href="https://github.com/lncch/Plugd/issues">Report a problem</a></li><li><a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a></li></ul></div><div><h2>Legal</h2><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li></ul></div></div>

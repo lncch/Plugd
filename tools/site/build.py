@@ -42,35 +42,56 @@ def footer(t, lang, path, up):
   <div class="wrap small">{"".join(f"<p>{x}</p>" for x in t["credits"])}</div>
 </footer>'''
 
+def port():
+    """The OBD port, drawn like the one in the app (Port in Sources/Scene.swift)."""
+    def shell(inset, r):
+        l, t, w, b = inset, inset, 440 - inset, 202 - inset
+        p = [(l, t), (w, t), (w - 25, b), (l + 25, b)]
+        toward = lambda a, c: tuple(x + (y - x) * r / ((c[0] - a[0]) ** 2 + (c[1] - a[1]) ** 2) ** .5 for x, y in zip(a, c))
+        turns = [(toward(p[i], p[i - 1]), p[i], toward(p[i], p[(i + 1) % 4])) for i in range(4)]
+        xy = lambda q: f"{q[0]:.1f} {q[1]:.1f}"
+        return "M" + "L".join(f"{xy(i)}Q{xy(c)} {xy(o)}" for i, c, o in turns) + "Z"
+    pins = ""
+    for n in range(1, 17):
+        edge, y = (66, 67) if n <= 8 else (71.3, 136)
+        on = f' class="on" style="--n:{n % 8}"' if n in (4, 5, 6, 14, 16) else ""
+        pins += f'<rect{on} x="{edge + (440 - 2 * edge) * ((n - 1) % 8) / 7 - 5:.1f}" y="{y - 13}" width="10" height="26" rx="2.5"/>'
+    return f'<svg class="port" viewBox="0 0 440 202" aria-hidden="true"><path d="{shell(1, 24)}"/><path class="in" d="{shell(15, 16)}"/><path class="in" d="M158.5 101.5h123"/>{pins}</svg>'
+
 def home(t, f, faq):
-    img = lambda n, a: f'<img class="shot" src="{{{{up}}}}img/{f["img"]}{n}.png?v=0.5.0" width="1760" height="1292" alt="{a}" loading="lazy">'
-    photo = lambda n, w, h, a="", cls="", late=False: f'<img src="{{{{up}}}}img/{n}.webp?v=0.5.0" width="{w}" height="{h}" alt="{a}"{f" class={chr(34)}{cls}{chr(34)}" if cls else ""}{" loading=lazy" if late else ""}>'
-    # phones get their own photo, taller, with the laptop in front of the car
-    tall = lambda n, *a: f'<picture><source media="(max-width: 700px)" srcset="{{{{up}}}}img/{f["img"]}{n}-tall.webp?v=0.5.0">{photo(f["img"] + n, 2400, 1350, *a)}</picture>'
-    return f'''<div class="hero-photo dark">
+    src = lambda n: f'{{{{up}}}}img/{f["img"]}{n}.webp?v=0.5.0'
+    img = lambda n, w, h, a, extra=' loading="lazy"': f'<img class="shot" src="{src(n)}" width="{w}" height="{h}" alt="{a}"{extra}>'
+    # phones get the app in a narrow window, so its words can be read
+    top = lambda n, a, cls: f'<picture class="{cls}"><source media="(max-width: 700px)" srcset="{src(n + "-phone")}" width="1440" height="1520">{img(n, 2400, 1520, a, "")}</picture>'
+    tabs = "".join(f'<button type="button" role="tab" id="p{i}" aria-controls="s{i}" aria-selected="{str(not i).lower()}"{" tabindex=-1" if i else ""}><b>{a}</b><span>{b}</span></button>' for i, (a, b) in enumerate(t["problems"]))
+    shots = "".join(f'<div role="tabpanel" id="s{i}" aria-labelledby="p{i}"{" hidden" if i else ""}>{img(f"fix-{i + 1}", 2080, 1280, a + ". " + b)}</div>' for i, (a, b) in enumerate(t["problems"]))
+    rows = "".join(f'<li><span>{n}</span><b class="ltr"><i>{v}</i> <small>{u}</small></b><svg viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path/></svg></li>' for (n, u), v in zip(t["readings"], ("1840", "62", "90", "34", "14.2")))
+    return f'''<div class="top dark">
   <div class="wrap intro">
     <h1>{t["h1"]}</h1>
     <p>{t["sub"]}</p>
     <div class="cta"><a class="btn primary" id="get" href="{DMG}">{t["dl"]}</a><a class="btn" href="{REPO}">{t["gh"]}</a></div>
     <p class="req">{t["req"]}</p>
   </div>
-  <div class="photo">{tall("studio-off")}{tall("studio-on", t["photo_alt"], "lit")}</div>
+  <div class="wrap"><div class="app">{top("off", "", "off")}{top("live", t["alt"][0], "live")}</div></div>
 </div>
 
 <section><div class="wrap">
   <div class="head"><h2 class="huge">{t["wrong"]}</h2><p class="lead">{t["wrong_p"]}</p></div>
-  <figure>{img("fix", t["alt"][0])}</figure>
+  <div class="tabs" role="tablist" aria-label="{t["wrong"]}">{tabs}</div>
+  {shots}
 </div></section>
 
-<section><div class="wrap side">
-  <div><h2 class="huge">{t["live"]}</h2><p class="lead">{t["live_p"]}</p></div>
-  <figure>{img("dashboard", t["alt"][1])}</figure>
+<section class="dark readings"><div class="wrap">
+  <div class="head"><h2 class="huge">{t["live"]}</h2><p class="lead">{t["live_p"]}</p></div>
+  <ul id="live">{rows}</ul>
+  <p class="req">{t["sample"]}</p>
 </div></section>
 
 <section><div class="wrap side">
   <div><h2 class="huge">{t["codes"]}</h2><p class="lead">{t["codes_p"]}</p>
   <dl class="codes">{"".join(f"<div><dt>{c}</dt><dd>{m}</dd></div>" for c, m in t["code_list"])}</dl></div>
-  <figure>{img("codes", t["alt"][2])}</figure>
+  <figure>{img("codes", 1760, 1292, t["alt"][1])}</figure>
 </div></section>
 
 <section class="how" id="how"><div class="wrap">
@@ -84,12 +105,12 @@ def home(t, f, faq):
 {faq.strip()}
 
 <section class="end dark"><div class="wrap">
+  {port()}
   <h2 class="huge">{t["end"]}</h2>
   <div class="cta"><a class="btn primary" href="{DMG}">{t["dl"]}</a><a class="btn" href="{REPO}">{t["gh"]}</a></div>
   <p class="req">{t["brew"]} {{{{brew}}}}</p>
   <p class="req">{t["new"]}</p>
-</div>
-<div class="photo">{photo("tail", 2400, 1200, late=True)}</div></section>'''
+</div></section>'''
 
 def build():
     css, js = read(HERE, "site.css"), read(HERE, "site.js")
@@ -106,8 +127,7 @@ def build():
                 body = home(HOME[lang], f, body).replace("{{up}}", up)
             kind = "home" if path == "index.html" else "guide" if path.startswith("guides/") else "legal"
             if kind == "legal": body = f'<div class="wrap prose">\n{body}</div>\n'
-            fonts = "" if lang == "ar" else ('<link rel="preconnect" href="https://fonts.googleapis.com">\n<link href="https://fonts.googleapis.com/css2?'
-                                             'family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">\n')
+            fonts = "" if lang == "ar" else f'<link rel="preload" href="{up}font/archivo.woff2" as="font" type="font/woff2" crossorigin>\n'
             page = f'''<!doctype html>
 <html lang="{lang}"{' dir="rtl"' if lang == "ar" else ""}>
 <head>

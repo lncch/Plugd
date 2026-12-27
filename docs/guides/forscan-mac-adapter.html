@@ -21,10 +21,9 @@
 {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does the OBDLink MX+ work on a Mac?", "acceptedAnswer": {"@type": "Answer", "text": "The MX+ is a Bluetooth Classic adapter, so macOS gives it a serial port after you pair it. Plugd supports it since 0.3.5."}}, {"@type": "Question", "name": "Why don't Bluetooth LE adapters work?", "acceptedAnswer": {"@type": "Answer", "text": "Many adapters sold for iPhone use only Bluetooth LE. macOS gives those no serial port, so Wine and FORScan have nothing to connect to."}}, {"@type": "Question", "name": "FORScan says my adapter is \"not recommended\"", "acceptedAnswer": {"@type": "Answer", "text": "FORScan warns about many cheap ELM327 clones. You can go on. Our CH340 adapter still read and wrote fine, but for writing settings a known adapter is the safer pick."}}, {"@type": "Question", "name": "FORScan asks me to flip the HS/MS switch", "acceptedAnswer": {"@type": "Answer", "text": "That's normal for adapters with a manual switch. Flip it and click OK in FORScan. Adapters like the OBDLink EX switch on their own."}}, {"@type": "Question", "name": "Can I use a J2534 tool like a VCM II?", "acceptedAnswer": {"@type": "Answer", "text": "Not with Plugd. J2534 tools need Windows drivers. For those, use a Windows PC or a Windows virtual machine."}}, {"@type": "Question", "name": "Does it work with my car?", "acceptedAnswer": {"@type": "Answer", "text": "FORScan itself works with Ford, Lincoln, Mercury and Mazda. Plugd's own engine codes and live readings work with any car with OBD-II, engine only."}}]}
 </script>
 <link rel="icon" href="../img/icon.png?v=0.5.0">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../site.css?v=58b974ca">
-<script src="../site.js?v=58b974ca" defer></script>
+<link rel="preload" href="../font/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../site.css?v=7a3023e5">
+<script src="../site.js?v=7a3023e5" defer></script>
 </head>
 <body class="guide">
 <a class="skip" href="#main">Skip to the page</a>

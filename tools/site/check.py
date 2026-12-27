@@ -13,7 +13,7 @@ class Page(HTMLParser):
     def handle_starttag(self, tag, attrs):
         a = dict(attrs); self.skip += tag in ("script", "style")
         if a.get("id"): self.ids.append(a["id"])
-        self.links += [a[k] for k in ("href", "src", "xlink:href") if a.get(k)]
+        self.links += [a[k] for k in ("href", "src", "srcset", "xlink:href") if a.get(k)]
         if tag == "img" and "alt" not in a: self.words.append("IMG WITHOUT ALT")
     def handle_endtag(self, tag): self.skip -= tag in ("script", "style")
     def handle_data(self, d):
