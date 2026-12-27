@@ -1,0 +1,119 @@
+"""The app's window on the home page: every page of the real app, drawn in HTML with the app's own words. site.js makes it work."""
+import os, re
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+ICONS = {
+    "home": "M3 10.5 4.6 6h6.8L13 10.5M2.5 10.5h11v3h-11zM4 13.5V15M12 13.5V15M5 12h.01M11 12h.01",
+    "codes": "M4 7h2V5h4v2h2l1.5 2H15v4h-1.5L12 14.5H6L4 12.5zM8 5V3.5M6.5 3.5h3M4 10H1.5M1.5 8v4",
+    "live": "M1.5 9H4l2-5.5 3.5 11L11.5 9h3",
+    "files": "M2 13.5v-9h4.5L8 6h6v7.5z",
+    "guide": "M8 4.5C6.5 3.5 4 3.5 2 4v9c2-.5 4.5-.5 6 .5 1.5-1 4-1 6-.5V4c-2-.5-4.5-.5-6 .5v9",
+    "settings": "M2 5h12M2 9h12M2 13h12M10 3.5v3M5 7.5v3M11 11.5v3",
+    "backup": "M2 9.5h12v4H2zM2 9.5 4 4.5h8l2 5M11 11.5h.01",
+    "key": "M8 3a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M8 8v7M8 12.5h2",
+    "down": "M4 7.5l4 4 4-4",
+    "check": "M3.5 9.5l3 3 6-7",
+}
+PAGES = (("home", "My car"), ("codes", "Engine codes"), ("live", "Live readings"), ("files", "Files & backups"), ("guide", "How to use"), ("settings", "Settings"))
+READINGS = (("rpm", "Engine speed", "rpm"), ("speed", "Speed", "km/h"), ("coolant", "Coolant", "°C"), ("load", "Engine load", "%"),
+            ("throttle", "Throttle", "%"), ("air", "Intake air", "°C"), ("pressure", "Intake pressure", "kPa"), ("battery", "Battery", "V"))
+CODES = (("P0171", "Fuel mixture too lean (bank 1)", "Stored"), ("P0420", "Catalytic converter efficiency below limit (bank 1)", "Stored"), ("P0302", "Misfire on cylinder 2", "Pending"))
+GUIDE = (
+    ("Connect to your car", ("Plug the adapter into the car. The socket is under the dashboard, on the driver's side.",
+                             "Connect the adapter to your Mac: plug in its USB cable, or pair it in System Settings > Bluetooth.",
+                             "Turn the ignition on: press the Start button without the brake, or turn the key to ON. If the adapter has an HS/MS switch, set it to HS.",
+                             "On My car, click Open FORScan. In FORScan, click Connect at the bottom.")),
+    ("Read and clear engine codes", ("Connect the adapter and turn the ignition on. Keep FORScan closed.",
+                                     "Open Engine codes in the sidebar and click Check.",
+                                     "To clear codes, click Clear… on the same page. Fix the cause first, or the codes come back.")),
+    ("Load a license key", ("Drop the .key file on the Plugd window.", "In FORScan, open About (the i button) and click Load key.",
+                            "Pick the key on drive O:, which is your Plugd folder on the Mac. You do this once; the key stays.")),
+    ("Undo a change", ("Open the same module's As-Built format.", "Click Load, pick your backup on drive O:, then Write.")),
+    ("Stay safe while writing", ("Connect a battery charger before you write settings.", "Do not turn the car off or unplug the adapter during a write.")),
+)
+SETTINGS = (
+    ("General", (("Open at login", "Plugd starts in the menu bar when you log in, without opening its window.", False),
+                 ("Show in menu bar", "Adapter status, Open FORScan and engine codes from the menu bar. Closing the window keeps Plugd running there.", True))),
+    ("Reminders and updates", (("Remind me to back up", "Before FORScan opens, Plugd reminds you once to save an As-Built backup, until your car has one.", True),
+                               ("Ask if FORScan worked", "After FORScan first connects to your car, Plugd asks once whether it worked. Nothing is sent unless you answer Yes.", True),
+                               ("Check for updates", "When Plugd starts, it looks at forscan.org and GitHub and tells you when a new FORScan or Plugd is out.", True))),
+)
+
+
+def words(lang):
+    """The app's own words. A word the app no longer has stops the build, so the website cannot fall behind the app."""
+    if lang == "en":
+        said = {}
+    else:
+        with open(os.path.join(ROOT, "Localization", f"{lang}.lproj", "Localizable.strings"), encoding="utf-8") as f:
+            said = {k.replace('\\"', '"'): v.replace('\\"', '"') for k, v in re.findall(r'^"((?:[^"\\]|\\.)+)" = "((?:[^"\\]|\\.)*)";$', f.read(), re.M)}
+
+    def w(k, *fill):
+        if said and k not in said: raise SystemExit(f"window.py: the app has no {lang} text for: {k}")
+        text = said.get(k, k)
+        for x in fill: text = re.sub(r"%(lld|@)", str(x), text, count=1)
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return w, lambda unit: said.get(unit, unit)
+
+
+def window(lang, alt):
+    w, unit = words(lang)
+    icon = lambda k: f'<svg viewBox="0 0 16 18" aria-hidden="true"><path d="{ICONS[k]}"/></svg>'
+    tab = lambda k, n: (f'<button type="button" role="tab" id="w-{k}" data-page="{k}" aria-controls="v-{k}" aria-selected="{str(k == "live").lower()}"{"" if k == "live" else " tabindex=-1"}>'
+                        f'{icon(k)}<span>{w(n)}</span>{"<em>3</em>" if k == "codes" else ""}</button>')
+    stops = "".join(f"<li><b>{w(a)}</b>{b}</li>" for a, b in (("Your Mac", "FORScan"), ("Adapter", w("Connected")), ("Car", w("Connected"))))
+    names = dict(PAGES)
+
+    def page(k, body, buttons=""):
+        return (f'<div class="page p-{k}" role="tabpanel" id="v-{k}" aria-labelledby="w-{k}"{"" if k == "live" else " hidden"}>'
+                f'<div class="tools"><b>{w(names[k])}</b>{buttons}<a href="#get">{w("Open FORScan")}</a></div>{body}</div>')
+
+    button = lambda n, do, more="": f'<button type="button" class="b{more}" data-do="{do}">{w(n)}</button>'
+    columns = lambda main, side: f'<div class="body columns"><div>{main}</div><div>{side}</div></div>'
+    row = lambda c, m, s: f'<li><button type="button" data-go="codes"><code>{c}</code><span>{w(m)}</span><i class="{s.lower()}">{w(s)}</i></button></li>'
+    fact = lambda n, v, go="": f'<li>{f"""<button type="button" data-go="{go}">""" if go else "<div>"}<span>{w(n)}</span><b class="ltr">{v}</b>{"</button>" if go else "</div>"}</li>'
+
+    home = columns(
+        f'<h3>{w("Your car is connected")}</h3><p>{w("Check the engine codes here, or open FORScan for everything else.")}</p>'
+        f'<div class="line"><b>{w("Engine codes")}</b></div><ul class="list">{"".join(row(*c) for c in CODES)}</ul>'
+        f'<button type="button" class="link" data-go="codes">{w("Saved readings and details")}</button>',
+        f'<b>{w("Your car")}</b><ul class="box">{fact("Battery", "14.2 V", "live")}{fact("Backups", 2, "files")}{fact("License", w("Standard"), "guide")}</ul>')
+
+    freeze = "".join(f'<li>{w(n)}<b class="ltr">{v} {unit(u)}</b></li>' for n, v, u in (("Engine speed", 1840, "rpm"), ("Speed", 62, "km/h"), ("Coolant", 91, "°C"), ("Engine load", 38, "%")))
+    found = "".join(f'<li><div><code>{c}</code><span>{w(m)}</span><i class="{s.lower()}">{w(s)}</i></div>'
+                    + (f'<div class="box freeze">{w("What the engine was doing when %@ was set", c)}<ul>{freeze}</ul></div>' if c == "P0171" else "") + "</li>" for c, m, s in CODES)
+    checks = "".join(f'<li><div><span>{w(n)}</span>{f"""<i class="stored">{w("Waiting")}</i>""" if n in ("Catalyst", "Oxygen sensor") else icon("check")}</div></li>'
+                     for n in ("Catalyst", "Oxygen sensor", "Misfire", "Fuel system", "Components", "Evaporative system", "Oxygen sensor heater"))
+    codes = columns(
+        f'<div class="line first"><h3 aria-live="polite" data-found="{w("Codes found: %lld", 3)}" data-none="{w("No codes")}" data-wait="{w("Talking to the car…")}">{w("Codes found: %lld", 3)}</h3>{button("Clear…", "clear", " red")}</div>'
+        f'<ul class="list">{found}</ul><p class="dim">{w("Other modules (ABS, body, steering) need FORScan.")}</p>',
+        f'<b>{w("Self-checks: %lld of %lld finished", 5, 7)}</b><ul class="box">{checks}</ul>')
+
+    traces = "".join(f'<li data-row="{k}"><div>{w(n)}<b class="ltr"><i></i> <small>{unit(u)}</small></b><em class="ltr"></em></div><svg viewBox="0 0 600 50" preserveAspectRatio="none" aria-hidden="true"><path class="grid" d="M0 0h600M0 25h600M0 50h600"/><path class="line"/></svg></li>' for k, n, u in READINGS)
+    live = f'<div class="when"><span>{w("Last 60 seconds")}</span><span>{w("Now")}</span></div><ul class="traces">{traces}</ul>'
+    record = (f'<span class="rec" hidden>0:00</span><button type="button" class="b" data-do="record" data-off="{w("Record")}" data-on="{w("Stop Recording")}">{w("Record")}</button>'
+              f'<button type="button" class="b" data-do="stop" data-off="{w("Stop")}" data-on="{w("Start")}">{w("Stop")}</button>')
+
+    file = lambda i, n: f'<li><div>{icon(i)}<span dir="ltr">{n}</span></div></li>'
+    files = columns(
+        f'<h3>{w("Backups: %lld", 2)}</h3><p>{w("You can undo a change with these.")}</p>'
+        f'<ul class="list">{file("backup", "BCM-original.abt")}{file("backup", "IPC-original.abt")}{file("key", "FORScan-license.key")}{file("live", "Plugd-drive.csv")}</ul>',
+        f'<div class="box help"><b>{w("Save an As-Built backup")}</b><ol>{"".join(f"<li>{w(s)}</li>" for s in ("Open FORScan and connect to the car.", "Go to Configuration and programming, pick the module you will change (for example BCM), and start its As-Built format.", "In the As-Built editor, click Save and choose the O: drive."))}</ol></div>')
+
+    guide = '<div class="body narrow">' + "".join(
+        f'<div class="topic{"" if i else " open"}"><button type="button" aria-expanded="{str(not i).lower()}" aria-controls="t{i}"><span>{w(t)}</span>{icon("down")}</button>'
+        f'<div class="steps" id="t{i}"><ol>{"".join(f"<li>{w(s)}</li>" for s in steps)}</ol></div></div>' for i, (t, steps) in enumerate(GUIDE)) + "</div>"
+
+    settings = '<div class="body narrow">' + "".join(
+        f'<b>{w(g)}</b><ul class="box">{"".join(f"""<li><label><span><b>{w(n)}</b>{w(d)}</span><input type="checkbox" role="switch"{" checked" if on else ""}></label></li>""" for n, d, on in rows)}</ul>' for g, rows in SETTINGS) + "</div>"
+
+    return f'''<div class="live win" role="group" aria-label="{alt}"><div class="w">
+  <div class="sidebar"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><b class="car">{w("Your car")}</b><ul class="stops">{stops}</ul>
+    <div class="menu-list" role="tablist" aria-orientation="vertical" aria-label="Plugd">{"".join(tab(*p) for p in PAGES)}</div></div>
+  {page("home", home)}
+  {page("codes", codes, button("Check Again", "check", " white"))}
+  {page("live", live, record)}
+  {page("files", files)}
+  {page("guide", guide)}
+  {page("settings", settings)}
+</div></div>'''

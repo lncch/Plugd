@@ -3,6 +3,7 @@
 Texts of the home page are in home.py, every other text in pages/."""
 import hashlib, os, re
 from home import HOME, FRAME
+from window import window
 from langs import LANGS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -68,29 +69,6 @@ def port(top=False):
         pins += f'<g data-pin="{what}">{pin}<path class="hit" d="M{x - 21:.1f} {y - 32}h42v64h-42z"/></g>' if top and what is not None else pin
     return f'<svg class="port" viewBox="0 0 440 202" aria-hidden="true"><path class="ring" d="{shell(-13, 34)}"/><path d="{shell(1, 24)}"/><path class="in" d="{shell(15, 16)}"/><path class="in" d="M158.5 101.5h123"/>{pins}</svg>'
 
-def words(lang):
-    """The app's own words, so the window drawn on the page says what the app says."""
-    said = dict(re.findall(r'^"(.+?)" = "(.*?)";$', read(ROOT, "Localization", f"{lang}.lproj", "Localizable.strings"), re.M))
-    return lambda k: said.get(k, k)
-
-ICONS = {"My car": "M3 10.5 4.6 6h6.8L13 10.5M2.5 10.5h11v3h-11zM4 13.5V15M12 13.5V15M5 12h.01M11 12h.01", "Engine codes": "M4 7h2V5h4v2h2l1.5 2H15v4h-1.5L12 14.5H6L4 12.5zM8 5V3.5M6.5 3.5h3M4 10H1.5M1.5 8v4",
-         "Live readings": "M1.5 9H4l2-5.5 3.5 11L11.5 9h3", "Files & backups": "M2 13.5v-9h4.5L8 6h6v7.5z", "How to use": "M8 4.5C6.5 3.5 4 3.5 2 4v9c2-.5 4.5-.5 6 .5 1.5-1 4-1 6-.5V4c-2-.5-4.5-.5-6 .5v9", "Settings": "M2 5h12M2 9h12M2 13h12M10 3.5v3M5 7.5v3M11 11.5v3"}
-
-def window(lang, alt):
-    """The app's Live readings page, drawn in the page: site.js moves its lines. Sizes are the app's own points (var(--u))."""
-    w = words(lang)
-    icon = lambda k: f'<svg viewBox="0 0 16 18"><path d="{ICONS[k]}"/></svg>'
-    item = lambda k: f'<li{" class=now" if k == "Live readings" else ""}>{icon(k)}{w(k)}</li>'
-    stops = "".join(f"<li><b>{w(a)}</b>{b}</li>" for a, b in (("Your Mac", "FORScan"), ("Adapter", w("Connected")), ("Car", w("Connected"))))
-    rows = "".join(f'<li data-row="{k}"><div>{w(n)}<b class="ltr"><i></i> <small>{w(u)}</small></b><em class="ltr"></em></div><svg viewBox="0 0 600 50" preserveAspectRatio="none"><path class="grid" d="M0 0h600M0 25h600M0 50h600"/><path class="line"/></svg></li>'
-                   for k, n, u in (("rpm", "Engine speed", "rpm"), ("speed", "Speed", "km/h"), ("coolant", "Coolant", "°C"), ("load", "Engine load", "%"), ("throttle", "Throttle", "%"), ("air", "Intake air", "°C"), ("pressure", "Intake pressure", "kPa"), ("battery", "Battery", "V")))
-    return f'''<div class="live win" role="img" aria-label="{alt}"><div class="w" aria-hidden="true">
-  <div class="sidebar"><div class="dots"><i></i><i></i><i></i></div><b class="car">{w("Your car")}</b><ul class="stops">{stops}</ul>
-    <ul class="menu-list">{"".join(map(item, ("My car", "Engine codes", "Live readings", "Files & backups")))}</ul><ul class="menu-list last">{item("How to use")}{item("Settings")}</ul></div>
-  <div class="page"><div class="tools"><div class="dots"><i></i><i></i><i></i></div><b>{w("Live readings")}</b><span>{w("Record")}</span><span>{w("Stop")}</span><span>{w("Open FORScan")}</span></div>
-    <div class="when"><span>{w("Last 60 seconds")}</span><span>{w("Now")}</span></div><ul class="traces">{rows}</ul></div>
-</div></div>'''
-
 def gauge():
     from math import cos, sin, radians
     out, at = "", lambda r, a: f"{200 + r * cos(radians(a)):.1f} {200 + r * sin(radians(a)):.1f}"
@@ -122,7 +100,7 @@ def home(t, f, faq, lang):
     <button type="button" id="plug" aria-pressed="true" aria-label="{t["plug"][0]}">{port(True)}</button>
     <div class="wire"><p aria-hidden="true" data-say="{"|".join(t["plug"])}">{t["plug"][0]}</p></div>
   </div></div>
-  <div class="wrap"><div class="app">{top("off", "", "off")}{window(lang, t["alt"][0])}</div></div>
+  <div class="wrap"><div class="app">{top("off", "", "off")}{window(lang, t["alt"][0])}</div><p class="try">{t["try"]}</p></div>
 </div>
 
 <section class="story"><div class="pin"><div class="wrap side">
@@ -213,7 +191,7 @@ def build():
 <meta name="theme-color" content="#0B0B0B">
 {top}<link rel="icon" href="{up}img/icon.png?v=0.5.0">
 {fonts}<link rel="stylesheet" href="{up}site.css?v={ver}">
-<noscript><style>.win, .wire p, #hold {{ display: none; }}</style></noscript>
+<noscript><style>.win, .try, .wire p, #hold {{ display: none; }}</style></noscript>
 <script src="{up}site.js?v={ver}" defer></script>
 </head>
 <body class="{kind}">

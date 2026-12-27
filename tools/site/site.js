@@ -25,7 +25,7 @@
   var still = matchMedia('(prefers-reduced-motion: reduce)');
 
   // Three problems: click, the arrow keys, or on a large screen just scroll.
-  var tabs = all('[role=tab]'), story = $('.story'), large = matchMedia('(min-width: 1001px) and (min-height: 660px)'), busy = 0;
+  var tabs = all('.tabs [role=tab]'), story = $('.story'), large = matchMedia('(min-width: 1001px) and (min-height: 660px)'), busy = 0;
   function pick(tab) {
     tabs.forEach(function (x) {
       var on = x === tab;
@@ -123,7 +123,7 @@
     };
     var digits = function (k) { return k === 'battery' ? 1 : 0; };
     var rows = all('li', engine).map(function (li, i) { return { k: ['speed', 'coolant', 'load', 'battery'][i], value: $('i', li), line: $('path', li) }; });
-    var app = $('.win'), lines = all('[data-row]', app).map(function (li) { return { k: li.dataset.row, value: $('i', li), range: $('em', li), line: $('.line', li) }; });
+    var app = $('.win'), livePage = $('#v-live'), stopped = false, lines = all('[data-row]', app).map(function (li) { return { k: li.dataset.row, value: $('i', li), range: $('em', li), line: $('.line', li) }; });
     var ticks = all('.dial path'), rpm = $('#rpm'), lit = -1, spoke = 0, seen = { app: true, engine: false };
     var show = function (now) {
       var speak = now - spoke > 120;   // numbers change eight times a second, so they can be read
@@ -134,11 +134,54 @@
         if (to !== lit) { ticks.forEach(function (x, i) { x.classList.toggle('on', i <= to); }); lit = to; }
         if (speak) rpm.textContent = Math.round(car.rpm / 10) * 10;
       }
-      if (seen.app) lines.forEach(function (r) {
+      if (seen.app && !stopped && !livePage.hidden) lines.forEach(function (r) {
         r.line.setAttribute('d', trace(r.k, 600, 5, 50, CLOSE));
         if (speak) { r.value.textContent = car[r.k].toFixed(digits(r.k)); r.range.textContent = Math.min.apply(0, past[r.k]).toFixed(digits(r.k)) + ' – ' + Math.max.apply(0, past[r.k]).toFixed(digits(r.k)); }
       });
     };
+    // The window works like the app: its menu, its links between pages, and its buttons.
+    var menu = all('[data-page]', app), visit = function (id, focus) {
+      menu.forEach(function (x) {
+        var on = x.dataset.page === id;
+        x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $('#v-' + x.dataset.page).hidden = !on;
+        if (!on) return;
+        if (focus) x.focus({ preventScroll: true });
+        var list = x.parentNode;   // on a phone the menu scrolls sideways
+        if (list.scrollWidth > list.clientWidth) list.scrollBy({ left: x.getBoundingClientRect().left - list.getBoundingClientRect().left - (list.clientWidth - x.offsetWidth) / 2, behavior: still.matches ? 'auto' : 'smooth' });
+      });
+    };
+    menu.forEach(function (x, i) {
+      x.addEventListener('keydown', function (e) {
+        var rtl = document.dir === 'rtl' ? -1 : 1, by = { ArrowDown: 1, ArrowUp: -1, ArrowRight: rtl, ArrowLeft: -rtl }[e.key];
+        if (!by) return;
+        e.preventDefault(); visit(menu[(i + by + menu.length) % menu.length].dataset.page, true);
+      });
+    });
+    var title = $('.p-codes h3', app), checking, recording, rec = $('.rec', app), label = function (b, on) { b.textContent = b.dataset[on ? 'on' : 'off']; };
+    var found = function (state) { app.classList.toggle('busy', state === 'wait'); app.classList.toggle('cleared', state === 'none'); title.textContent = title.dataset[state]; };
+    var record = function (on) {
+      clearInterval(recording); recording = 0; rec.hidden = !on; label($('[data-do=record]', app), on);
+      if (!on) return;
+      var from = Date.now(), tick = function () { var n = Math.floor((Date.now() - from) / 1000); rec.textContent = Math.floor(n / 60) + ':' + ('0' + n % 60).slice(-2); };
+      tick(); recording = setInterval(tick, 500);
+    };
+    var act = {
+      check: function () { clearTimeout(checking); found('wait'); checking = setTimeout(function () { found('found'); }, 1300); },
+      clear: function () { found('none'); $('[data-do=check]', app).focus({ preventScroll: true }); },
+      record: function () { record(!recording); },
+      stop: function (b) { stopped = !stopped; app.classList.toggle('stopped', stopped); label(b, stopped); $('[data-do=record]', app).hidden = stopped; if (stopped) record(false); }
+    };
+    app.addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.page) visit(b.dataset.page);
+      else if (b.dataset.go) visit(b.dataset.go, true);
+      else if (b.dataset.do) act[b.dataset.do](b);
+      else if (b.hasAttribute('aria-expanded')) all('.topic', app).forEach(function (x) {
+        var on = x.contains(b) && !x.classList.contains('open');
+        x.classList.toggle('open', on); $('button', x).setAttribute('aria-expanded', on);
+      });
+    });
     var last = 0, frame = function (now) {
       var dt = Math.min(.05, (now - last) / 1000); last = now;
       if ((seen.app || seen.engine) && (!still.matches || held)) { drive(dt); show(now); }
@@ -186,6 +229,7 @@
     if (!still.matches) { set(false); first = setTimeout(function () { set(true); }, 1150); }
     plug.addEventListener('click', function () { clearTimeout(first); set(top.classList.contains('off')); });
     note.addEventListener('click', function () { plug.click(); });
+    $('.app').addEventListener('click', function () { if (top.classList.contains('off')) plug.click(); });
     all('[data-pin]', plug).forEach(function (g) { g.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') note.textContent = say[2 + +g.dataset.pin]; }); });
     plug.addEventListener('pointerover', function (e) { if (!e.target.closest('[data-pin]')) note.textContent = say[top.classList.contains('off') ? 1 : 0]; });
     plug.addEventListener('pointerleave', function () { note.textContent = say[top.classList.contains('off') ? 1 : 0]; });
