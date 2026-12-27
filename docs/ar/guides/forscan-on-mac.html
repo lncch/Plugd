@@ -39,7 +39,7 @@
 <header class="hero guide">
     <p class="date">آخر تحديث ديسمبر 2026</p>
     <h1>كيف تشغّل FORScan على الماك</h1>
-    <p class="answer">FORScan برنامج لنظام ويندوز، وليست له نسخة للماك. لكن يمكنك تشغيل نسخة ويندوز الكاملة منه على الماك عبر Wine، وهو برنامج مجاني يشغّل برامج ويندوز على macOS. يجهّز Plugd برنامج Wine و FORScan بدلًا عنك ويوصل قطعة OBD، فلا تحتاج ويندوز ولا نظامًا وهميًا. يعمل على أجهزة Apple Silicon (من M1 وما بعده) وأجهزة Intel بنظام macOS 12 أو أحدث.</p>
+    <p class="answer">FORScan برنامج لنظام ويندوز، وليست له نسخة للماك. لكن يمكنك تشغيل نسخة ويندوز الكاملة منه على الماك عبر Wine، وهو برنامج مجاني يشغّل برامج ويندوز على macOS. يجهّز Plugd برنامج Wine و FORScan بدلًا عنك ويوصل قطعة OBD، فلا تحتاج ويندوز ولا نظامًا وهميًا. يعمل على أجهزة Apple Silicon (من M1 وما بعده) وأجهزة Intel بنظام macOS 12 أو أحدث</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a>
       <a class="btn" href="./">كل الأدلة</a>
@@ -52,42 +52,42 @@
     <h2>الطرق المتاحة</h2>
     <p>هناك أربع طرق شائعة لتشغيل FORScan على الماك:</p>
 <ul>
-<li><b>Plugd</b>: مجاني. يجهّز Wine و FORScan بزر واحد، ويربط القطعة بالمنفذ الذي ينتظره FORScan.</li>
-<li><b>نظام ويندوز وهمي</b> (Parallels أو VMware Fusion أو UTM): نسخة كاملة من ويندوز على الماك. برامج مدفوعة، وتحتاج ترخيص ويندوز.</li>
-<li><b>CrossOver</b>: برنامج مدفوع مبني على Wine. تضبط منفذ COM للقطعة بنفسك.</li>
-<li><b>Wine يدويًا</b>: مجاني، لكنه يحتاج أوامر في Terminal وتعديلات في سجل ويندوز (registry).</li>
+<li><b>Plugd</b>: مجاني. يجهّز Wine و FORScan بزر واحد، ويربط القطعة بالمنفذ الذي ينتظره FORScan</li>
+<li><b>نظام ويندوز وهمي</b> (Parallels أو VMware Fusion أو UTM): نسخة كاملة من ويندوز على الماك. برامج مدفوعة، وتحتاج ترخيص ويندوز</li>
+<li><b>CrossOver</b>: برنامج مدفوع مبني على Wine. تضبط منفذ COM للقطعة بنفسك</li>
+<li><b>Wine يدويًا</b>: مجاني، لكنه يحتاج أوامر في Terminal وتعديلات في سجل ويندوز (registry)</li>
 </ul>
-<p>تطبيقات FORScan Lite للآيفون والآيباد تقرأ الأعطال والقراءات المباشرة، لكنها لا تغيّر الإعدادات. انظر <a href="forscan-mac-parallels-crossover-wine.html">مقارنة Plugd و Parallels و CrossOver و Wine</a>.</p>
+<p>تطبيقات FORScan Lite للآيفون والآيباد تقرأ الأعطال والقراءات المباشرة، لكنها لا تغيّر الإعدادات. انظر <a href="forscan-mac-parallels-crossover-wine.html">مقارنة Plugd و Parallels و CrossOver و Wine</a></p>
   </div>
 </section>
 <section>
   <div class="wrap prose">
     <h2>التجهيز عبر Plugd</h2>
-    <ol class="rows"><li><h3>التنزيل</h3><p><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">نزّل Plugd.dmg</a>، وافتحه، واسحب Plugd إلى مجلد التطبيقات. التطبيق موثّق من Apple ويفتح مثل أي تطبيق آخر.</p></li><li><h3>اضغط تجهيز</h3><p>على أجهزة Apple Silicon يثبّت Plugd برنامج Rosetta. ثم ينزّل Wine ومثبّت FORScan الرسمي من forscan.org. تقرأ ترخيص FORScan وتوافق عليه بنفسك. يستغرق ذلك دقيقتين تقريبًا ونحو 230 ميغابايت.</p></li><li><h3>وصّل القطعة</h3><p>قطعة USB يجدها Plugd بنفسه ويربطها بالمنفذ COM1. اقرن قطعة Bluetooth من إعدادات النظام أولًا. ولقطعة Wi-Fi اختر «قطعة Wi-Fi» من الإعدادات ← القطعة في Plugd.</p></li><li><h3>افتح FORScan</h3><p>اضغط افتح FORScan، وشغّل الإشعال، ثم اتصل من FORScan. مع قطعة Wi-Fi، اجعل نوع الاتصال في FORScan هو WiFi أولًا.</p></li><li><h3>أضف الترخيص</h3><p>الترخيص المجاني Standard يقرأ الأعطال. تغيير الإعدادات يحتاج ترخيص Extended. انظر <a href="forscan-license-mac.html">دليل الترخيص</a>.</p></li></ol>
+    <ol class="rows"><li><h3>التنزيل</h3><p><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">نزّل Plugd.dmg</a>، وافتحه، واسحب Plugd إلى مجلد التطبيقات. التطبيق موثّق من Apple ويفتح مثل أي تطبيق آخر</p></li><li><h3>اضغط تجهيز</h3><p>على أجهزة Apple Silicon يثبّت Plugd برنامج Rosetta. ثم ينزّل Wine ومثبّت FORScan الرسمي من forscan.org. تقرأ ترخيص FORScan وتوافق عليه بنفسك. يستغرق ذلك دقيقتين تقريبًا ونحو 230 ميغابايت</p></li><li><h3>وصّل القطعة</h3><p>قطعة USB يجدها Plugd بنفسه ويربطها بالمنفذ COM1. اقرن قطعة Bluetooth من إعدادات النظام أولًا. ولقطعة Wi-Fi اختر «قطعة Wi-Fi» من الإعدادات ← القطعة في Plugd</p></li><li><h3>افتح FORScan</h3><p>اضغط افتح FORScan، وشغّل الإشعال، ثم اتصل من FORScan. مع قطعة Wi-Fi، اجعل نوع الاتصال في FORScan هو WiFi أولًا</p></li><li><h3>أضف الترخيص</h3><p>الترخيص المجاني Standard يقرأ الأعطال. تغيير الإعدادات يحتاج ترخيص Extended. انظر <a href="forscan-license-mac.html">دليل الترخيص</a></p></li></ol>
   </div>
 </section>
 <section>
   <div class="wrap prose">
     <h2>أجهزة Apple Silicon: M1 و M2 و M3 و M4</h2>
-    <p>يشغّل Plugd برنامج FORScan بنسخة Intel من Wine عبر Rosetta. و Rosetta أداة من Apple تشغّل تطبيقات Intel على أجهزة Apple Silicon. لا يدخل ويندوز ARM في الأمر، فلا تحتاج تعريفات ARM للقطعة ولا ضبطًا خاصًا للمحاكاة في ويندوز.</p>
-<p>أعلنت Apple أن Rosetta تبقى متاحة بالكامل حتى macOS 27 ثم تصير محدودة. إذا عطّل إصدار قادم من macOS تشغيل FORScan عبر Wine، فستجد ذلك مكتوبًا في <a href="https://github.com/lncch/Plugd">صفحة GitHub</a>.</p>
+    <p>يشغّل Plugd برنامج FORScan بنسخة Intel من Wine عبر Rosetta. و Rosetta أداة من Apple تشغّل تطبيقات Intel على أجهزة Apple Silicon. لا يدخل ويندوز ARM في الأمر، فلا تحتاج تعريفات ARM للقطعة ولا ضبطًا خاصًا للمحاكاة في ويندوز</p>
+<p>أعلنت Apple أن Rosetta تبقى متاحة بالكامل حتى macOS 27 ثم تصير محدودة. إذا عطّل إصدار قادم من macOS تشغيل FORScan عبر Wine، فستجد ذلك مكتوبًا في <a href="https://github.com/lncch/Plugd">صفحة GitHub</a></p>
   </div>
 </section>
 <section>
   <div class="wrap prose">
     <h2>أجهزة Intel</h2>
-    <p>يعمل Plugd على أجهزة Intel من macOS 12 Monterey، فتعمل أجهزة أقدم مثل MacBook Air 2015 أيضًا. ولا حاجة إلى Rosetta فيها. أيقونة شريط القوائم والتشغيل عند تسجيل الدخول تحتاج macOS 13 أو أحدث.</p>
+    <p>يعمل Plugd على أجهزة Intel من macOS 12 Monterey، فتعمل أجهزة أقدم مثل MacBook Air 2015 أيضًا. ولا حاجة إلى Rosetta فيها. أيقونة شريط القوائم والتشغيل عند تسجيل الدخول تحتاج macOS 13 أو أحدث</p>
   </div>
 </section>
 <section>
   <div class="wrap prose">
     <h2>ما يضيفه Plugd</h2>
     <ul>
-<li>يقرأ أعطال المحرك وجهد البطارية في ثوانٍ، بدون فتح FORScan.</li>
-<li>عدادات مباشرة (دوران المحرك والسرعة والحرارة والوقود وغيرها) و FORScan مغلق.</li>
-<li>مجلد على الماك يراه FORScan كالقرص O:‎، لمفاتيح الترخيص ونسخ As-Built.</li>
-<li>يعرض نسخ As-Built الاحتياطية، وينبّهك إن لم توجد نسخة.</li>
-<li>يبقي الماك مستيقظًا و FORScan مفتوح، وينبّهك عند ضعف بطارية السيارة.</li>
+<li>يقرأ أعطال المحرك وجهد البطارية في ثوانٍ، بدون فتح FORScan</li>
+<li>عدادات مباشرة (دوران المحرك والسرعة والحرارة والوقود وغيرها) و FORScan مغلق</li>
+<li>مجلد على الماك يراه FORScan كالقرص O:‎، لمفاتيح الترخيص ونسخ As-Built</li>
+<li>يعرض نسخ As-Built الاحتياطية، وينبّهك إن لم توجد نسخة</li>
+<li>يبقي الماك مستيقظًا و FORScan مفتوح، وينبّهك عند ضعف بطارية السيارة</li>
 </ul>
   </div>
 </section>
@@ -95,10 +95,10 @@
   <div class="wrap prose">
     <h2>الحدود</h2>
     <ul>
-<li>لا علاقة لـ Plugd بـ FORScan. يحتاج FORScan ترخيصه الخاص من forscan.org.</li>
-<li>القراءة وكتابة As-Built مجرّبتان على سيارة حقيقية واحدة: فورد توروس 2023 مع قطعة ELM327 عبر USB (شريحة CH340).</li>
-<li>قطع Bluetooth Classic تعمل مع بعض المستخدمين، وقطع Wi-Fi مدعومة أيضًا.</li>
-<li>قطع Bluetooth LE فقط وأجهزة J2534 لا تعمل. انظر <a href="forscan-mac-adapter.html">دليل القطع</a>.</li>
+<li>لا علاقة لـ Plugd بـ FORScan. يحتاج FORScan ترخيصه الخاص من forscan.org</li>
+<li>القراءة وكتابة As-Built مجرّبتان على سيارة حقيقية واحدة: فورد توروس 2023 مع قطعة ELM327 عبر USB (شريحة CH340)</li>
+<li>قطع Bluetooth Classic تعمل مع بعض المستخدمين، وقطع Wi-Fi مدعومة أيضًا</li>
+<li>قطع Bluetooth LE فقط وأجهزة J2534 لا تعمل. انظر <a href="forscan-mac-adapter.html">دليل القطع</a></li>
 </ul>
   </div>
 </section>
@@ -107,27 +107,27 @@
     <h2>أسئلة</h2>
     <details>
       <summary>هل توجد نسخة FORScan للماك؟</summary>
-      <p>لا. برنامج FORScan الكامل لنظام ويندوز. تطبيقات FORScan Lite للآيفون والآيباد تقرأ الأعطال والقراءات المباشرة لكنها لا تغيّر الإعدادات. ويشغّل Plugd نسخة ويندوز من FORScan على الماك عبر Wine.</p>
+      <p>لا. برنامج FORScan الكامل لنظام ويندوز. تطبيقات FORScan Lite للآيفون والآيباد تقرأ الأعطال والقراءات المباشرة لكنها لا تغيّر الإعدادات. ويشغّل Plugd نسخة ويندوز من FORScan على الماك عبر Wine</p>
     </details>
     <details>
       <summary>هل أحتاج ويندوز أو Parallels؟</summary>
-      <p>لا. يستخدم Plugd برنامج Wine، فلا تحتاج ترخيص ويندوز ولا نظامًا وهميًا ولا Boot Camp.</p>
+      <p>لا. يستخدم Plugd برنامج Wine، فلا تحتاج ترخيص ويندوز ولا نظامًا وهميًا ولا Boot Camp</p>
     </details>
     <details>
       <summary>هل يعمل على أجهزة M1 و M2 و M3 و M4؟</summary>
-      <p>نعم. تنزيل واحد يعمل على Apple Silicon و Intel. على Apple Silicon يعمل FORScan عبر Rosetta، ويثبّتها Plugd أثناء التجهيز.</p>
+      <p>نعم. تنزيل واحد يعمل على Apple Silicon و Intel. على Apple Silicon يعمل FORScan عبر Rosetta، ويثبّتها Plugd أثناء التجهيز</p>
     </details>
     <details>
       <summary>هل Plugd مجاني؟</summary>
-      <p>نعم. Plugd مجاني ومفتوح المصدر بترخيص GPL-3.0. أما ترخيص Extended من FORScan فهو منفصل ويُطلب من <a href="https://forscan.org">forscan.org</a>.</p>
+      <p>نعم. Plugd مجاني ومفتوح المصدر بترخيص GPL-3.0. أما ترخيص Extended من FORScan فهو منفصل ويُطلب من <a href="https://forscan.org">forscan.org</a></p>
     </details>
     <details>
       <summary>هل أستطيع تغيير الإعدادات (As-Built) من الماك؟</summary>
-      <p>نعم. هي نسخة ويندوز الكاملة من FORScan، مع الإعدادات وتعديل As-Built. احفظ نسخة احتياطية من كل وحدة أولًا وأبقِ الشاحن موصولًا. انظر <a href="forscan-enable-features-mac.html">دليل تغيير الإعدادات</a>.</p>
+      <p>نعم. هي نسخة ويندوز الكاملة من FORScan، مع الإعدادات وتعديل As-Built. احفظ نسخة احتياطية من كل وحدة أولًا وأبقِ الشاحن موصولًا. انظر <a href="forscan-enable-features-mac.html">دليل تغيير الإعدادات</a></p>
     </details>
     <details>
       <summary>هل يأتي FORScan مع Plugd؟</summary>
-      <p>لا. ينزّل Plugd المثبّت الرسمي من forscan.org على جهازك. مثبّت FORScan يتعطل داخل Wine حاليًا، فيفكّ Plugd المثبّت نفسه وينسخ ملفاته كما هي.</p>
+      <p>لا. ينزّل Plugd المثبّت الرسمي من forscan.org على جهازك. مثبّت FORScan يتعطل داخل Wine حاليًا، فيفكّ Plugd المثبّت نفسه وينسخ ملفاته كما هي</p>
     </details>
   </div>
 </section>
@@ -140,7 +140,7 @@
 </main>
 <footer class="dark">
   <div class="wrap cols"><a class="brand" href="../../ar/"><i></i>Plugd</a><div><h2>Plugd</h2><ul><li><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a></li><li><a href="../../ar/#how">طريقة العمل</a></li><li><a href="https://github.com/lncch/Plugd">الكود على GitHub</a></li><li><a href="https://github.com/sponsors/lncch">ادعم Plugd</a></li></ul></div><div><h2>المساعدة</h2><ul><li><a href="../../ar/guides/">الأدلة</a></li><li><a href="../../ar/guides/forscan-mac-adapter.html">أي قطعة أحتاج؟</a></li><li><a href="../../ar/#faq">أسئلة شائعة</a></li><li><a href="https://github.com/lncch/Plugd/issues">الإبلاغ عن مشكلة</a></li><li><a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a></li></ul></div><div><h2>قانوني</h2><ul><li><a href="../../ar/privacy.html">الخصوصية</a></li><li><a href="../../ar/terms.html">الشروط</a></li></ul></div></div>
-  <div class="wrap small"><p>من تطوير المؤيد أبو الجدايل، <a href="https://almoayyad.dev">almoayyad.dev</a>. مشاريع أخرى قادمة. تابعني على <a href="https://github.com/lncch">GitHub</a> أو <a href="https://x.com/1lnch">X (@1lnch)</a>.</p></div>
+  <div class="wrap small"><p>من تطوير المؤيد أبو الجدايل، <a href="https://almoayyad.dev">almoayyad.dev</a>. مشاريع أخرى قادمة. تابعني على <a href="https://github.com/lncch">GitHub</a> أو <a href="https://x.com/1lnch">X (@1lnch)</a></p></div>
 </footer>
 </body>
 </html>

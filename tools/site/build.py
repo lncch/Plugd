@@ -167,6 +167,10 @@ def pages():
     for lang, d in LANGS.items():
         yield lang, "index.html", d["frame"], d["home"], head(d, lang), questions(d)
 
+def no_stops(page):
+    """The site's style: no full stop at the end of a headline, a line or a paragraph. Between two sentences it stays."""
+    return re.sub(r"(?<!\.)\.(?=(?:\s*</(?:a|b|strong|em|i|span|code|small)>)*\s*(?:</(?:h\d|p|li|dt|dd|td|th|div|label|summary|button|figcaption)>|<input))", "", page)
+
 def build():
     css, js = read(HERE, "site.css"), read(HERE, "site.js")
     ver = hashlib.sha256((css + js).encode()).hexdigest()[:8]
@@ -204,7 +208,7 @@ def build():
 </html>
 '''
         assert "{{" not in page, f"{lang}/{path}: unfilled {re.search('{{.*?}}', page)}"
-        open(out, "w", encoding="utf-8").write(page)
+        open(out, "w", encoding="utf-8").write(no_stops(page))
         print("wrote", os.path.relpath(out, ROOT))
 
 if __name__ == "__main__":

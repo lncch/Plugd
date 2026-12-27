@@ -39,7 +39,7 @@
 <header class="hero guide">
     <p class="date">آخر تحديث ديسمبر 2026</p>
     <h1>مقارنة Plugd و Parallels و CrossOver و Wine لبرنامج FORScan</h1>
-    <p class="answer">الطرق الأربع كلها تشغّل FORScan على الماك. يشغّل Parallels نسخة كاملة من ويندوز، فيتعامل مع أكثر الأجهزة، لكنه مدفوع ويحتاج ترخيص ويندوز. أما CrossOver و Wine فيشغّلان FORScan بدون ويندوز. CrossOver مدفوع، و Wine وحده يحتاج أوامر في Terminal وتعديلات في السجل لمنفذ القطعة. و Plugd مجاني ويجهّز Wine ويربط المنفذ بدلًا عنك، لكنه يشغّل FORScan فقط ويدعم أنواعًا أقل من القطع.</p>
+    <p class="answer">الطرق الأربع كلها تشغّل FORScan على الماك. يشغّل Parallels نسخة كاملة من ويندوز، فيتعامل مع أكثر الأجهزة، لكنه مدفوع ويحتاج ترخيص ويندوز. أما CrossOver و Wine فيشغّلان FORScan بدون ويندوز. CrossOver مدفوع، و Wine وحده يحتاج أوامر في Terminal وتعديلات في السجل لمنفذ القطعة. و Plugd مجاني ويجهّز Wine ويربط المنفذ بدلًا عنك، لكنه يشغّل FORScan فقط ويدعم أنواعًا أقل من القطع</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a>
       <a class="btn" href="./">كل الأدلة</a>
@@ -57,11 +57,11 @@
   <div class="wrap prose">
     <h2>متى تناسبك كل طريقة</h2>
     <ul>
-<li><b>Parallels أو أي نظام وهمي آخر</b> يناسبك إذا كان عندك أصلًا، أو تحتاج أجهزة J2534 أو برامج سيارات أخرى لويندوز. على Apple Silicon يعمل بنسخة ويندوز ARM، ويذكر بعض مستخدمي FORScan مشاكل في تعريفات القطع أو حاجتهم إلى تغيير ضبط المحاكاة في ويندوز لبرنامج FORScan.</li>
-<li><b>CrossOver</b> يناسبك إذا كنت تستخدمه لبرامج ويندوز أخرى. وهو مبني على Wine مثل Plugd. لدى CodeWeavers صفحة خاصة بـ FORScan، ويتبادل المستخدمون طريقة ضبط منفذ COM.</li>
-<li><b>Wine يدويًا</b> يناسبك إذا كنت تحب Terminal وتريد التحكم الكامل.</li>
-<li><b>Plugd</b> يناسبك إذا أردت FORScan مع قطعة USB أو Bluetooth Classic أو Wi-Fi، مجانًا، بدون تجهيز Wine بنفسك.</li>
-<li>وجهاز ويندوز قديم حل جيد أيضًا إذا كان عندك واحد.</li>
+<li><b>Parallels أو أي نظام وهمي آخر</b> يناسبك إذا كان عندك أصلًا، أو تحتاج أجهزة J2534 أو برامج سيارات أخرى لويندوز. على Apple Silicon يعمل بنسخة ويندوز ARM، ويذكر بعض مستخدمي FORScan مشاكل في تعريفات القطع أو حاجتهم إلى تغيير ضبط المحاكاة في ويندوز لبرنامج FORScan</li>
+<li><b>CrossOver</b> يناسبك إذا كنت تستخدمه لبرامج ويندوز أخرى. وهو مبني على Wine مثل Plugd. لدى CodeWeavers صفحة خاصة بـ FORScan، ويتبادل المستخدمون طريقة ضبط منفذ COM</li>
+<li><b>Wine يدويًا</b> يناسبك إذا كنت تحب Terminal وتريد التحكم الكامل</li>
+<li><b>Plugd</b> يناسبك إذا أردت FORScan مع قطعة USB أو Bluetooth Classic أو Wi-Fi، مجانًا، بدون تجهيز Wine بنفسك</li>
+<li>وجهاز ويندوز قديم حل جيد أيضًا إذا كان عندك واحد</li>
 </ul>
   </div>
 </section>
@@ -69,11 +69,11 @@
   <div class="wrap prose">
     <h2>ما يضيفه Plugd فوق Wine</h2>
     <ul>
-<li>يثبّت Rosetta على Apple Silicon، وينزّل Wine ومثبّت FORScan الرسمي.</li>
-<li>يفكّ مثبّت FORScan، الذي يتعطل داخل Wine حاليًا، وينسخ ملفاته كما هي.</li>
-<li>يجد القطعة ويربطها بالمنفذ COM1، ويعيد الربط عند تغيّر اسم المنفذ.</li>
-<li>يشارك مجلدًا كالقرص O:‎ لمفاتيح الترخيص ونسخ As-Built.</li>
-<li>يقرأ أعطال المحرك ويعرض عدادات مباشرة و FORScan مغلق.</li>
+<li>يثبّت Rosetta على Apple Silicon، وينزّل Wine ومثبّت FORScan الرسمي</li>
+<li>يفكّ مثبّت FORScan، الذي يتعطل داخل Wine حاليًا، وينسخ ملفاته كما هي</li>
+<li>يجد القطعة ويربطها بالمنفذ COM1، ويعيد الربط عند تغيّر اسم المنفذ</li>
+<li>يشارك مجلدًا كالقرص O:‎ لمفاتيح الترخيص ونسخ As-Built</li>
+<li>يقرأ أعطال المحرك ويعرض عدادات مباشرة و FORScan مغلق</li>
 </ul>
   </div>
 </section>
@@ -82,23 +82,23 @@
     <h2>أسئلة</h2>
     <details>
       <summary>هل Plugd مجرد Wine؟</summary>
-      <p>يستخدم Plugd برنامج Wine، وهو الأساس نفسه الذي بُني عليه CrossOver. ويضيف التجهيز، وربط منفذ القطعة، والقرص O:‎، والتحقق من النسخ الاحتياطية، وقارئ أعطال المحرك، وعدادات مباشرة.</p>
+      <p>يستخدم Plugd برنامج Wine، وهو الأساس نفسه الذي بُني عليه CrossOver. ويضيف التجهيز، وربط منفذ القطعة، والقرص O:‎، والتحقق من النسخ الاحتياطية، وقارئ أعطال المحرك، وعدادات مباشرة</p>
     </details>
     <details>
       <summary>هل أستطيع إبقاء Parallels واستخدام Plugd أيضًا؟</summary>
-      <p>نعم، هما منفصلان. فقط لا تفتح FORScan في الاثنين معًا على القطعة نفسها. برنامج واحد فقط يستطيع استخدام القطعة في الوقت نفسه.</p>
+      <p>نعم، هما منفصلان. فقط لا تفتح FORScan في الاثنين معًا على القطعة نفسها. برنامج واحد فقط يستطيع استخدام القطعة في الوقت نفسه</p>
     </details>
     <details>
       <summary>هل يعمل مفتاح FORScan من ويندوز أو Parallels في Plugd؟</summary>
-      <p>فقط إذا تطابق رقم الجهاز (hardware ID)، وغالبًا لا يتطابق. افحص رقم الجهاز في صفحة About في FORScan داخل Plugd واطلب مفتاحًا له. انظر <a href="forscan-license-mac.html">دليل الترخيص</a>.</p>
+      <p>فقط إذا تطابق رقم الجهاز (hardware ID)، وغالبًا لا يتطابق. افحص رقم الجهاز في صفحة About في FORScan داخل Plugd واطلب مفتاحًا له. انظر <a href="forscan-license-mac.html">دليل الترخيص</a></p>
     </details>
     <details>
       <summary>أي طريقة أسرع في التجهيز؟</summary>
-      <p>Plugd: نزّله، واضغط تجهيز (دقيقتان تقريبًا ونحو 230 ميغابايت)، ووصّل القطعة، واضغط افتح FORScan. يستغرق Parallels وقتًا أطول لأنك تثبّت ويندوز أولًا.</p>
+      <p>Plugd: نزّله، واضغط تجهيز (دقيقتان تقريبًا ونحو 230 ميغابايت)، ووصّل القطعة، واضغط افتح FORScan. يستغرق Parallels وقتًا أطول لأنك تثبّت ويندوز أولًا</p>
     </details>
     <details>
       <summary>هل Plugd من صنع FORScan أو فورد؟</summary>
-      <p>لا. Plugd مشروع مستقل ومفتوح المصدر. و FORScan من تطوير Alexey Savin وله ترخيصه الخاص.</p>
+      <p>لا. Plugd مشروع مستقل ومفتوح المصدر. و FORScan من تطوير Alexey Savin وله ترخيصه الخاص</p>
     </details>
   </div>
 </section>
@@ -111,7 +111,7 @@
 </main>
 <footer class="dark">
   <div class="wrap cols"><a class="brand" href="../../ar/"><i></i>Plugd</a><div><h2>Plugd</h2><ul><li><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a></li><li><a href="../../ar/#how">طريقة العمل</a></li><li><a href="https://github.com/lncch/Plugd">الكود على GitHub</a></li><li><a href="https://github.com/sponsors/lncch">ادعم Plugd</a></li></ul></div><div><h2>المساعدة</h2><ul><li><a href="../../ar/guides/">الأدلة</a></li><li><a href="../../ar/guides/forscan-mac-adapter.html">أي قطعة أحتاج؟</a></li><li><a href="../../ar/#faq">أسئلة شائعة</a></li><li><a href="https://github.com/lncch/Plugd/issues">الإبلاغ عن مشكلة</a></li><li><a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a></li></ul></div><div><h2>قانوني</h2><ul><li><a href="../../ar/privacy.html">الخصوصية</a></li><li><a href="../../ar/terms.html">الشروط</a></li></ul></div></div>
-  <div class="wrap small"><p>من تطوير المؤيد أبو الجدايل، <a href="https://almoayyad.dev">almoayyad.dev</a>. مشاريع أخرى قادمة. تابعني على <a href="https://github.com/lncch">GitHub</a> أو <a href="https://x.com/1lnch">X (@1lnch)</a>.</p></div>
+  <div class="wrap small"><p>من تطوير المؤيد أبو الجدايل، <a href="https://almoayyad.dev">almoayyad.dev</a>. مشاريع أخرى قادمة. تابعني على <a href="https://github.com/lncch">GitHub</a> أو <a href="https://x.com/1lnch">X (@1lnch)</a></p></div>
 </footer>
 </body>
 </html>

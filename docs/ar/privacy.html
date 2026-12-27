@@ -29,52 +29,52 @@
 <div class="wrap prose">
 <h1>سياسة الخصوصية</h1>
 <p class="date">آخر تحديث: 4 ديسمبر 2026</p>
-<p class="note">هذه الصفحة ترجمة. إذا اختلف النصان، فالمرجع هو <a href="../privacy.html" lang="en" hreflang="en">الصفحة الإنجليزية</a>.</p>
-<p>باختصار: لا يرسل Plugd أي شيء من تلقاء نفسه. ليس فيه حسابات ولا تحليلات ولا تتبّع. ولا يصلني بلاغ عن مشكلة أو إجابة على سؤال «هل نجح الاتصال؟» إلا عندما تضغط «إرسال» أو «نعم».</p>
+<p class="note">هذه الصفحة ترجمة. إذا اختلف النصان، فالمرجع هو <a href="../privacy.html" lang="en" hreflang="en">الصفحة الإنجليزية</a></p>
+<p>باختصار: لا يرسل Plugd أي شيء من تلقاء نفسه. ليس فيه حسابات ولا تحليلات ولا تتبّع. ولا يصلني بلاغ عن مشكلة أو إجابة على سؤال «هل نجح الاتصال؟» إلا عندما تضغط «إرسال» أو «نعم»</p>
 
 <h2>ما الذي يتصل به التطبيق</h2>
 <ul>
-<li><strong class="ltr">forscan.org</strong>، لتنزيل FORScan أثناء التجهيز، وللبحث عن إصدار أحدث من FORScan عند فتح التطبيق إذا كان خيار «التحقق من التحديثات» مفعّلًا في الإعدادات.</li>
-<li><strong class="ltr">plugd.almoayyad.dev</strong>، إذا كان خيار «التحقق من التحديثات» مفعّلًا، لقراءة قائمة إصدارات Plugd (<span class="ltr">appcast.xml</span>) عند فتح التطبيق ثم مرة كل يوم بعد ذلك.</li>
-<li><strong class="ltr">github.com</strong>، لتنزيل Wine أثناء التجهيز، ولتنزيل إصدار جديد من Plugd عندما تضغط «تحديث».</li>
-<li><strong class="ltr">reports.almoayyad.dev</strong>، فقط عندما ترسل بلاغًا عن مشكلة أو تجيب بـ«نعم» على سؤال «هل نجح الاتصال؟». التفاصيل أدناه.</li>
+<li><strong class="ltr">forscan.org</strong>، لتنزيل FORScan أثناء التجهيز، وللبحث عن إصدار أحدث من FORScan عند فتح التطبيق إذا كان خيار «التحقق من التحديثات» مفعّلًا في الإعدادات</li>
+<li><strong class="ltr">plugd.almoayyad.dev</strong>، إذا كان خيار «التحقق من التحديثات» مفعّلًا، لقراءة قائمة إصدارات Plugd (<span class="ltr">appcast.xml</span>) عند فتح التطبيق ثم مرة كل يوم بعد ذلك</li>
+<li><strong class="ltr">github.com</strong>، لتنزيل Wine أثناء التجهيز، ولتنزيل إصدار جديد من Plugd عندما تضغط «تحديث»</li>
+<li><strong class="ltr">reports.almoayyad.dev</strong>، فقط عندما ترسل بلاغًا عن مشكلة أو تجيب بـ«نعم» على سؤال «هل نجح الاتصال؟». التفاصيل أدناه</li>
 </ul>
-<p>ترى هذه المواقع ما يراه أي موقع عند زيارته، مثل عنوان IP الخاص بك. ولا يرسل Plugd إليها أي شيء آخر.</p>
-<p>بعض الأزرار تفتح صفحة في متصفحك، مثل بحث في Google عن أحد أعطال المحرك أو صفحة Plugd على GitHub. يفتح Plugd الصفحة فقط. وما يحدث فيها يعود إليك وإلى ذلك الموقع.</p>
+<p>ترى هذه المواقع ما يراه أي موقع عند زيارته، مثل عنوان IP الخاص بك. ولا يرسل Plugd إليها أي شيء آخر</p>
+<p>بعض الأزرار تفتح صفحة في متصفحك، مثل بحث في Google عن أحد أعطال المحرك أو صفحة Plugd على GitHub. يفتح Plugd الصفحة فقط. وما يحدث فيها يعود إليك وإلى ذلك الموقع</p>
 
 <h2>ما الذي يبقى على الماك</h2>
 <ul>
-<li>Wine و FORScan وإعداداته، في <strong class="ltr">~/Library/Application Support/Plugd</strong>.</li>
-<li>مفاتيح الترخيص ونسخ As-Built الاحتياطية والملفات الأخرى التي تضيفها، في <strong class="ltr">~/Documents/Plugd</strong>.</li>
-<li>القراءات المباشرة من سيارتك (البيانات المباشرة، وجهد البطارية). يعرضها Plugd ولا يحتفظ بأي منها، إلا إذا ضغطت «تسجيل» في صفحة القراءات المباشرة: عندها يحفظها في ملف CSV في <strong class="ltr">~/Documents/Plugd</strong>.</li>
-<li>سياراتك: الطراز والسنة وآخر 5 خانات من رقم الهيكل (VIN) كما في سجل FORScan، والاسم والشكل واللون الذي تختاره. عند فحص الأعطال أو فتح القراءات المباشرة، يسأل Plugd السيارة عن رقم الهيكل ليعرف أي سياراتك هي. ولا يحفظ الرقم كاملًا. وكل هذا يبقى على الماك.</li>
-<li>قائمة بأعطال المحرك التي قرأها Plugd لكل سيارة، لتوضّح صفحة «أعطال المحرك» هل العطل جديد أم ظهر من قبل. تُسمّى كل سيارة كما في سجل FORScan: الطراز وآخر 5 خانات من رقم الهيكل (VIN). تبقى القائمة في تفضيلات Plugd على الماك ولا تُرسل أبدًا. ويمسحها زر «نسيان سجل الأعطال…» في صفحة «أعطال المحرك».</li>
-<li>إعداداتك في تفضيلات Plugd.</li>
+<li>Wine و FORScan وإعداداته، في <strong class="ltr">~/Library/Application Support/Plugd</strong></li>
+<li>مفاتيح الترخيص ونسخ As-Built الاحتياطية والملفات الأخرى التي تضيفها، في <strong class="ltr">~/Documents/Plugd</strong></li>
+<li>القراءات المباشرة من سيارتك (البيانات المباشرة، وجهد البطارية). يعرضها Plugd ولا يحتفظ بأي منها، إلا إذا ضغطت «تسجيل» في صفحة القراءات المباشرة: عندها يحفظها في ملف CSV في <strong class="ltr">~/Documents/Plugd</strong></li>
+<li>سياراتك: الطراز والسنة وآخر 5 خانات من رقم الهيكل (VIN) كما في سجل FORScan، والاسم والشكل واللون الذي تختاره. عند فحص الأعطال أو فتح القراءات المباشرة، يسأل Plugd السيارة عن رقم الهيكل ليعرف أي سياراتك هي. ولا يحفظ الرقم كاملًا. وكل هذا يبقى على الماك</li>
+<li>قائمة بأعطال المحرك التي قرأها Plugd لكل سيارة، لتوضّح صفحة «أعطال المحرك» هل العطل جديد أم ظهر من قبل. تُسمّى كل سيارة كما في سجل FORScan: الطراز وآخر 5 خانات من رقم الهيكل (VIN). تبقى القائمة في تفضيلات Plugd على الماك ولا تُرسل أبدًا. ويمسحها زر «نسيان سجل الأعطال…» في صفحة «أعطال المحرك»</li>
+<li>إعداداتك في تفضيلات Plugd</li>
 </ul>
 
 <h2>تقارير المشاكل</h2>
-<p>ابتداءً من Plugd 0.3.9، يفتح زر «الإبلاغ عن مشكلة» نموذجًا. عندما تضغط «إرسال»، يرسل Plugd ما كتبته، وبريدك الإلكتروني إن كتبته، وإصدار Plugd وإصدار macOS، ونوع القطعة. وإذا كان خيار «إرفاق السجلات» مفعّلًا، يرسل أيضًا سجل Plugd والجزء الأخير من سجل FORScan. وقبل الإرسال، يحذف Plugd من السجلات مفتاح ترخيص FORScan ورقم الجهاز (hardware id) ورقم الهيكل (VIN) واسم المستخدم على الماك واسم الكمبيوتر.</p>
-<p>تمر التقارير عبر Cloudflare (<span class="ltr">reports.almoayyad.dev</span>) إلى مستودع خاص على GitHub لا يقرؤه أحد غيري. وأستخدمها فقط لإصلاح Plugd. لحذف تقرير، راسلني بالبريد.</p>
-<p>إذا تعذّر الإرسال، يحفظ Plugd التقرير على سطح المكتب بدلًا من ذلك، ويفتح رسالة بريد إليّ لترفقه بها. ولا يُرسل شيء إلا إذا أرسلت أنت تلك الرسالة.</p>
+<p>ابتداءً من Plugd 0.3.9، يفتح زر «الإبلاغ عن مشكلة» نموذجًا. عندما تضغط «إرسال»، يرسل Plugd ما كتبته، وبريدك الإلكتروني إن كتبته، وإصدار Plugd وإصدار macOS، ونوع القطعة. وإذا كان خيار «إرفاق السجلات» مفعّلًا، يرسل أيضًا سجل Plugd والجزء الأخير من سجل FORScan. وقبل الإرسال، يحذف Plugd من السجلات مفتاح ترخيص FORScan ورقم الجهاز (hardware id) ورقم الهيكل (VIN) واسم المستخدم على الماك واسم الكمبيوتر</p>
+<p>تمر التقارير عبر Cloudflare (<span class="ltr">reports.almoayyad.dev</span>) إلى مستودع خاص على GitHub لا يقرؤه أحد غيري. وأستخدمها فقط لإصلاح Plugd. لحذف تقرير، راسلني بالبريد</p>
+<p>إذا تعذّر الإرسال، يحفظ Plugd التقرير على سطح المكتب بدلًا من ذلك، ويفتح رسالة بريد إليّ لترفقه بها. ولا يُرسل شيء إلا إذا أرسلت أنت تلك الرسالة</p>
 
 <h2>«هل نجح الاتصال؟»</h2>
-<p>بعد أول اتصال لـ FORScan بسيارتك، يسألك Plugd مرة واحدة هل نجح. إذا أجبت بـ«نعم»، يرسل Plugd طراز سيارتك وسنة الصنع (مثل <span class="ltr">Ford Focus 2018</span>)، ونوع القطعة (USB أو Bluetooth أو Wi-Fi)، وإصدار Plugd وإصدار macOS. ولا يرسل رقم الهيكل (VIN) أبدًا. قد يعرض هذا الموقع عدد من أبلغوا أن سيارة أو قطعة تعمل، ولا يعرض من الإجابات أي شيء آخر. ويمكنك إيقاف السؤال من الإعدادات.</p>
+<p>بعد أول اتصال لـ FORScan بسيارتك، يسألك Plugd مرة واحدة هل نجح. إذا أجبت بـ«نعم»، يرسل Plugd طراز سيارتك وسنة الصنع (مثل <span class="ltr">Ford Focus 2018</span>)، ونوع القطعة (USB أو Bluetooth أو Wi-Fi)، وإصدار Plugd وإصدار macOS. ولا يرسل رقم الهيكل (VIN) أبدًا. قد يعرض هذا الموقع عدد من أبلغوا أن سيارة أو قطعة تعمل، ولا يعرض من الإجابات أي شيء آخر. ويمكنك إيقاف السؤال من الإعدادات</p>
 
 <h2>هذا الموقع</h2>
-<p>يحسب <span class="ltr">plugd.almoayyad.dev</span> عدد الزيارات عبر <span class="ltr">Cloudflare Web Analytics</span>، دون ملفات تعريف الارتباط (cookies) ودون تتبعك في المواقع الأخرى. ويرى الصفحة التي فتحتها، وبلدك، ونوع متصفحك، والموقع الذي أتيت منه. الموقع مستضاف على GitHub Pages خلف Cloudflare، وخطّه يأتي من الموقع نفسه. قد تحتفظ هذه الخدمات بسجلات اعتيادية، مثل عنوان IP الخاص بك، وفق سياسات الخصوصية الخاصة بها.</p>
+<p>يحسب <span class="ltr">plugd.almoayyad.dev</span> عدد الزيارات عبر <span class="ltr">Cloudflare Web Analytics</span>، دون ملفات تعريف الارتباط (cookies) ودون تتبعك في المواقع الأخرى. ويرى الصفحة التي فتحتها، وبلدك، ونوع متصفحك، والموقع الذي أتيت منه. الموقع مستضاف على GitHub Pages خلف Cloudflare، وخطّه يأتي من الموقع نفسه. قد تحتفظ هذه الخدمات بسجلات اعتيادية، مثل عنوان IP الخاص بك، وفق سياسات الخصوصية الخاصة بها</p>
 
 <h2>FORScan</h2>
-<p>FORScan برنامج مستقل له ترخيصه وشروط الخصوصية الخاصة به، من تطوير Alexey Savin. انظر <a class="ltr" href="https://forscan.org">forscan.org</a>.</p>
+<p>FORScan برنامج مستقل له ترخيصه وشروط الخصوصية الخاصة به، من تطوير Alexey Savin. انظر <a class="ltr" href="https://forscan.org">forscan.org</a></p>
 
 <h2>التغييرات</h2>
-<p>إذا تغيّرت هذه السياسة، تُنشر النسخة الجديدة في هذه الصفحة بتاريخ جديد. والسجل الكامل موجود في مستودع GitHub.</p>
+<p>إذا تغيّرت هذه السياسة، تُنشر النسخة الجديدة في هذه الصفحة بتاريخ جديد. والسجل الكامل موجود في مستودع GitHub</p>
 <h2>التواصل</h2>
-<p>Plugd من تطوير المؤيد أبو الجدايل. افتح Issue في <a class="ltr" href="https://github.com/lncch/Plugd/issues">github.com/lncch/Plugd/issues</a>، أو راسلني على <a class="ltr" href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a>.</p>
+<p>Plugd من تطوير المؤيد أبو الجدايل. افتح Issue في <a class="ltr" href="https://github.com/lncch/Plugd/issues">github.com/lncch/Plugd/issues</a>، أو راسلني على <a class="ltr" href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a></p>
 </div>
 </main>
 <footer class="dark">
   <div class="wrap cols"><a class="brand" href="../ar/"><i></i>Plugd</a><div><h2>Plugd</h2><ul><li><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg">تنزيل للماك</a></li><li><a href="../ar/#how">طريقة العمل</a></li><li><a href="https://github.com/lncch/Plugd">الكود على GitHub</a></li><li><a href="https://github.com/sponsors/lncch">ادعم Plugd</a></li></ul></div><div><h2>المساعدة</h2><ul><li><a href="../ar/guides/">الأدلة</a></li><li><a href="../ar/guides/forscan-mac-adapter.html">أي قطعة أحتاج؟</a></li><li><a href="../ar/#faq">أسئلة شائعة</a></li><li><a href="https://github.com/lncch/Plugd/issues">الإبلاغ عن مشكلة</a></li><li><a href="mailto:plugd@almoayyad.dev">plugd@almoayyad.dev</a></li></ul></div><div><h2>قانوني</h2><ul><li><a href="../ar/privacy.html">الخصوصية</a></li><li><a href="../ar/terms.html">الشروط</a></li></ul></div></div>
-  <div class="wrap small"><p>من تطوير المؤيد أبو الجدايل، <a href="https://almoayyad.dev">almoayyad.dev</a>. مشاريع أخرى قادمة. تابعني على <a href="https://github.com/lncch">GitHub</a> أو <a href="https://x.com/1lnch">X (@1lnch)</a>.</p></div>
+  <div class="wrap small"><p>من تطوير المؤيد أبو الجدايل، <a href="https://almoayyad.dev">almoayyad.dev</a>. مشاريع أخرى قادمة. تابعني على <a href="https://github.com/lncch">GitHub</a> أو <a href="https://x.com/1lnch">X (@1lnch)</a></p></div>
 </footer>
 </body>
 </html>
