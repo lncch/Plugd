@@ -163,6 +163,8 @@ extension Animation {
     static var still: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     /// Things that appear, go away or change: fast at first, then settles.
     static var plugd: Animation? { still ? nil : .timingCurve(0.23, 1, 0.32, 1, duration: 0.25) }
+    /// A switch's knob going across.
+    static var slide: Animation? { still ? nil : .spring(response: 0.32, dampingFraction: 0.82) }
     /// A press or a hover.
     static var press: Animation? { still ? nil : .easeOut(duration: 0.12) }
     /// The connection line growing to the next stop, the one slow movement in the app. `step` puts the stops one behind the other.
@@ -193,23 +195,61 @@ extension AnyTransition {
 struct SwitchStyle: ToggleStyle {
     /// Settings shows the label itself, next to its explanation.
     var label = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: { if label { configuration.label } }
+            .buttonStyle(SwitchButtonStyle(on: configuration.isOn, gap: label ? 10 : 0))
+            .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch) }
+    }
+}
+
+/// The knob slides over, and stretches a little while it is pressed.
+private struct SwitchButtonStyle: ButtonStyle {
+    let on: Bool
+    let gap: CGFloat
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let on = configuration.isOn
-        Button { configuration.isOn.toggle() } label: {
-            HStack(spacing: 10) {
-                Capsule().fill(on ? Theme.ink : Theme.edge)
-                    .overlay(alignment: on ? .trailing : .leading) { Circle().fill(on ? Theme.canvas : Color.white).padding(2) }
-                    .frame(width: 34, height: 20)
-                if label { configuration.label }
-            }
-            .contentShape(Rectangle()).contentShape(.focusEffect, RoundedRectangle(cornerRadius: 10))
-            .opacity(enabled ? 1 : 0.45)
+        HStack(spacing: gap) {
+            SwitchTrack(on: on, pressed: configuration.isPressed)
+            configuration.label
         }
-        .buttonStyle(.plain)
-        .animation(.plugd, value: on)
-        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch) }
+        .contentShape(Rectangle()).contentShape(.focusEffect, RoundedRectangle(cornerRadius: 10))
+        .opacity(enabled ? 1 : 0.45)
+    }
+}
+
+private struct SwitchTrack: View {
+    let on: Bool, pressed: Bool
+    /// What is drawn. A saved setting changes without an animation, so the switch follows it with its own.
+    @State private var shown: Bool
+    @State private var held = false
+
+    init(on: Bool, pressed: Bool) { (self.on, self.pressed, _shown) = (on, pressed, State(initialValue: on)) }
+
+    var body: some View {
+        SwitchFace(place: shown ? 1 : 0, knob: held ? 20 : 16)
+            .onChange(of: on) { v in withAnimation(.slide) { shown = v } }
+            .onChange(of: pressed) { v in withAnimation(.slide) { held = v } }
+    }
+}
+
+/// One moment of the slide: `place` goes from 0 (off) to 1 (on). The track fades from gray to ink, and the knob changes
+/// color at the halfway point: fading both would leave gray on gray, with no knob to see.
+private struct SwitchFace: View, Animatable {
+    var place: CGFloat, knob: CGFloat
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(place, knob) }
+        set { (place, knob) = (newValue.first, newValue.second) }
+    }
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Capsule().fill(Theme.edge)
+            Capsule().fill(Theme.ink).opacity(min(max(place, 0), 1))
+            Capsule().fill(place > 0.5 ? Theme.canvas : Color.white).frame(width: knob, height: 16).padding(.leading, 2 + max(place, 0) * (30 - knob))
+        }
+        .frame(width: 34, height: 20)
     }
 }
 

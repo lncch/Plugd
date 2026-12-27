@@ -303,7 +303,6 @@
 "FORScan did not connect to my %@.": "FORScan ne s’est pas connecté à ma voiture (%@).",
 "Thank you!": "Merci !",
 "Plugd is free and made by one person. If it helped you, a star on GitHub helps other owners find it.": "Plugd est gratuit et créé par une seule personne. S’il vous a aidé, une étoile sur GitHub aide d’autres propriétaires à le trouver.",
-"Plugd is free and made by one person. If it helped you, a star on GitHub or a small donation keeps it going.": "Plugd est gratuit et créé par une seule personne. S’il vous a aidé, une étoile sur GitHub ou un petit don lui permet de continuer.",
 "Close": "Fermer",
 "Star on GitHub": "Mettre une étoile sur GitHub",
 "Report This Problem": "Signaler ce problème",
@@ -625,5 +624,6 @@
 "If it has an HS/MS switch, set it to HS.": "S’il a un interrupteur HS/MS, mettez-le sur HS.",
 "The adapter has power, but the car did not answer.": "L’adaptateur est alimenté, mais la voiture n’a pas répondu.",
 "Plugd fills in the model after FORScan connects.": "Plugd ajoute le modèle une fois FORScan connecté.",
-"Plugd forgets its name and code history. Its backup files stay. If you connect FORScan to this car again, it comes back.": "Plugd oublie son nom et son historique de codes. Ses sauvegardes sont conservées. Si vous reconnectez FORScan à cette voiture, elle réapparaît."
+"Plugd forgets its name and code history. Its backup files stay. If you connect FORScan to this car again, it comes back.": "Plugd oublie son nom et son historique de codes. Ses sauvegardes sont conservées. Si vous reconnectez FORScan à cette voiture, elle réapparaît.",
+"Starred. Thank you!": "Étoile ajoutée. Merci !"
 }

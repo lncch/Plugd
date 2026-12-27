@@ -172,7 +172,7 @@ struct SettingsPage: View {
                 Spacer()
                 Group {
                     Button("About Plugd") { PlugdCommands.showAbout() }
-                    Link("Star on GitHub", destination: Links.github)
+                    Button("Star on GitHub") { Task { await engine.starPlugd() } }
                     Link("Follow the developer on X", destination: Links.x)
                 }
                 .buttonStyle(TextButtonStyle())

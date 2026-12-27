@@ -107,13 +107,11 @@ extension String {
 enum Prompt: Identifiable {
     case report(String)        // the text to start with
     case worked(CarInfo, Date) // asked at that time; dropped after 24 hours
-    case thanks
     case backup                // no As-Built backup yet, at Open FORScan
     var id: String {
         switch self {
         case .report: "report"
         case .worked: "worked"
-        case .thanks: "thanks"
         case .backup: "backup"
         }
     }
@@ -220,7 +218,6 @@ struct PromptSheet: View {
         switch prompt {
         case .report(let text): ReportSheet(text: text)
         case .worked(let car, _): WorkedSheet(car: car)
-        case .thanks: ThanksSheet()
         case .backup: BackupSheet()
         }
     }
@@ -322,7 +319,8 @@ struct WorkedSheet: View {
         switch yes {
         case true?:
             let p = engine.payload(kind: "worked", car: car)
-            engine.prompt = .thanks
+            engine.prompt = nil
+            engine.starNote = .ask
             Task { _ = await engine.send(p) }   // a failure here is not worth bothering the user about
         case false?:
             engine.prompt = .report(String(format: L("FORScan did not connect to my %@."), name))
@@ -332,31 +330,68 @@ struct WorkedSheet: View {
     }
 }
 
-struct ThanksSheet: View {
-    @EnvironmentObject var engine: Engine
+/// The small card in the window's corner that asks for a star.
+enum StarNote { case ask, sending, done }
 
-    var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "heart.fill").font(.system(size: 32)).foregroundStyle(Theme.ink).accessibilityHidden(true)
-            Text("Thank you!").headline()
-            Text(Links.donate == nil
-                 ? "Plugd is free and made by one person. If it helped you, a star on GitHub helps other owners find it."
-                 : "Plugd is free and made by one person. If it helped you, a star on GitHub or a small donation keeps it going.")
-                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Button("Close") { engine.prompt = nil }.keyboardShortcut(.cancelAction)
-                if let donate = Links.donate { Button("Support Plugd") { open(donate) } }
-                Button("Star on GitHub") { open(Links.github) }.buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
-            }
-            .padding(.top, 6)
-        }
-        .padding(24)
-        .frame(width: 400)
+extension Engine {
+    /// GitHub's own command line tool, when it is installed and signed in: the only way to star without opening the website.
+    /// Nothing is sent to find out. PLUGD_GH points a test at a stand-in.
+    nonisolated static func signedInGitHub() async -> String? {
+        let places = ProcessInfo.processInfo.environment["PLUGD_GH"].map { [$0] } ?? ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", "/opt/local/bin/gh"]
+        guard let gh = places.first(where: FileManager.default.isExecutableFile) else { return nil }
+        return await run(gh, ["auth", "token", "--hostname", "github.com"], timeout: 5).code == 0 ? gh : nil
     }
 
-    private func open(_ url: URL) {
-        NSWorkspace.shared.open(url)
-        engine.prompt = nil
+    /// Stars Plugd right here when it can, else opens its GitHub page, where a star is one click.
+    func starPlugd() async {
+        guard starNote != .sending else { return }
+        starNote = .sending
+        let star = "user/starred" + Links.github.path
+        if let gh = await Self.signedInGitHub(), await Self.run(gh, ["api", "--hostname", "github.com", "-X", "PUT", star], timeout: 15).code == 0 {
+            starNote = .done
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if starNote == .done { starNote = nil }
+        } else {
+            starNote = nil
+            NSWorkspace.shared.open(Links.github)
+        }
+    }
+}
+
+struct StarCard: View {
+    @EnvironmentObject var engine: Engine
+    let note: StarNote
+    /// The click opens the website, so the button shows an arrow.
+    @State private var opensPage = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: note == .done ? "star.fill" : "star").font(.system(size: 16, weight: .medium))
+                .scaleEffect(note == .done ? 1.15 : 1).frame(width: 20, height: 18).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(note == .done ? "Starred. Thank you!" : "Thank you!").font(.ui(13, .semibold))
+                if note != .done {
+                    Text("Plugd is free and made by one person. If it helped you, a star on GitHub helps other owners find it.")
+                        .font(.ui(12)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                    Button { Task { await engine.starPlugd() } } label: {
+                        HStack(spacing: 6) {
+                            Text("Star on GitHub")
+                            if note == .sending { ProgressView().controlSize(.mini) } else if opensPage { Image(systemName: "arrow.up.forward").font(.system(size: 10, weight: .semibold)) }
+                        }
+                    }
+                    .buttonStyle(BrandButtonStyle()).disabled(note == .sending).padding(.top, 8)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button { engine.starNote = nil } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.dim).frame(width: 20, height: 20).contentShape(Rectangle()) }
+                .buttonStyle(.plain).help("Close").accessibilityLabel("Close")
+        }
+        .padding(14).frame(width: 320)
+        .background(Theme.sheet, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.edge))
+        .shadow(color: .black.opacity(0.16), radius: 14, y: 5)
+        .task { opensPage = await Engine.signedInGitHub() == nil }
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -373,7 +408,7 @@ struct PromptHost: ViewModifier {
                 switch ProcessInfo.processInfo.environment["PLUGD_PROMPT"] {
                 case "report": engine.prompt = .report("")
                 case "worked": engine.prompt = .worked(CarInfo(model: "Ford Focus", year: "2018"), Date())
-                case "thanks": engine.prompt = .thanks
+                case "thanks": engine.starNote = .ask
                 case "backup": engine.prompt = .backup
                 case "setupfail": engine.wine = .failed("Download failed (error 404)")
                 case "avfail": engine.wine = .failed(Blocked.label)

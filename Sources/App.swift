@@ -443,6 +443,13 @@ struct ContentView: View {
         .frame(minWidth: 860, minHeight: 580)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topTrailing) { if !engine.ready || !seenWelcome { helpMenu.fixedSize().padding(12) } }
+        .overlay(alignment: .topTrailing) {
+            if let note = engine.starNote, engine.ready, seenWelcome {
+                StarCard(note: note).padding(.top, Theme.bar + 12).padding(.trailing, 12)
+                    .transition(.offset(y: -12).combined(with: .opacity))
+            }
+        }
+        .animation(.plugd, value: engine.starNote)
         .ignoresSafeArea(.container, edges: .top)   // no title bar: the page starts at the top
         .themed()
         .background(WindowSetup())

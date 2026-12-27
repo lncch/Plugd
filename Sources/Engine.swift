@@ -133,6 +133,7 @@ final class Engine: ObservableObject {
     let readings = Readings()
     @Published var liveSupported: [UInt8]?
     @Published var liveError: String?
+    @Published var starNote: StarNote?
     var liveTask: Task<Void, Never>?
     @Published var license: License?
     @Published var installedVersion: String?
