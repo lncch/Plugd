@@ -181,11 +181,11 @@ private struct Traces: View {
     @Environment(\.room) private var room
 
     var body: some View {
-        // Before the car answers, the first five wait with a dash.
-        let all = ids.isEmpty ? Array(ELM.pids.filter { $0.id != 0x42 }.prefix(5)) : ELM.pids.filter { ids.contains($0.id) }
-        if room.double, all.count > 5 {
+        // Before the car answers, every reading Plugd knows waits with a dash.
+        let all = ids.isEmpty ? ELM.pids : ELM.pids.filter { ids.contains($0.id) }
+        if all.count > 5 {   // two columns, so most cars' readings fit on one screen
             let half = (all.count + 1) / 2
-            HStack(alignment: .top, spacing: 48) { column(all.prefix(half)); column(all.dropFirst(half)) }
+            HStack(alignment: .top, spacing: room.double ? 48 : 28) { column(all.prefix(half)); column(all.dropFirst(half)) }
         } else {
             column(all[...])
         }
@@ -198,9 +198,9 @@ private struct Traces: View {
                 Spacer()
                 Text("Now")
             }
-            .font(.ui(13)).foregroundStyle(Theme.dim).padding(.bottom, 10)
+            .font(.ui(13)).foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.7).padding(.bottom, 10)
             .environment(\.layoutDirection, .leftToRight)   // time runs to the right in every language, as in the lines below
-            .padding(.leading, TraceRow.label)
+            .padding(.leading, TraceRow.label(room))
             ForEach(pids, id: \.id) { pid in
                 TraceRow(pid: pid, value: readings.live[pid.id], history: readings.history[pid.id] ?? [])
             }
@@ -210,7 +210,7 @@ private struct Traces: View {
 
 /// The numbers change without an animation: readings never stop, so rolling digits took most of a processor core.
 private struct TraceRow: View {
-    static let label: CGFloat = 172
+    static func label(_ room: Room) -> CGFloat { room.double ? 172 : 150 }
     let pid: ELM.PID
     let value: Double?
     let history: [Trace.Point]
@@ -220,18 +220,18 @@ private struct TraceRow: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(LocalizedStringKey(pid.name)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.85)
+                    Text(LocalizedStringKey(pid.name)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.7)
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Text(verbatim: value.map(pid.format) ?? "–").font(.system(size: 24, weight: .semibold).monospacedDigit())
+                        Text(verbatim: value.map { "\u{2066}\(pid.format($0))\u{2069}" } ?? "–").font(.system(size: 24, weight: .semibold).monospacedDigit())
                         Text(L(pid.unit)).foregroundStyle(Theme.dim)
                     }
                     .environment(\.layoutDirection, .leftToRight)
                     if !room.short { Text(verbatim: range).font(.ui(13).monospacedDigit()).foregroundStyle(Theme.dim) }
                 }
-                .padding(.trailing, 12).frame(width: Self.label, alignment: .leading)
-                TraceView(points: history, least: Trace.least(pid.unit)).frame(height: room.short ? 42 : 56)
+                .padding(.trailing, 12).frame(width: Self.label(room), alignment: .leading)
+                TraceView(points: history, least: Trace.least(pid.unit)).frame(height: room.short ? 42 : 48)
             }
-            .padding(.vertical, room.short ? 8 : 13)
+            .padding(.vertical, room.short ? 7 : 6)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(LocalizedStringKey(pid.name)))

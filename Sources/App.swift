@@ -1621,7 +1621,7 @@ private struct FreezeView: View {
             ForEach(ELM.pids.filter { freeze.values[$0.id] != nil }, id: \.id) { pid in
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(verbatim: pid.format(freeze.values[pid.id] ?? 0)).font(.system(size: 28, weight: .semibold).monospacedDigit())
+                        Text(verbatim: "\u{2066}\(pid.format(freeze.values[pid.id] ?? 0))\u{2069}").font(.system(size: 28, weight: .semibold).monospacedDigit())
                         Text(L(pid.unit)).font(.ui(13)).foregroundStyle(Theme.dim)
                     }
                     .environment(\.layoutDirection, .leftToRight)
