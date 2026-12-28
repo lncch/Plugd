@@ -51,6 +51,7 @@ extension Engine {
         }
         if wasRunning && !running {
             readLicense()
+            showIfCarSilent()   // before askIfItWorked(), which clears where this session's log starts
             askIfItWorked()
             checkConnected()
             Task { await probeAdapter(waitForRelease: true) }
@@ -440,19 +441,21 @@ extension Engine {
         return Self.older(installedVersion, latestVersion)
     }
 
-    func updateForscan() async {
+    @discardableResult func updateForscan() async -> Bool {
         // Never with FORScan open: stopping it in the middle of a write can leave a module unusable.
-        guard !busy, !running else { say("Update skipped: FORScan is open or Plugd is busy"); return }
+        guard !busy, !running else { say("Update skipped: FORScan is open or Plugd is busy"); return false }
         busy = true
         defer { busy = false; refreshSteps(); readInstalledVersion() }
         await warmTask?.value   // a warm-up in flight would start Wine beside the installer
         do {
             try await installForscan()
             say("FORScan updated to \(latestVersion ?? "the latest version")")
+            return true
         } catch {
             say("Update stopped: \(error.localizedDescription)")
             // A declined license leaves the step at waiting: that is a choice, not an error to show.
             if forscan != .waiting { showError(String(format: L("FORScan was not updated: %@"), error.localizedDescription)) }
+            return false
         }
     }
 

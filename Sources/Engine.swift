@@ -144,6 +144,8 @@ final class Engine: ObservableObject {
     var reportDraft = (text: "", email: "")
     /// FORScan's log size when FORScan opened, so "Did it work?" reads only this session's part.
     var forscanLogStart: UInt64?
+    /// FORScan was installed again after it crashed at the start: the next crash asks for a report instead.
+    private var reinstalled = false
     /// The backup reminder showed since Plugd started: once per launch is enough.
     var backupReminded: Set<String> = []   // by car: a second car gets its own reminder
 
@@ -827,6 +829,24 @@ final class Engine: ObservableObject {
         busy = true
         defer { busy = false }
         await warmTask?.value   // a warm-up in flight finishes first, so two Wine starts never overlap
+        if await launchForscan() { return }
+        await pollNow()
+        guard !running else { return }   // open after all: stopping Wine now could cut a write short
+        say("Starting Wine again and trying once more")
+        _ = await wineRun("wineserver", ["-k"], timeout: 10)
+        warmed = false
+        if await launchForscan() { return }
+        await stopRelay()
+        if reinstalled {
+            showError(L("FORScan still closes right after it opens\n\nSend a report, and we will look into it"))
+        } else {
+            tell(L("FORScan closed right after it opened\n\nInstall it again to replace its files. Your settings and backups stay"), stays: true, warn: true,
+                 action: (L("Install FORScan Again"), { [weak self] in Task { await self?.reinstallForscan() } }))
+        }
+    }
+
+    /// One start of FORScan. False when it crashed, or did not appear within 60 s.
+    private func launchForscan() async -> Bool {
         try? FileManager.default.removeItem(at: comLink)   // left by a crash, it could lead COM1 to a Terminal window
         if let port, Self.isWiFi(port) {
             // FORScan talks to a Wi-Fi adapter itself; there is no COM port to map.
@@ -842,21 +862,50 @@ final class Engine: ObservableObject {
         p.executableURL = wineBin.appendingPathComponent("wine")
         p.arguments = ["FORScan.exe"]
         p.currentDirectoryURL = forscanDir
-        p.environment = wineEnv()
+        p.environment = wineEnv().merging(["WINEDEBUG": "err+all,fixme-all"]) { $1 }   // why it crashed, for the report
         p.standardOutput = FileHandle.nullDevice
-        p.standardError = FileHandle.nullDevice
+        let said = base.appendingPathComponent("wine-start.txt")
+        FileManager.default.createFile(atPath: said.path, contents: nil)
+        p.standardError = (try? FileHandle(forWritingTo: said)) ?? FileHandle.nullDevice
         do { try p.run(); say("FORScan starting…") } catch {
-            await stopRelay()
             say("Could not start FORScan: \(error.localizedDescription)")
-            return
+            return false
         }
+        var opened: Date?
         // The first start under Rosetta can take 20 s or more.
         for _ in 0..<240 {
             try? await Task.sleep(nanoseconds: 250_000_000)
+            let ended = !p.isRunning   // before the poll: `wine` ends together with FORScan, 0 after a normal close
             await pollNow()
-            if running { say("FORScan is open"); return }
+            if running {
+                if opened == nil { opened = Date(); say("FORScan is open") }
+                if Date().timeIntervalSince(opened!) > 5 { return true }   // a crash at the start comes sooner
+            } else if ended {
+                if opened != nil, p.terminationReason == .exit, p.terminationStatus == 0 { return true }
+                say("FORScan ended at the start, code \(p.terminationStatus)")
+                break
+            }
         }
-        say("FORScan has not appeared after 60 s. Check the Dock for 'wine'")
+        if p.isRunning { say("FORScan has not appeared after 60 s") }
+        let size = (try? forscanExe.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+        say("FORScan.exe has \(size) bytes. Wine said: \(Self.wineSaid((try? String(contentsOf: said, encoding: .utf8)) ?? ""))")
+        return false
+    }
+
+    /// The part of Wine's output worth a report: no graphics driver notes, at most 40 lines.
+    nonisolated static func wineSaid(_ text: String) -> String {
+        let lines = text.split(whereSeparator: \.isNewline).filter { !$0.contains("mvk-") && !$0.hasPrefix("\t") }
+        return lines.isEmpty ? "nothing" : lines.prefix(40).map { String($0.prefix(200)) }.joined(separator: "\n")
+    }
+
+    /// FORScan crashes at every start: fetch the installer again and replace its files, then open it.
+    func reinstallForscan() async {
+        guard !busy, !running else { return }
+        for old in (try? FileManager.default.contentsOfDirectory(at: downloads, includingPropertiesForKeys: nil)) ?? []
+        where old.lastPathComponent.hasPrefix("FORScanSetup") { try? FileManager.default.removeItem(at: old) }
+        guard await updateForscan() else { return }
+        reinstalled = true
+        await openForscan()
     }
 
     func quitForscan() async {

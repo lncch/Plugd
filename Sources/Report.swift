@@ -176,14 +176,27 @@ extension Engine {
         }
     }
 
+    /// FORScan found the adapter but no car (report #114): My car then shows what to check.
+    func showIfCarSilent() {
+        guard let start = forscanLogStart, let url = forscanLog(), let port else { return }
+        Task {
+            let silent = await Task.detached { Self.sessionLog(url, from: start).map(Self.carWasSilent) ?? false }.value
+            if silent, self.port == port, codes == nil { codes = .failed(ELM.noCar) }
+        }
+    }
+
+    nonisolated static func carWasSilent(_ log: String) -> Bool { log.contains("Unable to find PCM") && carInfo(log: log) == nil }
+
     /// The car in the part of FORScan's log written after byte `start`.
-    nonisolated static func sessionCar(_ url: URL, from start: UInt64) -> CarInfo? {
+    nonisolated static func sessionCar(_ url: URL, from start: UInt64) -> CarInfo? { sessionLog(url, from: start).flatMap { carInfo(log: $0) } }
+
+    nonisolated static func sessionLog(_ url: URL, from start: UInt64) -> String? {
         guard let h = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? h.close() }
         // A log that shrank was started over: this session's start is unknown, so don't guess.
         guard let end = try? h.seekToEnd(), end > start, (try? h.seek(toOffset: start)) != nil,
               let data = try? h.readToEnd() else { return nil }
-        return carInfo(log: String(decoding: data, as: UTF8.self))
+        return String(decoding: data, as: UTF8.self)
     }
 
     /// The report text for the first failed Set Up step, in English like the logs, or nil when none failed.
@@ -206,6 +219,10 @@ extension Engine {
         if setupFailure([("Rosetta", .done), ("Wine", .failed("Download failed (error 404)")), ("FORScan", .failed("later"))])
             != "Set Up failed at Wine: Download failed (error 404)" { fails.append("setupFailure picks the first failed step") }
         if setupFailure([("Wine", .done), ("FORScan", .running("Downloading"))]) != nil { fails.append("setupFailure with nothing failed") }
+        let silent = "[Ford Vehicle] Unable to find PCM\r\n"
+        if !carWasSilent(silent) || carWasSilent("[Ford Vehicle] Unable to connect to ELM\r\n")
+            || carWasSilent(silent + "[Ford Vehicle] Ford Focus 1.0L ( 2018 MY ), VIN: 1FA*********11111\r\n") { fails.append("carWasSilent") }
+        if wineSaid("[mvk-info] a\n\tVK_x\nerr: b\n") != "err: b" || wineSaid("") != "nothing" { fails.append("wineSaid") }
         return fails
     }
 

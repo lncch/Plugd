@@ -16,7 +16,7 @@ extension Engine {
         // The same message twice is one message.
         notes.removeAll { $0.title == note.title && $0.detail == note.detail }
         notes = notes.suffix(2) + [note]
-        NSAccessibility.post(element: NSApp.mainWindow ?? NSApp as Any, notification: .announcementRequested, userInfo: [
+        NSAccessibility.post(element: NSApplication.shared.mainWindow ?? NSApplication.shared as Any, notification: .announcementRequested, userInfo: [
             .announcement: [note.title, note.detail].compactMap { $0 }.joined(separator: ". "), .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])
     }

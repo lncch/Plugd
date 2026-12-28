@@ -47,7 +47,10 @@
 "Check the engine codes here, or open FORScan for everything else" = "Проверьте коды двигателя здесь или откройте FORScan для всего остального";
 "You have %@" = "У вас %@";
 "Green pins have power" = "На зелёных контактах есть питание";
-"Plugd sees it by itself. You don't need to click anything" = "Plugd увидит его сам. Ничего нажимать не нужно";
+"Plugd sees it by itself. Nothing happens? Try another cable or USB port" = "Plugd увидит его сам. Ничего не происходит? Попробуйте другой кабель или порт USB";
+"FORScan closed right after it opened\n\nInstall it again to replace its files. Your settings and backups stay" = "FORScan закрылся сразу после открытия\n\nУстановите его заново, чтобы заменить файлы. Ваши настройки и копии останутся";
+"Install FORScan Again" = "Установить FORScan заново";
+"FORScan still closes right after it opens\n\nSend a report, and we will look into it" = "FORScan всё ещё закрывается сразу после открытия\n\nОтправьте отчёт, и мы разберёмся";
 "Find this port in your car" = "Найдите этот разъём в машине";
 "It is under the dashboard, on the driver's side" = "Он находится под приборной панелью со стороны водителя";
 "Push the adapter in, then connect it to your Mac" = "Вставьте адаптер и подключите его к Mac";

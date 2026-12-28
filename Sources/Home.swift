@@ -280,7 +280,7 @@ struct GuideStage: View {
 
     private var detail: Text? {
         switch stage {
-        case .unplugged: Text("Plugd sees it by itself. You don't need to click anything")
+        case .unplugged: Text("Plugd sees it by itself. Nothing happens? Try another cable or USB port")
         case .wifi: Text("Join your adapter's Wi-Fi network, with the adapter in the car and the ignition on")
         case .driver: Text("Your Mac needs a small free program, called a driver, to use this adapter (\(engine.driverMissing ?? "") chip). Install it, then unplug the adapter and plug it in again")
         case .paired: Text("Plug the adapter into the car first. Plugd then checks that it answers")

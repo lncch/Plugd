@@ -47,7 +47,10 @@
 "Check the engine codes here, or open FORScan for everything else" = "Verifique os códigos do motor aqui, ou abra o FORScan para todo o resto";
 "You have %@" = "Você tem a versão %@";
 "Green pins have power" = "Os pinos verdes têm energia";
-"Plugd sees it by itself. You don't need to click anything" = "O Plugd o detecta sozinho. Você não precisa clicar em nada";
+"Plugd sees it by itself. Nothing happens? Try another cable or USB port" = "O Plugd o detecta sozinho. Nada acontece? Tente outro cabo ou outra porta USB";
+"FORScan closed right after it opened\n\nInstall it again to replace its files. Your settings and backups stay" = "O FORScan fechou logo depois de abrir\n\nInstale-o de novo para substituir os arquivos dele. Seus ajustes e backups continuam";
+"Install FORScan Again" = "Instalar o FORScan de novo";
+"FORScan still closes right after it opens\n\nSend a report, and we will look into it" = "O FORScan continua fechando logo depois de abrir\n\nEnvie um relatório e vamos analisar";
 "Find this port in your car" = "Encontre esta tomada no seu carro";
 "It is under the dashboard, on the driver's side" = "Ela fica embaixo do painel, do lado do motorista";
 "Push the adapter in, then connect it to your Mac" = "Encaixe o adaptador e conecte-o ao Mac";
