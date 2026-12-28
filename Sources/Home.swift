@@ -138,9 +138,9 @@ struct HomePage: View {
                 Text("How to connect").font(.ui(13, .semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { withAnimation(.plugd) { hideHowTo = true } } label: {
-                    Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.dim).frame(width: 24, height: 24)
+                    Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).frame(width: 24, height: 24)
                 }
-                .buttonStyle(RowButtonStyle()).accessibilityLabel("Hide").padding(-4)
+                .buttonStyle(RowButtonStyle(quiet: Theme.dim)).accessibilityLabel("Hide").padding(-4)
             }
             Steps(steps: ["Click Open FORScan above", "In the FORScan window, click Connect at the bottom", "If FORScan asks about demo mode, click Yes"])
         }
@@ -167,8 +167,8 @@ struct HomePage: View {
                     Label("No codes", systemImage: "checkmark").foregroundStyle(Theme.good).frame(height: 44)
                 } else {
                     ForEach(Array(found.prefix(3).enumerated()), id: \.element.code) { i, f in
-                        Button { page = .codes } label: { CodeRow(code: f.code, stored: f.stored).padding(.vertical, 10) }
-                            .buttonStyle(.plain).transition(.rise(after: i))
+                        Button { page = .codes } label: { CodeRow(code: f.code, stored: f.stored).padding(.vertical, 10).padding(.horizontal, 8) }
+                            .buttonStyle(RowButtonStyle()).padding(.horizontal, -8).transition(.rise(after: i))
                         Line()
                     }
                     Button { page = .codes } label: { Text(found.count > 3 ? String(format: L("All %lld codes"), found.count) : L("Saved readings and details")) }

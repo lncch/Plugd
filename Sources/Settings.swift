@@ -158,8 +158,9 @@ struct SettingsPage: View {
                         Image(systemName: "chevron.forward").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.dim).rotationEffect(.degrees(showLog ? (Settings.rightToLeft ? -90 : 90) : 0))
                         Text("Details").font(.ui(13, .semibold))
                     }
+                    .padding(.horizontal, 8).frame(height: 28)
                 }
-                .buttonStyle(.plain).accessibilityValue(Text(showLog ? "Open" : "Closed"))
+                .buttonStyle(RowButtonStyle()).padding(.leading, -8).accessibilityValue(Text(showLog ? "Open" : "Closed"))
                 if showLog {
                     ScrollView {
                         Text(verbatim: engine.log.joined(separator: "\n")).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.soft)

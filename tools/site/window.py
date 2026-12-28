@@ -2,18 +2,19 @@
 import os, re
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+# Tabler Icons, MIT License, Copyright (c) 2020-2026 Paweł Kuna: github.com/tabler/tabler-icons. Apple does not allow its own icons on a website
 ICONS = {
-    "home": "M3 10.5 4.6 6h6.8L13 10.5M2.5 10.5h11v3h-11zM4 13.5V15M12 13.5V15M5 12h.01M11 12h.01",
-    "codes": "M4 7h2V5h4v2h2l1.5 2H15v4h-1.5L12 14.5H6L4 12.5zM8 5V3.5M6.5 3.5h3M4 10H1.5M1.5 8v4",
-    "live": "M1.5 9H4l2-5.5 3.5 11L11.5 9h3",
-    "files": "M2 13.5v-9h4.5L8 6h6v7.5z",
-    "guide": "M8 4.5C6.5 3.5 4 3.5 2 4v9c2-.5 4.5-.5 6 .5 1.5-1 4-1 6-.5V4c-2-.5-4.5-.5-6 .5v9",
-    "settings": "M2 5h12M2 9h12M2 13h12M10 3.5v3M5 7.5v3M11 11.5v3",
-    "backup": "M2 9.5h12v4H2zM2 9.5 4 4.5h8l2 5M11 11.5h.01",
-    "key": "M8 3a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M8 8v7M8 12.5h2",
-    "down": "M4 7.5l4 4 4-4",
-    "sidebar": "M2 4h12v10H2zM6 4v10M3.6 6.3h.8M3.6 8.3h.8",
-    "check": "M3.5 9.5l3 3 6-7",
+    "home": "M5 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M15 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15m-6 0v-5",
+    "codes": "M3 10v6M12 5v3M10 5h4M5 13h-2M6 10h2l2 -2h3.382a1 1 0 0 1 .894 .553l1.448 2.894a1 1 0 0 0 .894 .553h1.382v-2h2a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-2v-2h-3v2a1 1 0 0 1 -1 1h-3.465a1 1 0 0 1 -.832 -.445l-1.703 -2.555h-2v-6",
+    "live": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M13.41 10.59l2.59 -2.59M7 12a5 5 0 0 1 5 -5",
+    "files": "M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2",
+    "guide": "M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0M3 6l0 13M12 6l0 13M21 6l0 13",
+    "settings": "M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 6l8 0M16 6l4 0M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 12l2 0M10 12l10 0M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 18l11 0M19 18l1 0",
+    "backup": "M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10M10 12l4 0",
+    "key": "M16.555 3.843l3.602 3.602a2.877 2.877 0 0 1 0 4.069l-2.643 2.643a2.877 2.877 0 0 1 -4.069 0l-.301 -.301l-6.558 6.558a2 2 0 0 1 -1.239 .578l-.175 .008h-1.172a1 1 0 0 1 -.993 -.883l-.007 -.117v-1.172a2 2 0 0 1 .467 -1.284l.119 -.13l.414 -.414h2v-2h2v-2l2.144 -2.144l-.301 -.301a2.877 2.877 0 0 1 0 -4.069l2.643 -2.643a2.877 2.877 0 0 1 4.069 0M15 9h.01",
+    "down": "M6 9l6 6l6 -6",
+    "sidebar": "M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12M9 4l0 16",
+    "check": "M5 12l5 5l10 -10",
 }
 PAGES = (("home", "My car"), ("codes", "Engine codes"), ("live", "Live readings"), ("files", "Files & backups"), ("guide", "How to use"), ("settings", "Settings"))
 READINGS = (("rpm", "Engine speed", "rpm"), ("speed", "Speed", "km/h"), ("coolant", "Coolant", "°C"), ("load", "Engine load", "%"),
@@ -59,7 +60,7 @@ def words(lang):
 
 def window(lang, alt):
     w, unit = words(lang)
-    icon = lambda k: f'<svg viewBox="0 0 16 18" aria-hidden="true"><path d="{ICONS[k]}"/></svg>'
+    icon = lambda k: f'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{ICONS[k]}"/></svg>'
     tab = lambda k, n: (f'<button type="button" role="tab" id="w-{k}" data-page="{k}" aria-controls="v-{k}" aria-selected="{str(k == "live").lower()}"{"" if k == "live" else " tabindex=-1"}>'
                         f'{icon(k)}<span>{w(n)}</span>{"<em>3</em>" if k == "codes" else ""}</button>')
     stops = "".join(f"<li><b>{w(a)}</b>{b}</li>" for a, b in (("Your Mac", "FORScan"), ("Adapter", w("Connected")), ("Car", w("Connected"))))

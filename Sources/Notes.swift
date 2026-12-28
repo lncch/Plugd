@@ -92,8 +92,8 @@ struct CloseButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.dim).frame(width: 20, height: 20) }
-            .buttonStyle(RowButtonStyle()).help("Close").accessibilityLabel("Close")
+        Button(action: action) { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).frame(width: 20, height: 20) }
+            .buttonStyle(RowButtonStyle(quiet: Theme.dim)).help("Close").accessibilityLabel("Close")
     }
 }
 
@@ -134,8 +134,8 @@ struct SidebarButton: View {
     @Environment(\.sidebarHidden) private var hidden
 
     var body: some View {
-        Button { Go.sidebar.send() } label: { Image(systemName: "sidebar.leading").font(.system(size: 14)).foregroundStyle(Theme.soft).frame(width: 28, height: 28) }
-            .buttonStyle(RowButtonStyle())
+        Button { Go.sidebar.send() } label: { Image(systemName: "sidebar.leading").font(.system(size: 14)).frame(width: 28, height: 28) }
+            .buttonStyle(RowButtonStyle(quiet: Theme.soft))
             .help(hidden ? "Show Sidebar" : "Hide Sidebar").accessibilityLabel(hidden ? "Show Sidebar" : "Hide Sidebar")
     }
 }

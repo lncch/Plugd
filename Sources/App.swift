@@ -23,6 +23,7 @@ enum OS {
         return Locale(identifier: Locale.identifier(fromComponents: parts))
     }()
     static let engineSymbol = symbol("engine.combustion", or: "wrench.and.screwdriver")
+    static let gaugeSymbol = symbol("gauge.open.with.lines.needle.33percent", or: "speedometer")
 }
 
 /// Runs the test hooks, then starts PlugdApp, or PlugdLegacyApp on macOS 12.
@@ -599,19 +600,19 @@ struct ContentView: View {
                 Ladder(stops: engine.connection.stops).equatable().frame(width: Self.sideOpen - 44, alignment: .leading)
                     .frame(width: (slim ? Self.sideSlim : Self.sideOpen) - 44, alignment: .leading).clipped().padding(12).boxed()
             }
-            .buttonStyle(.plain).padding(.bottom, 12)
+            .buttonStyle(BoxButtonStyle()).padding(.bottom, 12)
             ForEach([Page.home, .codes, .dashboard, .files]) { item($0) }
             Spacer(minLength: 12)
             ForEach([Page.guide, .settings]) { item($0) }
             HStack(spacing: 2) {
                 if !slim {
-                    Button("Plugd \(Updater.current)") { showWhatsNew = true }
-                        .buttonStyle(.plain).font(.ui(12)).foregroundStyle(Theme.dim).fixedSize()
+                    Button { showWhatsNew = true } label: { Text("Plugd \(Updater.current)").font(.ui(12)).padding(.horizontal, 6).frame(height: 28) }
+                        .buttonStyle(RowButtonStyle(quiet: Theme.dim)).fixedSize().padding(.leading, -6)
                         .disabled(Updater.currentNotes.isEmpty).help("What's New")
                     Spacer(minLength: 0)
                     if let donate = Links.donate {
                         Button { NSWorkspace.shared.open(donate) } label: { small("heart") }
-                            .buttonStyle(RowButtonStyle()).help("Support Plugd").accessibilityLabel("Support Plugd")
+                            .buttonStyle(RowButtonStyle(quiet: Theme.dim)).help("Support Plugd").accessibilityLabel("Support Plugd")
                     }
                 }
                 helpMenu.fixedSize()
@@ -684,25 +685,24 @@ struct ContentView: View {
         let selected = p == page
         return Button { pick(p) } label: {
             HStack(spacing: 10) {
-                Image(systemName: p.icon).font(.system(size: 13)).frame(width: 18)
+                Image(systemName: p.icon).font(.system(size: 14)).frame(width: 18)
                 Text(LocalizedStringKey(p.title)).font(.ui(13, selected ? .medium : .regular)).fixedSize().opacity(slim ? 0 : 1)
                 Spacer(minLength: 0)
                 if !slim, p == .codes, case .ok(let s, let c) = engine.codes, case let n = CodeRow.found(s, c).count, n > 0 {
                     Text(verbatim: "\(n)").font(.ui(12).monospacedDigit()).foregroundStyle(Theme.warn).transition(.opacity)
                 }
             }
-            .foregroundStyle(selected ? Theme.ink : Theme.soft)
             .padding(.horizontal, 10).frame(width: (slim ? Self.sideSlim : Self.sideOpen) - 20, height: 32, alignment: .leading).clipped()
             .overlay(alignment: .topTrailing) {
                 if slim, p == .codes, case .ok(let s, let c) = engine.codes, !CodeRow.found(s, c).isEmpty { Circle().fill(Theme.warn).frame(width: 6, height: 6).padding(5) }
             }
         }
-        .buttonStyle(RowButtonStyle(selected: selected, glide: marked))
+        .buttonStyle(RowButtonStyle(selected: selected, quiet: Theme.soft, glide: marked))
         .accessibilityLabel(LocalizedStringKey(p.title)).accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func small(_ icon: String) -> some View {
-        Image(systemName: icon).font(.system(size: 13)).foregroundStyle(Theme.dim).frame(width: 28, height: 28)
+        Image(systemName: icon).font(.system(size: 13)).frame(width: 28, height: 28)
     }
 
     private var detail: some View {
@@ -721,7 +721,7 @@ struct ContentView: View {
                     }
                 }
                 .id(current)
-                .transition(.opacity.animation(.plugd))
+                .transition(.asymmetric(insertion: .opacity.animation(.plugd), removal: .gone))
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .environment(\.room, Room(wide: geo.size.width >= 740, double: geo.size.width >= 1120, short: geo.size.height < 720))
@@ -733,9 +733,9 @@ struct ContentView: View {
 
     @ViewBuilder private var helpMenu: some View {
         if #available(macOS 13, *) {
-            helpItems.menuStyle(.button).buttonStyle(RowButtonStyle()).menuIndicator(.hidden)
+            helpItems.menuStyle(.button).buttonStyle(RowButtonStyle(quiet: Theme.dim)).menuIndicator(.hidden)
         } else {
-            helpItems.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            helpItems.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().foregroundStyle(Theme.dim)
         }
     }
 
@@ -771,7 +771,7 @@ enum Page: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .home: "car"
-        case .dashboard: "waveform.path.ecg"
+        case .dashboard: OS.gaugeSymbol
         case .codes: OS.engineSymbol
         case .files: "folder"
         case .guide: "book"
@@ -1550,7 +1550,7 @@ struct FilesCard: View {
         if Engine.isBackup(url) { return "externaldrive" }
         switch url.pathExtension.lowercased() {
         case "key": return "key"
-        case "csv": return "waveform.path.ecg"
+        case "csv": return OS.gaugeSymbol
         default: return "doc"
         }
     }
@@ -1597,7 +1597,7 @@ struct BackupSheet: View {
                     UserDefaults.standard.set(false, forKey: "remindBackup")
                     open()
                 }
-                .buttonStyle(.plain).foregroundStyle(Theme.soft)
+                .buttonStyle(TextButtonStyle())
                 Spacer()
                 Button("Cancel") { engine.prompt = nil }.keyboardShortcut(.cancelAction)
                 Button("Open FORScan") { open() }.buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
