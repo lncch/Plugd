@@ -391,6 +391,7 @@ figcaption { color: var(--dim); font-size: 14px; margin-top: 14px; }
 
 /* Also in the box: four small pieces of the app, between thin lines */
 .box-of { overflow: clip; }
+.feats p { text-wrap: balance; }
 .feats { margin-top: 64px; display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
 .feats > li { padding: 56px 0; border-bottom: 1px solid var(--line); }
 .feats > li:nth-child(odd) { padding-inline-end: 64px; border-inline-end: 1px solid var(--line); }
