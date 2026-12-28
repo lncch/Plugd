@@ -81,15 +81,21 @@ def window(lang, alt):
         f'<button type="button" class="link" data-go="codes">{w("Saved readings and details")}</button>',
         f'<b>{w("Your car")}</b><ul class="box">{fact("Battery", "14.2 V", "live")}{fact("Backups", 2, "files")}{fact("License", w("Standard"), "guide")}</ul>')
 
-    freeze = "".join(f'<li>{w(n)}<b class="ltr">{v} {unit(u)}</b></li>' for n, v, u in (("Engine speed", 1840, "rpm"), ("Speed", 62, "km/h"), ("Coolant", 91, "°C"), ("Engine load", 38, "%")))
-    found = "".join(f'<li><div><code>{c}</code><span>{w(m)}</span><i class="{s.lower()}">{w(s)}</i></div>'
-                    + (f'<div class="box freeze">{w("What the engine was doing when %@ was set", c)}<ul>{freeze}</ul></div>' if c == "P0171" else "") + "</li>" for c, m, s in CODES)
-    checks = "".join(f'<li><div><span>{w(n)}</span>{f"""<i class="stored">{w("Waiting")}</i>""" if n in ("Catalyst", "Oxygen sensor") else icon("check")}</div></li>'
+    freeze = "".join(f'<li><b class="ltr">{v} <small>{unit(u)}</small></b>{w(n)}</li>' for n, v, u in (("Engine speed", 1840, "rpm"), ("Speed", 62, "km/h"), ("Coolant", 91, "°C"), ("Engine load", 38, "%")))
+    sure = {"Stored": "The car is sure about this fault and saved it", "Pending": "The car noticed this and is still watching. It goes away by itself if the fault does not come back"}
+    fault = lambda i, c, m, s: (
+        f'<div class="topic fault{"" if i else " open"}"><button type="button" aria-expanded="{str(not i).lower()}" aria-controls="f{i}"><i class="dot {s.lower()}"></i>'
+        f'<span><b>{w(m)}</b><span><code>{c}</code> · <i class="{s.lower()}">{w(s)}</i></span></span>{icon("down")}</button>'
+        f'<div class="steps" id="f{i}"><div><p>{w(sure[s])}</p>{"" if i else f"""<p class="when-it">{w("When it happened")}</p><ul class="freeze">{freeze}</ul>"""}</div></div></div>')
+    checks = "".join(f'<li>{"""<i class="dot"></i>""" if n in ("Catalyst", "Oxygen sensor") else icon("check")}{w(n)}</li>'
                      for n in ("Catalyst", "Oxygen sensor", "Misfire", "Fuel system", "Components", "Evaporative system", "Oxygen sensor heater"))
-    codes = columns(
-        f'<div class="line first"><h3 aria-live="polite" data-found="{w("Codes found: %lld", 3)}" data-none="{w("No codes")}" data-wait="{w("Talking to the car…")}">{w("Codes found: %lld", 3)}</h3>{button("Clear…", "clear", " red")}</div>'
-        f'<ul class="list">{found}</ul><p class="dim">{w("Other modules (ABS, body, steering) need FORScan")}</p>',
-        f'<b>{w("Self-checks: %lld of %lld finished", 5, 7)}</b><ul class="box">{checks}</ul>')
+    codes = (
+        f'<div class="body"><h3 aria-live="polite" data-found="{w("Codes found: %lld", 3)}" data-none="{w("No codes")}" data-wait="{w("Talking to the car…")}">{w("Codes found: %lld", 3)}</h3>'
+        f'<p class="light"><span>{w("Check engine light is on")}</span><span>{w("Check engine light is off")}</span></p>'
+        f'<div class="faults">{"".join(fault(i, *c) for i, c in enumerate(CODES))}</div>'
+        f'<div class="fix"><span>{w("Fixed the fault? Then clear the codes")}</span>{button("Clear…", "clear", " red")}</div>'
+        f'<div><div class="topic checks"><button type="button" aria-expanded="false" aria-controls="sc"><span>{w("Self-checks: %lld of %lld finished", 5, 7)}</span>{icon("down")}<span class="strip" aria-hidden="true">{"<i></i>" * 7}</span></button>'
+        f'<div class="steps" id="sc"><ul>{checks}</ul></div></div></div></div>')
 
     traces = "".join(f'<li data-row="{k}"><div>{w(n)}<b class="ltr"><i></i> <small>{unit(u)}</small></b><em class="ltr"></em></div><svg viewBox="0 0 600 50" preserveAspectRatio="none" aria-hidden="true"><path class="grid" d="M0 0h600M0 25h600M0 50h600"/><path class="line"/></svg></li>' for k, n, u in READINGS)
     live = f'<div class="when"><span>{w("Last 60 seconds")}</span><span>{w("Now")}</span></div><ul class="traces">{traces}</ul>'

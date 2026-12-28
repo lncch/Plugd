@@ -1258,9 +1258,12 @@ struct CodesCard: View {
     @EnvironmentObject var engine: Engine
     @State private var confirmClear = false
     @State private var copied = false
+    /// The code that is open: nil is the first one, "" is none.
+    @State private var open: String?
 
     var body: some View {
-        PageFrame(.codes) { check } content: { content }
+        PageFrame(.codes, most: 820) { check } content: { content }
+        .onChange(of: engine.codes) { _ in open = nil }
         .alert("Clear the engine's codes?", isPresented: $confirmClear) {
             Button("Clear Codes", role: .destructive) { Task { await engine.clearCodes() } }
             Button("Cancel", role: .cancel) {}
@@ -1273,51 +1276,71 @@ struct CodesCard: View {
         }
     }
 
-    private var content: some View {
-        Columns {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 10) {
-                        Text(summary).headline().fadesWhenChanged()
-                        if engine.codes == .checking { Wait() }
-                    }
-                    if let hint { Text(LocalizedStringKey(hint)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true) }
-                    if let at = engine.codesCheckedAt, engine.codes != .checking { CheckedAgo(at: at) }
+    @ViewBuilder private var content: some View {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 10) {
+                    Text(summary).headline().fadesWhenChanged()
+                    if engine.codes == .checking { Wait() }
                 }
-                Spacer(minLength: 12)
-                if hasCodes { HStack(spacing: 8) { copyAndClear }.fixedSize() }
-            }
-            switch engine.codes {
-            case .failed(let message):
-                Text(LocalizedStringKey(message)).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
-            case .ok(let stored, let pending) where hasCodes:
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(CodeRow.found(stored, pending).enumerated()), id: \.element.code) { i, f in
-                        VStack(alignment: .leading, spacing: 0) {
-                            Line()
-                            CodeRow(code: f.code, stored: f.stored, full: true).padding(.vertical, 12)
-                            if let freeze = engine.freeze, freeze.code == f.code { FreezeView(freeze: freeze).padding(.bottom, 14) }
+                if let hint { Text(LocalizedStringKey(hint)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true) }
+                if case .failed(let message) = engine.codes { Text(LocalizedStringKey(message)).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true) }
+                if let at = engine.codesCheckedAt, engine.codes != .checking {
+                    HStack(spacing: 6) {
+                        if case .ok = engine.codes, let ready = engine.readiness {
+                            Text(LocalizedStringKey(ready.light ? "Check engine light is on" : "Check engine light is off"))
+                            Text(verbatim: "·").accessibilityHidden(true)
                         }
-                        .transition(.rise(after: i))
+                        CheckedAgo(at: at)
                     }
+                    .foregroundStyle(Theme.dim)
+                }
+            }
+            Spacer(minLength: 12)
+            if hasCodes { copy.fixedSize() }
+        }
+        switch engine.codes {
+        case .ok(let stored, let pending) where hasCodes:
+            let found = CodeRow.found(stored, pending), shown = open ?? found.first?.code
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(found.enumerated()), id: \.element.code) { i, f in
                     Line()
+                    CodeEntry(code: f.code, stored: f.stored, open: shown == f.code) {
+                        withAnimation(.plugd) { open = shown == f.code ? "" : f.code }
+                    }
+                    .transition(.rise(after: i))
                 }
-                // The car saves readings for one code. When that code is not in the list, they stand below it.
-                if let freeze = engine.freeze, !(stored + pending).contains(freeze.code) { FreezeView(freeze: freeze) }
-            default:
-                EmptyView()
-            }
-            if case .ok = engine.codes {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Other modules (ABS, body, steering) need FORScan")
-                    // A car that does not give its VIN is taken to be the last one FORScan connected to.
-                    if hasCodes, let car = engine.codesCar { Text(String(format: L("History and Ford meanings are for %@"), car)) }
-                    if !engine.codeHistory.isEmpty { forget.padding(.top, 4) }
+                Line()
+                HStack(spacing: 12) {
+                    Text("Fixed the fault? Then clear the codes").foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Button("Clear…", role: .destructive) { confirmClear = true }
+                        .disabled(!engine.canUseAdapter).fixedSize()
+                        .help("Erase the engine's codes and turn the check engine light off")
                 }
-                .font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 14)
             }
-        } side: {
-            if let ready = engine.readiness, case .ok = engine.codes { SelfChecks(ready: ready) }
+            // The car saves readings for one code. When that code is not in the list, they stand below it.
+            if let freeze = engine.freeze, !(stored + pending).contains(freeze.code) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("What the engine was doing when \(freeze.code) was set").font(.ui(13, .semibold)).fixedSize(horizontal: false, vertical: true)
+                    FreezeView(freeze: freeze)
+                }
+            }
+        case .ok:
+            EmptyView()
+        default:
+            CodesPreview().padding(.top, 4)
+        }
+        if case .ok = engine.codes {
+            if let ready = engine.readiness { SelfChecks(ready: ready).padding(.top, 8) }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Other modules (ABS, body, steering) need FORScan")
+                // A car that does not give its VIN is taken to be the last one FORScan connected to.
+                if hasCodes, let car = engine.codesCar { Text(String(format: L("History and Ford meanings are for %@"), car)) }
+                if !engine.codeHistory.isEmpty { forget.padding(.top, 4) }
+            }
+            .font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -1337,7 +1360,7 @@ struct CodesCard: View {
             .disabled(!engine.canUseAdapter)
     }
 
-    @ViewBuilder private var copyAndClear: some View {
+    @ViewBuilder private var copy: some View {
         if let text = engine.codesText {
             Button {
                 engine.copy(text)
@@ -1349,9 +1372,6 @@ struct CodesCard: View {
             }
             .help("Copy the codes, their meanings and the saved readings as text")
         }
-        Button("Clear…", role: .destructive) { confirmClear = true }
-            .disabled(!engine.canUseAdapter)
-            .help("Erase the engine's codes and turn the check engine light off")
     }
 
     private var hasCodes: Bool {
@@ -1379,43 +1399,100 @@ struct CodesCard: View {
 
 }
 
-/// One code: what it means, and whether the car saved it or is still watching.
+/// One code in short, on My car: what it means, and whether the car saved it or is still watching.
 struct CodeRow: View {
     @EnvironmentObject var engine: Engine
     let code: String
     let stored: Bool
-    /// On Engine codes: also since when, and a link to look it up.
-    var full = false
 
     static func found(_ stored: [String], _ pending: [String]) -> [(code: String, stored: Bool)] {
         stored.map { ($0, true) } + pending.filter { !stored.contains($0) }.map { ($0, false) }
     }
 
+    /// The standard meaning, else Ford's own (marked, since other makers use the same code for other faults), else the system.
+    static func meaning(_ code: String, car: String?) -> String {
+        if let m = DTC.meaning(code) { return L(m) }
+        if let f = DTC.fordMeaning(code, car: car) { return String(format: L("Ford: %@"), L(f)) }
+        return L(DTC.system(code))
+    }
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(verbatim: code).font(.system(size: 13, weight: .semibold, design: .monospaced)).frame(width: 52, alignment: .leading)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(meaning).fixedSize(horizontal: false, vertical: true)
-                if full, let seen { Text(seen).font(.ui(12)).foregroundStyle(Theme.dim) }
-            }
+            Text(Self.meaning(code, car: engine.codesCar)).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             Text(stored ? "Stored" : "Pending").font(.ui(12)).foregroundStyle(stored ? Theme.warn : Theme.dim).fixedSize()
-            if full { Link("Look up", destination: lookUp).buttonStyle(TextButtonStyle()).font(.ui(12)).fixedSize() }
         }
         .contentShape(Rectangle())
-        .contextMenu {
-            Button("Copy") { engine.copy("\(code): \(meaning)"); engine.tell(L("Copied") + ": " + code) }
-            Link("Look up", destination: lookUp)
+        .codeMenu(code, engine: engine)
+    }
+}
+
+private extension View {
+    func codeMenu(_ code: String, engine: Engine) -> some View {
+        contextMenu {
+            Button("Copy") { engine.copy("\(code): \(CodeRow.meaning(code, car: engine.codesCar))"); engine.tell(L("Copied") + ": " + code) }
+            Link("Look up", destination: CodeEntry.lookUp(code))
         }
     }
+}
 
-    private var lookUp: URL { URL(string: "https://www.google.com/search?q=\(code)+OBD2")! }
+/// One code on Engine codes. The fault in words first, the code under it. It opens in place, and the line from its dot
+/// holds what belongs to it. The dots are the sidebar's: filled is a fault, a ring is still waiting.
+private struct CodeEntry: View {
+    @EnvironmentObject var engine: Engine
+    let code: String
+    let stored: Bool
+    let open: Bool
+    let toggle: () -> Void
+    private static let dot: CGFloat = 9, gap: CGFloat = 14
 
-    /// The standard meaning, else Ford's own (marked, since other makers use the same code for other faults), else the system.
-    private var meaning: String {
-        if let m = DTC.meaning(code) { return L(m) }
-        if let f = DTC.fordMeaning(code, car: engine.codesCar) { return String(format: L("Ford: %@"), L(f)) }
-        return L(DTC.system(code))
+    static func lookUp(_ code: String) -> URL { URL(string: "https://www.google.com/search?q=\(code)+OBD2")! }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button(action: toggle) {
+                HStack(alignment: .top, spacing: Self.gap) {
+                    Circle().strokeBorder(stored ? Theme.warn : Theme.dim, lineWidth: 1.5).background(Circle().fill(stored ? Theme.warn : .clear))
+                        .frame(width: Self.dot, height: Self.dot).padding(.top, 6)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(CodeRow.meaning(code, car: engine.codesCar)).font(.ui(16, .semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 6) {
+                            Text(verbatim: code).font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(Theme.soft)
+                            Text(verbatim: "·").accessibilityHidden(true)
+                            Text(stored ? "Stored" : "Pending").foregroundStyle(stored ? Theme.warn : Theme.dim)
+                            if let seen { Text(verbatim: "·").accessibilityHidden(true); Text(seen) }
+                        }
+                        .font(.ui(12)).foregroundStyle(Theme.dim)
+                    }
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.dim)
+                        .rotationEffect(.degrees(open ? 180 : 0)).padding(.top, 5)
+                }
+                .padding(.horizontal, 8).padding(.vertical, 12)
+            }
+            .buttonStyle(RowButtonStyle()).padding(.horizontal, -8).padding(.vertical, 2)
+            .accessibilityValue(Text(open ? "Open" : "Closed"))
+            .codeMenu(code, engine: engine)
+            if open {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text(stored ? "The car is sure about this fault and saved it" : "The car noticed this and is still watching. It goes away by itself if the fault does not come back")
+                        .foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                    if let freeze = engine.freeze, freeze.code == code {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("When it happened").font(.ui(12)).foregroundStyle(Theme.dim)
+                            FreezeView(freeze: freeze)
+                        }
+                    }
+                    Link("Look up", destination: Self.lookUp(code)).buttonStyle(SoftButtonStyle())
+                }
+                .padding(.leading, Self.dot + Self.gap).padding(.bottom, 20)
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(Theme.edge).frame(width: 1.5).padding(.leading, (Self.dot - 1.5) / 2).padding(.top, -30).padding(.bottom, 20).accessibilityHidden(true)
+                }
+                .transition(.rise())
+            }
+        }
     }
 
     private var seen: String? {
@@ -1423,30 +1500,87 @@ struct CodeRow: View {
     }
 }
 
-/// The car's own checks after its codes were cleared: finished, or still waiting.
-private struct SelfChecks: View {
-    let ready: ELM.Readiness
+/// Before a check: what it will show. The rings and the dotted line are the sidebar's for "not there yet".
+private struct CodesPreview: View {
+    private static let rows: [(LocalizedStringKey, LocalizedStringKey)] = [
+        ("What is wrong", "Each code in plain words, and whether the car is sure about it"),
+        ("What the engine was doing", "Its speed, heat and load at the moment of the fault"),
+        ("The car's self-checks", "How many are finished, good to know before an inspection")]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(String(format: L("Self-checks: %lld of %lld finished"), ready.done.count, ready.done.count + ready.waiting.count))
-                .font(.ui(13, .semibold)).fixedSize(horizontal: false, vertical: true)
-            VStack(spacing: 0) {
-                ForEach(Array((ready.waiting + ready.done).enumerated()), id: \.offset) { i, name in
-                    if i > 0 { Line() }
-                    HStack(spacing: 8) {
-                        Text(L(name)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.85)
-                        Spacer(minLength: 8)
-                        if i < ready.waiting.count { Text("Waiting").font(.ui(12)).foregroundStyle(Theme.warn).fixedSize() }
-                        else { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.good).accessibilityLabel("Done") }
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Self.rows.indices, id: \.self) { i in
+                HStack(alignment: .top, spacing: 14) {
+                    Circle().strokeBorder(Theme.dim, lineWidth: 1.5).frame(width: 9, height: 9).padding(.top, 5).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(Self.rows[i].0).font(.ui(15, .semibold))
+                        Text(Self.rows[i].1).foregroundStyle(Theme.soft)
                     }
-                    .frame(height: 34).accessibilityElement(children: .combine)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
+                .padding(.bottom, i < Self.rows.count - 1 ? 26 : 0)
+                .overlay(alignment: .topLeading) {
+                    if i < Self.rows.count - 1 {
+                        Dots().stroke(Theme.edgeOver, style: StrokeStyle(lineWidth: 1.5, dash: [1.5, 4])).frame(width: 1.5)
+                            .padding(.leading, 3.75).padding(.top, 19).padding(.bottom, 1).accessibilityHidden(true)
+                    }
+                }
+                .accessibilityElement(children: .combine)
             }
-            .padding(.horizontal, 14).padding(.vertical, 4).boxed()
+        }
+    }
+
+    private struct Dots: Shape {
+        func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: r.midX, y: r.minY)); $0.addLine(to: CGPoint(x: r.midX, y: r.maxY)) } }
+    }
+}
+
+/// The car's own checks after its codes were cleared, as one strip: a piece for each. It opens to their names.
+private struct SelfChecks: View {
+    let ready: ELM.Readiness
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button { withAnimation(.plugd) { open.toggle() } } label: {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        Text(String(format: L("Self-checks: %lld of %lld finished"), ready.done.count, ready.done.count + ready.waiting.count)).font(.ui(13, .semibold))
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.dim).rotationEffect(.degrees(open ? 180 : 0))
+                    }
+                    HStack(spacing: 4) {
+                        ForEach(0..<(ready.done.count + ready.waiting.count), id: \.self) { i in
+                            Capsule().fill(i < ready.done.count ? Theme.good : Theme.edge).frame(height: 4)
+                        }
+                    }
+                    .accessibilityHidden(true)
+                }
+                .padding(8)
+            }
+            .buttonStyle(RowButtonStyle()).padding(-8).accessibilityValue(Text(open ? "Open" : "Closed"))
+            if open {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 24, alignment: .leading)], alignment: .leading, spacing: 10) {
+                    ForEach(Array((ready.waiting + ready.done).enumerated()), id: \.offset) { i, name in
+                        HStack(spacing: 8) {
+                            Group {
+                                if i < ready.waiting.count { Circle().strokeBorder(Theme.dim, lineWidth: 1.5).frame(width: 9, height: 9).accessibilityLabel("Waiting") }
+                                else { Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.good).accessibilityLabel("Done") }
+                            }
+                            .frame(width: 12)
+                            Text(L(name)).foregroundStyle(i < ready.waiting.count ? Theme.ink : Theme.soft).lineLimit(1).minimumScaleFactor(0.85)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .transition(.rise())
+            }
             if !ready.waiting.isEmpty {
-                Text("The car finishes these by itself over a few days of driving. An inspection can fail until then")
-                    .font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 2) {
+                    if !open { Text(verbatim: L("Waiting") + ": " + ready.waiting.map { L($0) }.joined(separator: Settings.arabic ? "، " : ", ")).foregroundStyle(Theme.soft) }
+                    Text("The car finishes these by itself over a few days of driving. An inspection can fail until then").foregroundStyle(Theme.dim)
+                }
+                .font(.ui(12)).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -1457,20 +1591,19 @@ private struct FreezeView: View {
     let freeze: ELM.Freeze
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("What the engine was doing when \(freeze.code) was set").font(.ui(12)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), alignment: .topLeading)], alignment: .leading, spacing: 10) {
-                ForEach(ELM.pids.filter { freeze.values[$0.id] != nil }, id: \.id) { pid in
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(LocalizedStringKey(pid.name)).font(.ui(12)).foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.8)
-                        // The marks keep "40 %" in that order when the page is Arabic.
-                        Text(verbatim: "\u{2066}\(pid.format(freeze.values[pid.id] ?? 0)) \(L(pid.unit))\u{2069}").font(.ui(13, .medium).monospacedDigit())
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), alignment: .topLeading)], alignment: .leading, spacing: 16) {
+            ForEach(ELM.pids.filter { freeze.values[$0.id] != nil }, id: \.id) { pid in
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(verbatim: pid.format(freeze.values[pid.id] ?? 0)).font(.system(size: 20, weight: .semibold).monospacedDigit())
+                        Text(L(pid.unit)).font(.ui(12)).foregroundStyle(Theme.dim)
                     }
-                    .accessibilityElement(children: .combine)
+                    .environment(\.layoutDirection, .leftToRight)
+                    Text(LocalizedStringKey(pid.name)).font(.ui(12)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.8)
                 }
+                .accessibilityElement(children: .combine)
             }
         }
-        .panel(12)
     }
 }
 

@@ -204,7 +204,7 @@
       if (b.dataset.page) visit(b.dataset.page);
       else if (b.dataset.go) visit(b.dataset.go, true);
       else if (b.dataset.do) act[b.dataset.do](b);
-      else if (b.hasAttribute('aria-expanded')) all('.topic', app).forEach(function (x) {
+      else if (b.hasAttribute('aria-expanded')) all('.topic', b.closest('.topic').parentNode).forEach(function (x) {   // one open at a time in its own list
         var on = x.contains(b) && !x.classList.contains('open');
         x.classList.toggle('open', on); $('button', x).setAttribute('aria-expanded', on);
       });
