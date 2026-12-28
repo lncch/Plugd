@@ -38,7 +38,7 @@ p { text-wrap: pretty; }
 .bar nav a:is(:hover, [aria-current]) { color: var(--fg); }
 .links { display: flex; gap: 28px; }
 .drop { position: relative; }
-.drop summary { cursor: pointer; list-style: none; font-size: 15px; border-radius: 99px; }
+.drop summary { cursor: pointer; list-style: none; font-size: 15px; border-radius: 8px; }
 .drop summary::-webkit-details-marker { display: none; }
 .menu { display: none; }
 .menu summary { font-weight: 550; padding: 7px 14px; background: var(--tint); }
@@ -55,7 +55,7 @@ p { text-wrap: pretty; }
 @media (hover: hover) { .drop nav a:hover { background: var(--card); } }
 .pick { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
 .bar .pick a { font-size: 15px; padding: 9px 14px; }
-.bar .get { height: 36px; padding: 0 16px; font-size: 14.5px; }
+.bar .get { height: 36px; padding: 0 14px; border-radius: 8px; font-size: 14.5px; }
 
 /* Type and buttons */
 h1, .huge, .large { font-weight: 620; font-stretch: var(--wide); letter-spacing: -.035em; line-height: 1.04; text-wrap: balance; }
@@ -67,18 +67,18 @@ h3 { font-weight: 620; letter-spacing: -.01em; }
 .lead { color: var(--muted); font-size: 20px; line-height: 1.55; max-width: 34em; }
 [dir=rtl] .lead { line-height: 1.8; }
 .cta { display: flex; gap: 10px; flex-wrap: wrap; }
-.btn { display: inline-flex; align-items: center; justify-content: center; height: 50px; padding: 0 24px; border-radius: 99px; font-weight: 570; font-size: 16px; text-decoration: none; white-space: nowrap; background: var(--tint); box-shadow: inset 0 0 0 1px var(--edge); transition: transform .18s ease-out, background-color .18s ease-out; }
-.btn:focus-visible { border-radius: 99px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 46px; padding: 0 20px; border-radius: 10px; font-weight: 570; font-size: 16px; text-decoration: none; white-space: nowrap; background: var(--tint); box-shadow: inset 0 0 0 1px var(--edge); transition: transform .18s ease-out, background-color .18s ease-out; }
+.btn:focus-visible { border-radius: 10px; }
 .btn.primary { background: var(--btn); color: var(--on-btn); box-shadow: none; }
 @media (hover: hover) { .btn:hover, .copy:hover { background: var(--tint2); } .btn.primary:hover { background: var(--btn2); } }
 /* A press shows at once, and letting go fades, like in the app */
 :is(.btn, .copy):active { background: var(--tint3); transform: scale(.985); transition-duration: 0s; }
 .btn.primary:active { background: var(--btn3); }
 .req { font-size: 14px; line-height: 1.6; color: var(--dim); }
-.brew { display: flex; align-items: stretch; gap: 8px; margin-top: 8px; max-width: 100%; }
+.brew { display: flex; align-items: center; margin-top: 8px; width: fit-content; max-width: 100%; border-radius: 10px; background: var(--card); }
 code { font: 13.5px/1.65 ui-monospace, "SF Mono", Menlo, monospace; background: var(--card); border-radius: 6px; padding: 2px 6px; overflow-wrap: anywhere; }
-.brew code { display: block; padding: 11px 16px; border-radius: 12px; white-space: nowrap; overflow-x: auto; text-align: left; color: var(--fg); }
-.copy { font: inherit; font-size: 14.5px; font-weight: 570; color: var(--fg); min-width: 82px; padding: 0 14px; border: 0; border-radius: 12px; cursor: pointer; background: var(--tint); box-shadow: inset 0 0 0 1px var(--edge); transition: transform .18s ease-out, background-color .18s ease-out; }
+.brew code { display: block; min-width: 0; padding: 11px 16px; background: none; white-space: nowrap; overflow-x: auto; text-align: left; color: var(--fg); }
+.copy { flex: none; font: inherit; font-size: 14px; line-height: 1; font-weight: 570; color: var(--fg); min-width: 68px; height: 34px; margin-inline-end: 10px; padding: 0 12px; border: 0; border-radius: 7px; cursor: pointer; background: var(--tint); box-shadow: inset 0 0 0 1px var(--edge); transition: transform .18s ease-out, background-color .18s ease-out; }
 
 /* The top: the adapter goes on the port, the pins get power, the signal runs to the app and it comes alive.
    "off" on .top is the unplugged state; site.js starts with it, and the port is a button that switches it. */
@@ -331,7 +331,7 @@ figcaption { color: var(--dim); font-size: 14px; margin-top: 14px; }
 .dial text { fill: var(--dim); font-size: 17px; text-anchor: middle; }
 .dial p { position: absolute; inset: 40% 0 auto; color: var(--dim); font-size: 16px; }
 .dial b { display: block; color: var(--fg); font-weight: 620; font-stretch: var(--wide); font-size: clamp(48px, 5.6vw, 76px); line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-#hold { position: relative; margin-top: 8px; height: 56px; padding: 0 30px; border: 0; font-family: inherit; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#hold { position: relative; margin-top: 8px; height: 50px; padding: 0 26px; border: 0; font-family: inherit; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 #hold.down { transform: scale(.95); background: var(--amber); }
 #live { border-top: 1px solid var(--line); }
 #live li { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 6fr); align-items: center; gap: 20px; padding: 24px 0; border-bottom: 1px solid var(--line); }
@@ -390,6 +390,7 @@ figcaption { color: var(--dim); font-size: 14px; margin-top: 14px; }
 .how > .wrap > .req { margin-top: 40px; max-width: 48em; font-size: 15px; }
 
 /* Also in the box: four small pieces of the app, between thin lines */
+.box-of { overflow: clip; }
 .feats { margin-top: 64px; display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
 .feats > li { padding: 56px 0; border-bottom: 1px solid var(--line); }
 .feats > li:nth-child(odd) { padding-inline-end: 64px; border-inline-end: 1px solid var(--line); }
@@ -488,7 +489,7 @@ main details > :last-child { padding-bottom: 10px; }
 [dir=rtl] .end .huge { line-height: 1.3; }
 .end .cta { justify-content: center; margin-top: 44px; }
 .end .req { margin: 18px auto 0; max-width: 46em; text-wrap: balance; }
-.end .brew { justify-content: center; }
+.end .brew { margin-inline: auto; }
 
 /* Footer */
 footer .cols::before { content: ""; grid-column: 1 / -1; height: 1px; background: var(--line); margin-bottom: 32px; }
@@ -608,9 +609,9 @@ ol.rows li::before { content: counter(s); position: absolute; inset-inline-start
   .cols { gap: 36px 20px; }
   footer .cols::before { margin-bottom: 8px; }
   .small { padding-top: 44px; }
-  .brew { flex-direction: column; }
+  .brew { flex-direction: column; align-items: stretch; }
   .install { display: none; }   /* a Mac command is no use on a phone; it is still at the end of the page */
-  .copy { min-height: 42px; }
+  .copy { height: 42px; margin: 0 8px 8px; }
   .table-wrap:not(.guide *) :is(table, tbody, tr, td) { display: block; width: auto; }
   .table-wrap:not(.guide *) thead { display: none; }
   .table-wrap:first-of-type:not(.guide *) tr { border-block: 1px solid var(--line); padding: 14px 0; }

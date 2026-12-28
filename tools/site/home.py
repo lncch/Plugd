@@ -3,7 +3,7 @@
 HOME = {
 "en": dict(
     h1="FORScan on&nbsp;your&nbsp;Mac.",
-    sub="Plugd sets up everything FORScan needs, finds your OBD adapter and opens FORScan with one click, free and without Windows",
+    sub="Plugd sets it up for you, free and without Windows",
     dl="Download for Mac", gh="Star on GitHub", req="Apple Silicon and Intel · macOS 12 or later · USB, Bluetooth or Wi-Fi adapter",
     plug=('Unplug it', 'Plug it in', 'Pin 16: 12 V from the battery', 'Pins 4 and 5: ground', 'Pins 6 and 14: HS-CAN, the engine’s network', 'Pins 3 and 11: MS-CAN, body and comfort'),
     wrong="Something wrong? It shows you where.",
@@ -32,7 +32,7 @@ HOME = {
     alt=["The Live readings page in Plugd, with a line for each reading over the last minute", "The Engine codes page in Plugd, with three codes and their meanings"]),
 "ar": dict(
     h1="FORScan على&nbsp;الماك.",
-    sub="يجهّز Plugd كل ما يحتاجه FORScan، ويجد قطعة OBD، ويفتح FORScan بضغطة واحدة، مجانًا وبدون ويندوز",
+    sub="يجهّزه لك Plugd مجانًا وبدون ويندوز",
     dl="تنزيل للماك", gh="نجمة على GitHub", req="أجهزة Apple Silicon و Intel · نظام macOS 12 أو أحدث · قطعة USB أو Bluetooth أو Wi-Fi",
     plug=('افصلها', 'وصّلها', 'الطرف 16: كهرباء 12 فولت من البطارية', 'الطرفان 4 و5: الأرضي', 'الطرفان 6 و14: شبكة HS-CAN الخاصة بالمحرك', 'الطرفان 3 و11: شبكة MS-CAN للهيكل ووسائل الراحة'),
     wrong="توجد مشكلة؟ ترى مكانها.",

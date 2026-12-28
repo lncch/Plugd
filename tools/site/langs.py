@@ -19,7 +19,7 @@ LANGS = {
   desc="FORScan auf dem Mac nutzen (Apple Silicon oder Intel). Kostenlos, ohne Windows, ohne virtuelle Maschine. Lesen und Schreiben von As-Built-Daten an einem echten Ford getestet.",
   home=dict(
     h1="FORScan auf&nbsp;deinem&nbsp;Mac.",
-    sub="Plugd richtet alles ein, was FORScan braucht, findet deinen OBD-Adapter und öffnet FORScan mit einem Klick, kostenlos und ohne Windows",
+    sub="Plugd richtet alles für dich ein, kostenlos und ohne Windows",
     dl="Für Mac laden", gh="Stern auf GitHub", req="Apple Silicon und Intel · macOS 12 oder neuer · Adapter mit USB, Bluetooth oder WLAN",
     plug=('Ausstecken', 'Einstecken', 'Pin 16: 12 V von der Batterie', 'Pins 4 und 5: Masse', 'Pins 6 und 14: HS-CAN, das Netz des Motors', 'Pins 3 und 11: MS-CAN, Karosserie und Komfort'),
     wrong="Etwas klappt nicht? Du siehst, wo.",
@@ -63,7 +63,7 @@ LANGS = {
   desc="Usa FORScan en un Mac (Apple Silicon o Intel). Gratis, sin Windows y sin máquina virtual. Lectura y escritura As-Built probadas en un Ford real.",
   home=dict(
     h1="FORScan en&nbsp;tu&nbsp;Mac.",
-    sub="Plugd prepara todo lo que FORScan necesita, encuentra tu adaptador OBD y abre FORScan con un clic, gratis y sin Windows",
+    sub="Plugd lo prepara todo, gratis y sin Windows",
     dl="Descargar para Mac", gh="Estrella en GitHub", req="Apple Silicon e Intel · macOS 12 o posterior · Adaptador USB, Bluetooth o Wi-Fi",
     plug=('Desconectar', 'Conectar', 'Pin 16: 12 V de la batería', 'Pines 4 y 5: masa', 'Pines 6 y 14: HS-CAN, la red del motor', 'Pines 3 y 11: MS-CAN, carrocería y confort'),
     wrong="¿Algo falla? Te&nbsp;muestra&nbsp;dónde.",
@@ -107,7 +107,7 @@ LANGS = {
   desc="Utilisez FORScan sur un Mac (Apple Silicon ou Intel). Gratuit, sans Windows ni machine virtuelle. Lecture et écriture As-Built testées sur une vraie Ford.",
   home=dict(
     h1="FORScan sur&nbsp;votre&nbsp;Mac.",
-    sub="Plugd installe tout ce dont FORScan a besoin, trouve votre adaptateur OBD et ouvre FORScan en un clic, gratuitement et sans Windows",
+    sub="Plugd s’occupe de tout, gratuitement et sans Windows",
     dl="Télécharger pour Mac", gh="Étoile sur GitHub", req="Apple Silicon et Intel · macOS 12 ou plus récent · Adaptateur USB, Bluetooth ou Wi-Fi",
     plug=('Débrancher', 'Brancher', 'Broche 16 : 12 V de la batterie', 'Broches 4 et 5 : masse', 'Broches 6 et 14 : HS-CAN, le réseau du moteur', 'Broches 3 et 11 : MS-CAN, carrosserie et confort'),
     wrong="Un problème ? Vous voyez où.",
@@ -151,7 +151,7 @@ LANGS = {
   desc="Use o FORScan em um Mac (Apple Silicon ou Intel). Grátis, sem Windows e sem máquina virtual. Leitura e gravação As-Built testadas em um Ford real.",
   home=dict(
     h1="FORScan no&nbsp;seu&nbsp;Mac.",
-    sub="O Plugd prepara tudo o que o FORScan precisa, encontra seu adaptador OBD e abre o FORScan com um clique, grátis e sem Windows",
+    sub="O Plugd prepara tudo para você, grátis e sem Windows",
     dl="Baixar para Mac", gh="Estrela no GitHub", req="Apple Silicon e Intel · macOS 12 ou mais recente · Adaptador USB, Bluetooth ou Wi-Fi",
     plug=('Desconectar', 'Conectar', 'Pino 16: 12 V da bateria', 'Pinos 4 e 5: terra', 'Pinos 6 e 14: HS-CAN, a rede do motor', 'Pinos 3 e 11: MS-CAN, carroceria e conforto'),
     wrong="Algo deu errado? Ele mostra onde.",
@@ -195,7 +195,7 @@ LANGS = {
   desc="FORScan на Mac с Apple Silicon или Intel. Бесплатно, без Windows и виртуальной машины. Чтение и запись As-Built проверены на настоящем Ford.",
   home=dict(
     h1="FORScan на&nbsp;вашем&nbsp;Mac.",
-    sub="Plugd настроит всё, что нужно FORScan, найдёт ваш адаптер OBD и откроет FORScan одним нажатием, бесплатно и без Windows",
+    sub="Plugd всё настроит сам, бесплатно и без Windows",
     dl="Скачать для Mac", gh="Звезда на GitHub", req="Apple Silicon и Intel · macOS 12 или новее · Адаптер USB, Bluetooth или Wi-Fi",
     plug=('Отключить', 'Подключить', 'Контакт 16: 12 В от аккумулятора', 'Контакты 4 и 5: масса', 'Контакты 6 и 14: HS-CAN, сеть двигателя', 'Контакты 3 и 11: MS-CAN, кузов и комфорт'),
     wrong="Что-то не так? Видно, где.",
