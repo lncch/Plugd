@@ -61,6 +61,8 @@
 "It then shows up here. To undo a change, load it the same way and write it back" = "ستظهر النسخة هنا بعدها. للتراجع عن تغيير، حمّلها بالطريقة نفسها واكتبها في السيارة";
 "All %lld backups" = "كل النسخ (%lld)";
 "Show fewer" = "عرض أقل";
+"What next?" = "ماذا بعد؟";
+"Engine speed, heat and fuel, as they change" = "دورات المحرك وحرارته ووقوده وهي تتغير";
 "What is wrong" = "ما العطل";
 "Each code in plain words, and whether the car is sure about it" = "كل عطل بكلمات واضحة، وهل السيارة متأكدة منه";
 "What the engine was doing" = "ماذا كان المحرك يفعل";

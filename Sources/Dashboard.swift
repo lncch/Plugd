@@ -132,7 +132,7 @@ struct DashboardPage: View {
             Traces(readings: engine.readings, ids: engine.liveSupported ?? [])
             if engine.liveSupported != nil {
                 Text("Only the readings your car reports are shown. Oil life and the odometer need Ford-only requests; they come later")
-                    .font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                    .font(.ui(13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
         }
         // Starts by itself once the adapter is free (the window reads its version first). Stop and errors stay stopped.
@@ -148,7 +148,7 @@ struct DashboardPage: View {
                 if let since = engine.recordingSince {
                     HStack(spacing: 6) {
                         Circle().fill(Theme.bad).frame(width: 7, height: 7)
-                        Text(since, style: .timer).font(.ui(13).monospacedDigit()).environment(\.locale, OS.westernDigits)
+                        Text(since, style: .timer).font(.ui(15).monospacedDigit()).environment(\.locale, OS.westernDigits)
                     }
                     .fixedSize()
                     Button("Stop Recording") { engine.stopRecording() }
@@ -198,7 +198,7 @@ private struct Traces: View {
                 Spacer()
                 Text("Now")
             }
-            .font(.ui(12)).foregroundStyle(Theme.dim).padding(.bottom, 10)
+            .font(.ui(13)).foregroundStyle(Theme.dim).padding(.bottom, 10)
             .environment(\.layoutDirection, .leftToRight)   // time runs to the right in every language, as in the lines below
             .padding(.leading, TraceRow.label)
             ForEach(pids, id: \.id) { pid in
@@ -226,7 +226,7 @@ private struct TraceRow: View {
                         Text(L(pid.unit)).foregroundStyle(Theme.dim)
                     }
                     .environment(\.layoutDirection, .leftToRight)
-                    if !room.short { Text(verbatim: range).font(.ui(12).monospacedDigit()).foregroundStyle(Theme.dim) }
+                    if !room.short { Text(verbatim: range).font(.ui(13).monospacedDigit()).foregroundStyle(Theme.dim) }
                 }
                 .padding(.trailing, 12).frame(width: Self.label, alignment: .leading)
                 TraceView(points: history, least: Trace.least(pid.unit)).frame(height: room.short ? 42 : 56)

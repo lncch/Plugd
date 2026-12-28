@@ -20,7 +20,7 @@ struct HomePage: View {
     @AppStorage("hideHowTo") private var hideHowTo = false
 
     var body: some View {
-        PageFrame(.home, most: 820) {
+        PageFrame(.home, most: 920) {
             if let latest = updater.latest {
                 banner(Text("Plugd \(latest) is out"), Text("You have \(Updater.current). Plugd updates itself and reopens")) {
                     Button("Update") { updater.checkNow() }
@@ -55,17 +55,18 @@ struct HomePage: View {
     }
 
     private var overview: some View {
-        VStack(alignment: .leading, spacing: 28) {
+        VStack(alignment: .leading, spacing: 36) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 10) {
-                    Text(engine.headline).headline().fadesWhenChanged()
+                    Text(engine.headline).headline(page: true).fadesWhenChanged()
                     if engine.stage == .busy { Wait() }
                 }
                 VStack(alignment: .leading, spacing: 6) { help }.foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
             facts
             if engine.stage == .ready, !engine.hasConnected, !hideHowTo { firstTime }
-            codes
+            if !nothingChecked { codes }
+            if !engine.running, engine.stage != .busy, noCodes { next }
         }
     }
 
@@ -101,7 +102,7 @@ struct HomePage: View {
     private var firstTime: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("How to connect").font(.ui(13, .semibold)).accessibilityAddTraits(.isHeader)
+                Text("How to connect").font(.ui(18, .semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button { withAnimation(.plugd) { hideHowTo = true } } label: {
                     Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).frame(width: 24, height: 24)
@@ -112,12 +113,53 @@ struct HomePage: View {
         }
     }
 
+    private var nothingChecked: Bool { engine.codes == nil && !engine.running && engine.stage != .busy }
+
+    private var noCodes: Bool {
+        switch engine.codes {
+        case nil: true
+        case .ok(let stored, let pending): stored.isEmpty && pending.isEmpty
+        default: false
+        }
+    }
+
+    /// What can be done here now. It makes room once there are codes to look at.
+    private var next: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("What next?").font(.ui(18, .semibold)).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 0) {
+                if nothingChecked {
+                    todo(OS.engineSymbol, "Check Engine Codes", "Reads the engine's stored and pending codes in a few seconds, with the ignition on") { Task { await engine.checkCodes() } }
+                        .disabled(!engine.canUseAdapter)
+                }
+                todo(OS.gaugeSymbol, "Live readings", "Engine speed, heat and fuel, as they change") { page = .dashboard }
+                if engine.carBackups == 0 { todo("externaldrive", "Save an As-Built backup", "Copies of your car's settings. With one, you can undo a change") { page = .files } }
+            }
+        }
+    }
+
+    private func todo(_ icon: String, _ title: String, _ detail: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 16) {
+                Image(systemName: icon).font(.system(size: 18)).foregroundStyle(Theme.soft).frame(width: 26)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(LocalizedStringKey(title)).fontWeight(.medium)
+                    Text(LocalizedStringKey(detail)).font(.ui(13)).foregroundStyle(Theme.soft).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.forward").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.dim)
+            }
+            .padding(.horizontal, 8).padding(.vertical, 12)
+        }
+        .buttonStyle(RowButtonStyle()).padding(.horizontal, -8)
+    }
+
     // MARK: Engine codes, in short
 
     private var codes: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Text("Engine codes").font(.ui(13, .semibold)).accessibilityAddTraits(.isHeader)
+                Text("Engine codes").font(.ui(18, .semibold)).accessibilityAddTraits(.isHeader)
                 if let at = engine.codesCheckedAt, engine.codes != .checking { CheckedAgo(at: at) }
                 Spacer(minLength: 8)
                 Button(LocalizedStringKey(engine.codes == .checking ? "Checking…" : engine.codes == nil ? "Check" : "Check Again")) { Task { await engine.checkCodes() } }
@@ -151,7 +193,7 @@ struct HomePage: View {
     // MARK: Your car
 
     private var facts: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 124), spacing: 16, alignment: .topLeading)], alignment: .leading, spacing: 14) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 118), spacing: 16, alignment: .topLeading)], alignment: .leading, spacing: 14) {
             if let volts = engine.adapter?.volts, engine.adapter?.inCar == true {
                 Fact(title: "Battery", value: "\u{2066}\(volts)\u{2069}", warn: engine.adapter?.lowBattery == true,
                      help: "Voltage at the OBD port. Click to read it again") { Task { await engine.probeAdapter() } }
@@ -190,9 +232,9 @@ struct Fact: View {
 
     private var face: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: value).font(.ui(20, .semibold).monospacedDigit()).foregroundStyle(warn ? Theme.warn : Theme.ink).minimumScaleFactor(0.7).fadesWhenChanged()
+            Text(verbatim: value).font(.ui(26, .semibold).monospacedDigit()).foregroundStyle(warn ? Theme.warn : Theme.ink).minimumScaleFactor(0.7).frame(height: 32).fadesWhenChanged()
             HStack(spacing: 5) {
-                Text(LocalizedStringKey(title)).font(.ui(12)).foregroundStyle(Theme.soft)
+                Text(LocalizedStringKey(title)).font(.ui(13)).foregroundStyle(Theme.soft)
                 if action != nil {
                     Image(systemName: help.isEmpty ? "chevron.forward" : "arrow.clockwise").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.dim)
                 }
@@ -221,10 +263,10 @@ struct GuideStage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Port(lit: stage == .ignition ? Port.power : []).scaleEffect(0.82).frame(width: 361, height: 166).frame(maxWidth: .infinity)
-            Text("Green pins have power").font(.ui(12)).foregroundStyle(Theme.dim).frame(maxWidth: .infinity)
+            Text("Green pins have power").font(.ui(13)).foregroundStyle(Theme.dim).frame(maxWidth: .infinity)
                 .opacity(stage == .ignition ? 1 : 0).accessibilityHidden(stage != .ignition).padding(.top, 10)
             HStack(spacing: 10) {
-                Text(engine.headline).headline()
+                Text(engine.headline).headline(page: true)
                 if stage == .checking { Wait() }
             }
             .padding(.top, 12)
@@ -232,7 +274,7 @@ struct GuideStage: View {
             if !steps.isEmpty { RingPath(stops: steps).padding(.top, 22) }
             HStack(spacing: 14) { actions }.padding(.top, steps.isEmpty ? 18 : 22)
         }
-        .frame(maxWidth: 440).frame(maxWidth: .infinity)
+        .frame(maxWidth: 520).frame(maxWidth: .infinity)
     }
 
     private var detail: Text? {

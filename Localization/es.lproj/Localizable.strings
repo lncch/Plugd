@@ -61,6 +61,8 @@
 "It then shows up here. To undo a change, load it the same way and write it back" = "Después aparece aquí. Para deshacer un cambio, cárgala de la misma forma y vuelve a escribirla";
 "All %lld backups" = "Las %lld copias";
 "Show fewer" = "Mostrar menos";
+"What next?" = "¿Y ahora qué?";
+"Engine speed, heat and fuel, as they change" = "Régimen, temperatura y combustible, mientras cambian";
 "What is wrong" = "Qué falla";
 "Each code in plain words, and whether the car is sure about it" = "Cada código en palabras claras, y si el coche está seguro";
 "What the engine was doing" = "Qué hacía el motor";

@@ -808,7 +808,7 @@ struct PageFrame<Actions: View, Content: View>: View {
                 if Actions.self != EmptyView.self { Rectangle().fill(Theme.line).frame(width: 1, height: 16).padding(.horizontal, 4) }
                 ForscanButton(main: page == .home && (engine.stage == .ready || engine.stage == .busy)).fixedSize()
             }
-            .padding(.leading, 28).padding(.trailing, 12).frame(height: Theme.bar)
+            .padding(.leading, 36).padding(.trailing, 12).frame(height: Theme.bar)
             Line()
             if paused {
                 HStack(spacing: 8) {
@@ -821,9 +821,10 @@ struct PageFrame<Actions: View, Content: View>: View {
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) { content }
-                    .padding(.horizontal, 28).padding(.top, 26).padding(.bottom, 32)
-                    .frame(maxWidth: narrow ? 680 : most, alignment: .leading).frame(maxWidth: .infinity)
+                VStack(alignment: .leading, spacing: 32) { content }
+                    .font(.ui(15))   // pages read larger than the sidebar, the buttons and the sheets
+                    .padding(.horizontal, 36).padding(.top, 34).padding(.bottom, 32)
+                    .frame(maxWidth: narrow ? 760 : most, alignment: .leading).frame(maxWidth: .infinity)
             }
         }
         .animation(.plugd, value: paused)
@@ -1025,7 +1026,7 @@ struct WelcomeRow: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon).font(.system(size: 14)).foregroundStyle(Theme.soft).frame(width: 20, height: 18)
             VStack(alignment: .leading, spacing: 2) {
-                Text(LocalizedStringKey(title)).font(.ui(13, .medium))
+                Text(LocalizedStringKey(title)).fontWeight(.medium)
                 Text(LocalizedStringKey(detail)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -1055,7 +1056,7 @@ struct GuidePage: View {
             cards
             HStack(spacing: 16) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Still stuck?").font(.ui(13, .medium))
+                    Text("Still stuck?").font(.ui(15, .medium))
                     Text("Write what happens and I will look into it").foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
@@ -1117,11 +1118,11 @@ struct GuideTopic: View {
             Button { withAnimation(.plugd) { open.toggle() } } label: {
                 HStack(spacing: 10) {
                     Image(systemName: icon).font(.system(size: 13)).foregroundStyle(Theme.soft).frame(width: 18)
-                    Text(LocalizedStringKey(title)).font(.ui(13, .medium))
+                    Text(LocalizedStringKey(title)).font(.ui(15, .medium))
                     Spacer()
                     Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.dim).rotationEffect(.degrees(open ? 180 : 0))
                 }
-                .padding(.horizontal, 10).frame(height: 44)
+                .padding(.horizontal, 10).frame(height: 50)
             }
             .buttonStyle(RowButtonStyle())
             .accessibilityValue(Text(open ? "Open" : "Closed"))
@@ -1141,8 +1142,8 @@ struct Steps: View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(verbatim: "\(i + 1)").font(.ui(13).monospacedDigit()).foregroundStyle(Theme.dim).frame(width: 12, alignment: .leading)
-                    Text(LocalizedStringKey(step)).font(.ui(13)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: "\(i + 1)").monospacedDigit().foregroundStyle(Theme.dim).frame(width: 12, alignment: .leading)
+                    Text(LocalizedStringKey(step)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
@@ -1197,7 +1198,7 @@ struct SetupPanel: View {
     private func steps(_ failure: String?) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Set up FORScan on this Mac").headline()
+                Text("Set up FORScan on this Mac").headline(page: true)
                 Text("Plugd does this for you, once. It takes about 2 minutes and downloads 230 MB. You only read and accept FORScan's license. Your Mac may ask for its password; that is normal")
                     .foregroundStyle(Theme.soft)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1257,7 +1258,7 @@ struct CodesCard: View {
     @State private var open: String?
 
     var body: some View {
-        PageFrame(.codes, most: 820) { check } content: { content }
+        PageFrame(.codes, most: 920) { check } content: { content }
         .onChange(of: engine.codes) { _ in open = nil }
         .alert("Clear the engine's codes?", isPresented: $confirmClear) {
             Button("Clear Codes", role: .destructive) { Task { await engine.clearCodes() } }
@@ -1275,7 +1276,7 @@ struct CodesCard: View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 10) {
-                    Text(summary).headline().fadesWhenChanged()
+                    Text(summary).headline(page: true).fadesWhenChanged()
                     if engine.codes == .checking { Wait() }
                 }
                 if let hint { Text(LocalizedStringKey(hint)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true) }
@@ -1316,7 +1317,7 @@ struct CodesCard: View {
             // The car saves readings for one code. When that code is not in the list, they stand below it.
             if let freeze = engine.freeze, !(stored + pending).contains(freeze.code) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("What the engine was doing when \(freeze.code) was set").font(.ui(13, .semibold)).fixedSize(horizontal: false, vertical: true)
+                    Text("What the engine was doing when \(freeze.code) was set").font(.ui(15, .semibold)).fixedSize(horizontal: false, vertical: true)
                     FreezeView(freeze: freeze)
                 }
             }
@@ -1336,7 +1337,7 @@ struct CodesCard: View {
                 if hasCodes, let car = engine.codesCar { Text(String(format: L("History and Ford meanings are for %@"), car)) }
                 if !engine.codeHistory.isEmpty { forget.padding(.top, 4) }
             }
-            .font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+            .font(.ui(13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -1415,9 +1416,9 @@ struct CodeRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             FaultDot(stored: stored).alignmentGuide(.firstTextBaseline) { $0[.bottom] }
-            Text(Self.meaning(code, car: engine.codesCar)).font(.ui(13, .medium)).fixedSize(horizontal: false, vertical: true)
+            Text(Self.meaning(code, car: engine.codesCar)).font(.ui(15, .medium)).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
-            Text(verbatim: code).font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.soft).fixedSize()
+            Text(verbatim: code).font(.system(size: 14, design: .monospaced)).foregroundStyle(Theme.soft).fixedSize()
         }
         .contentShape(Rectangle())
         .codeMenu(code, engine: engine)
@@ -1459,16 +1460,16 @@ private struct CodeEntry: View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: toggle) {
                 HStack(alignment: .top, spacing: Self.gap) {
-                    FaultDot(stored: stored).accessibilityHidden(true).padding(.top, 6)
+                    FaultDot(stored: stored).accessibilityHidden(true).padding(.top, 8)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(CodeRow.meaning(code, car: engine.codesCar)).font(.ui(16, .semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        Text(CodeRow.meaning(code, car: engine.codesCar)).font(.ui(19, .semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: 6) {
-                            Text(verbatim: code).font(.system(size: 12, weight: .medium, design: .monospaced)).foregroundStyle(Theme.soft)
+                            Text(verbatim: code).font(.system(size: 14, weight: .medium, design: .monospaced)).foregroundStyle(Theme.soft)
                             Text(verbatim: "·").accessibilityHidden(true)
                             Text(stored ? "Stored" : "Pending").foregroundStyle(stored ? Theme.warn : Theme.dim)
                             if let seen { Text(verbatim: "·").accessibilityHidden(true); Text(seen) }
                         }
-                        .font(.ui(12)).foregroundStyle(Theme.dim)
+                        .font(.ui(13)).foregroundStyle(Theme.dim)
                     }
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.dim)
@@ -1485,7 +1486,7 @@ private struct CodeEntry: View {
                         .foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                     if let freeze = engine.freeze, freeze.code == code {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("When it happened").font(.ui(12)).foregroundStyle(Theme.dim)
+                            Text("When it happened").font(.ui(13)).foregroundStyle(Theme.dim)
                             FreezeView(freeze: freeze)
                         }
                     }
@@ -1493,7 +1494,7 @@ private struct CodeEntry: View {
                 }
                 .padding(.leading, Self.dot + Self.gap).padding(.bottom, 20)
                 .overlay(alignment: .leading) {
-                    Rectangle().fill(Theme.edge).frame(width: 1.5).padding(.leading, (Self.dot - 1.5) / 2).padding(.top, -30).padding(.bottom, 20).accessibilityHidden(true)
+                    Rectangle().fill(Theme.edge).frame(width: 1.5).padding(.leading, (Self.dot - 1.5) / 2).padding(.top, -34).padding(.bottom, 20).accessibilityHidden(true)
                 }
                 .transition(.rise())
             }
@@ -1514,18 +1515,18 @@ struct RingPath: View {
             ForEach(stops.indices, id: \.self) { i in
                 let stop = stops[i], last = i == stops.count - 1
                 HStack(alignment: .top, spacing: 14) {
-                    Circle().strokeBorder(Theme.dim, lineWidth: 1.5).frame(width: 9, height: 9).padding(.top, stop.detail == nil ? 4 : 5).accessibilityHidden(true)
+                    Circle().strokeBorder(Theme.dim, lineWidth: 1.5).frame(width: 9, height: 9).padding(.top, stop.detail == nil ? 5 : 7).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(LocalizedStringKey(stop.text)).font(stop.detail == nil ? .ui(13) : .ui(15, .semibold))
+                        Text(LocalizedStringKey(stop.text)).font(stop.detail == nil ? .ui(15) : .ui(18, .semibold))
                         if let detail = stop.detail { Text(LocalizedStringKey(detail)).foregroundStyle(Theme.soft) }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.bottom, last ? 0 : stop.detail == nil ? 18 : 26)
+                .padding(.bottom, last ? 0 : stop.detail == nil ? 22 : 30)
                 .overlay(alignment: .topLeading) {
                     if !last {
                         Dots().stroke(Theme.edgeOver, style: StrokeStyle(lineWidth: 1.5, dash: [1.5, 4])).frame(width: 1.5)
-                            .padding(.leading, 3.75).padding(.top, 18).accessibilityHidden(true)
+                            .padding(.leading, 3.75).padding(.top, 20).accessibilityHidden(true)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -1548,7 +1549,7 @@ private struct Fold<Content: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             Button { withAnimation(.plugd) { open.toggle() } } label: {
                 HStack(spacing: 8) {
-                    Text(LocalizedStringKey(title)).font(.ui(13, .semibold))
+                    Text(LocalizedStringKey(title)).font(.ui(18, .semibold))
                     Spacer(minLength: 8)
                     Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.dim).rotationEffect(.degrees(open ? 180 : 0))
                 }
@@ -1570,13 +1571,13 @@ private struct SelfChecks: View {
             Button { withAnimation(.plugd) { open.toggle() } } label: {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 8) {
-                        Text(String(format: L("Self-checks: %lld of %lld finished"), ready.done.count, ready.done.count + ready.waiting.count)).font(.ui(13, .semibold))
+                        Text(String(format: L("Self-checks: %lld of %lld finished"), ready.done.count, ready.done.count + ready.waiting.count)).font(.ui(18, .semibold))
                         Spacer(minLength: 8)
                         Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.dim).rotationEffect(.degrees(open ? 180 : 0))
                     }
                     HStack(spacing: 4) {
                         ForEach(0..<(ready.done.count + ready.waiting.count), id: \.self) { i in
-                            Capsule().fill(i < ready.done.count ? Theme.good : Theme.edge).frame(height: 4)
+                            Capsule().fill(i < ready.done.count ? Theme.good : Theme.edge).frame(height: 6)
                         }
                     }
                     .accessibilityHidden(true)
@@ -1585,7 +1586,7 @@ private struct SelfChecks: View {
             }
             .buttonStyle(RowButtonStyle()).padding(-8).accessibilityValue(Text(open ? "Open" : "Closed"))
             if open {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 190), spacing: 24, alignment: .leading)], alignment: .leading, spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 215), spacing: 24, alignment: .leading)], alignment: .leading, spacing: 10) {
                     ForEach(Array((ready.waiting + ready.done).enumerated()), id: \.offset) { i, name in
                         HStack(spacing: 8) {
                             Group {
@@ -1605,7 +1606,7 @@ private struct SelfChecks: View {
                     if !open { Text(verbatim: L("Waiting") + ": " + ready.waiting.map { L($0) }.joined(separator: Settings.arabic ? "، " : ", ")).foregroundStyle(Theme.soft) }
                     Text("The car finishes these by itself over a few days of driving. An inspection can fail until then").foregroundStyle(Theme.dim)
                 }
-                .font(.ui(12)).fixedSize(horizontal: false, vertical: true)
+                .font(.ui(13)).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -1616,15 +1617,15 @@ private struct FreezeView: View {
     let freeze: ELM.Freeze
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), alignment: .topLeading)], alignment: .leading, spacing: 16) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), alignment: .topLeading)], alignment: .leading, spacing: 16) {
             ForEach(ELM.pids.filter { freeze.values[$0.id] != nil }, id: \.id) { pid in
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(verbatim: pid.format(freeze.values[pid.id] ?? 0)).font(.system(size: 20, weight: .semibold).monospacedDigit())
-                        Text(L(pid.unit)).font(.ui(12)).foregroundStyle(Theme.dim)
+                        Text(verbatim: pid.format(freeze.values[pid.id] ?? 0)).font(.system(size: 28, weight: .semibold).monospacedDigit())
+                        Text(L(pid.unit)).font(.ui(13)).foregroundStyle(Theme.dim)
                     }
                     .environment(\.layoutDirection, .leftToRight)
-                    Text(LocalizedStringKey(pid.name)).font(.ui(12)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(LocalizedStringKey(pid.name)).font(.ui(13)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -1641,12 +1642,12 @@ struct FilesCard: View {
     private static let few = 5
 
     var body: some View {
-        PageFrame(.files, most: 820) {
+        PageFrame(.files, most: 920) {
             Button("Add Files…") { engine.pickFiles() }.buttonStyle(BrandButtonStyle())
         } content: {
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(engine.backups.isEmpty ? L("No backup yet") : String(format: L("Backups: %lld"), engine.backups.count)).headline()
+                    Text(engine.backups.isEmpty ? L("No backup yet") : String(format: L("Backups: %lld"), engine.backups.count)).headline(page: true)
                     Text(LocalizedStringKey(engine.backups.isEmpty ? "Save one in FORScan before you change any setting, so you can undo it" : "You can undo a change with these"))
                         .foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 }
@@ -1658,20 +1659,20 @@ struct FilesCard: View {
             let others = engine.files.filter { !Engine.isBackup($0) }
             if !others.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Other files").font(.ui(13, .semibold)).accessibilityAddTraits(.isHeader)
+                    Text("Other files").font(.ui(18, .semibold)).accessibilityAddTraits(.isHeader)
                     VStack(spacing: 0) { ForEach(others, id: \.self) { other($0) } }
                 }
                 .padding(.top, 8)
             } else if engine.backups.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("What else you can keep here").font(.ui(13, .semibold)).accessibilityAddTraits(.isHeader)
+                    Text("What else you can keep here").font(.ui(18, .semibold)).accessibilityAddTraits(.isHeader)
                     WelcomeRow(icon: "key", title: "License keys", detail: "They let FORScan change your car's settings")
                     WelcomeRow(icon: "car", title: "Car profiles", detail: "What FORScan remembers about a car it connected to")
                 }
                 .padding(.top, 8)
             }
             if !engine.backups.isEmpty { Fold(title: "Save an As-Built backup") { how }.padding(.top, 8) }
-            Text("Drop files anywhere on this window, or use Add Files").font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+            Text("Drop files anywhere on this window, or use Add Files").font(.ui(13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
         }
         .sheet(isPresented: $comparing) { CompareSheet(backups: engine.backups, cars: engine.backupCars, first: compareFirst).themed(sheet: true) }
     }
@@ -1690,22 +1691,22 @@ struct FilesCard: View {
             ForEach(Array(shown.enumerated()), id: \.element) { i, url in
                 file(url) {
                     HStack(alignment: .top, spacing: 14) {
-                        Circle().fill(Theme.ink).frame(width: 9, height: 9).padding(.top, 5)
+                        Circle().fill(Theme.ink).frame(width: 9, height: 9).padding(.top, 6.5)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: url.lastPathComponent).font(.ui(14, .semibold)).lineLimit(1).truncationMode(.middle)
+                            Text(verbatim: url.lastPathComponent).font(.ui(17, .semibold)).lineLimit(1).truncationMode(.middle)
                             HStack(spacing: 6) {
                                 Text(modified(url))
                                 if let car = engine.backupCars[url.lastPathComponent] { Text(verbatim: "·").accessibilityHidden(true); Text(verbatim: "\u{2066}\(car)\u{2069}").lineLimit(1) }
                             }
-                            .font(.ui(12)).foregroundStyle(Theme.dim)
+                            .font(.ui(13)).foregroundStyle(Theme.dim)
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, 8).padding(.vertical, 9)
+                    .padding(.horizontal, 8).padding(.vertical, 11)
                 }
                 .overlay(alignment: .topLeading) {
                     if i < shown.count - 1 {
-                        GeometryReader { g in Rectangle().fill(Theme.edgeOver).frame(width: 1.5, height: max(0, g.size.height - 17)).offset(x: 11.75, y: 27) }.allowsHitTesting(false).accessibilityHidden(true)
+                        GeometryReader { g in Rectangle().fill(Theme.edgeOver).frame(width: 1.5, height: max(0, g.size.height - 15)).offset(x: 11.75, y: 29.5) }.allowsHitTesting(false).accessibilityHidden(true)
                     }
                 }
             }
@@ -1723,9 +1724,9 @@ struct FilesCard: View {
                 Image(systemName: icon(url)).font(.system(size: 13)).foregroundStyle(Theme.soft).frame(width: 18)
                 Text(verbatim: url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 8)
-                Text(modified(url)).font(.ui(12)).foregroundStyle(Theme.dim).fixedSize()
+                Text(modified(url)).font(.ui(13)).foregroundStyle(Theme.dim).fixedSize()
             }
-            .padding(.horizontal, 8).frame(height: 34)
+            .padding(.horizontal, 8).frame(height: 42)
         }
         .padding(.horizontal, -8)
     }

@@ -61,6 +61,8 @@
 "It then shows up here. To undo a change, load it the same way and write it back" = "Elle apparaît ensuite ici. Pour annuler un changement, chargez-la de la même façon et réécrivez-la";
 "All %lld backups" = "Toutes les sauvegardes (%lld)";
 "Show fewer" = "Afficher moins";
+"What next?" = "Et maintenant ?";
+"Engine speed, heat and fuel, as they change" = "Régime, température et carburant, en temps réel";
 "What is wrong" = "Ce qui ne va pas";
 "Each code in plain words, and whether the car is sure about it" = "Chaque code en mots simples, et si la voiture en est sûre";
 "What the engine was doing" = "Ce que faisait le moteur";

@@ -53,7 +53,7 @@ extension View {
     }
 
     /// The large line at the top of a page or a sheet.
-    func headline() -> some View { font(.ui(22, .semibold)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) }
+    func headline(page: Bool = false) -> some View { font(.ui(page ? 30 : 22, .semibold)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) }
 }
 
 struct Line: View {

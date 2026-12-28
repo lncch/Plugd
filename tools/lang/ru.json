@@ -635,6 +635,8 @@
 "It then shows up here. To undo a change, load it the same way and write it back": "После этого она появится здесь. Чтобы отменить изменение, загрузите её так же и запишите обратно",
 "All %lld backups": "Все копии (%lld)",
 "Show fewer": "Показать меньше",
+"What next?": "Что дальше?",
+"Engine speed, heat and fuel, as they change": "Обороты, температура и топливо в реальном времени",
 "What is wrong": "Что не так",
 "Each code in plain words, and whether the car is sure about it": "Каждый код простыми словами, и уверена ли в нём машина",
 "What the engine was doing": "Как работал двигатель",

@@ -198,10 +198,10 @@ struct SettingsPage: View {
     /// A title and its rows. Space holds them together, without a box or lines.
     private func group<Rows: View>(_ title: String, @ViewBuilder rows: () -> Rows) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(LocalizedStringKey(title)).font(.ui(16, .semibold)).accessibilityAddTraits(.isHeader)
+            Text(LocalizedStringKey(title)).font(.ui(20, .semibold)).accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 0) { rows() }
         }
-        .padding(.bottom, 10)
+        .padding(.bottom, 14)
     }
 
     /// Ports on this Mac now, plus the saved choice if its adapter isn't paired at the moment.
@@ -217,13 +217,13 @@ struct SettingsPage: View {
     private func row<Control: View>(_ title: String, _ detail: String, @ViewBuilder control: () -> Control) -> some View {
         HStack(spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(LocalizedStringKey(title)).font(.ui(13, .medium))
-                Text(LocalizedStringKey(detail)).font(.ui(12)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                Text(LocalizedStringKey(title)).font(.ui(15, .medium))
+                Text(LocalizedStringKey(detail)).font(.ui(13)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 24)
             control()
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, 11)
     }
 
     private func setOpenAtLogin(_ on: Bool) {
