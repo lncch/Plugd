@@ -403,7 +403,7 @@ struct ReportButton: View {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// With the menu bar item on, closing the window leaves Plugd running there.
     func applicationWillTerminate(_ notification: Notification) {
-        Engine.active?.stopRecording(reveal: false)   // a recording lives in memory until it is saved
+        Engine.active?.stopRecording(reveal: false)
         NSApp.windows.forEach { $0.orderOut(nil) }   // stopping Wine can take seconds: don't leave a frozen window up
         CATransaction.flush()
         Engine.active?.coolWine()

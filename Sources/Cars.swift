@@ -189,5 +189,5 @@ extension ELM {
     }
 
     /// Headers must be off, and the car's protocol already found.
-    func vin() -> String? { Self.vin(send("0902", timeout: 3)) }
+    func vin() -> String? { Self.vin(ask("0902", timeout: 3) { Self.vin($0) != nil || $0.contains("NO DATA") || $0.contains("7F") }) }
 }

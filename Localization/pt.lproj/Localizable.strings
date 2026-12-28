@@ -129,6 +129,11 @@
 "Time since cleared" = "Tempo desde a limpeza";
 "Distance with warning light" = "Distância com luz de aviso";
 "Time with warning light" = "Tempo com luz de aviso";
+"Drag a reading to move it" = "Arraste uma leitura para mover";
+"Move to Top" = "Mover para o topo";
+"Move Up" = "Mover para cima";
+"Move Down" = "Mover para baixo";
+"Take Off the Page" = "Tirar da página";
 "What next?" = "E agora?";
 "Engine speed, heat and fuel, as they change" = "Rotação, temperatura e combustível, em tempo real";
 "What is wrong" = "O que está errado";

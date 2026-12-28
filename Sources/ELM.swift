@@ -6,6 +6,8 @@ struct ELM {
     struct Info: Sendable, Equatable {
         var version: String
         var volts: String?
+        /// Some copies of the ELM327 chip report 28 V in a 12 V car. A wrong number is worse than none.
+        static func real(_ volts: String?) -> String? { volts.flatMap { Info(version: "", volts: $0).voltage.map { $0 <= 18 } ?? false ? $0 : nil } }
         /// Under 12.4 V, the usual line for "charge the battery before changing settings".
         var lowBattery: Bool { voltage.map { $0 < 12.4 } ?? false }
         /// A USB adapter also answers on the Mac's own power: under 7 V it isn't in the car. No reading counts as in the car.
@@ -57,7 +59,7 @@ struct ELM {
         /// Several modules can answer "0101". The engine has the most self-checks, so the longest list wins.
         static func best(_ text: String) -> Readiness? {
             text.elmLines.compactMap { line -> Readiness? in
-                let b = line.split(separator: " ").compactMap { UInt8($0, radix: 16) }
+                let b = ELM.hex(line) ?? []
                 return b.count >= 6 && b.starts(with: [0x41, 0x01]) ? Readiness(Array(b.dropFirst(2))) : nil
             }.max { $0.done.count + $0.waiting.count < $1.done.count + $1.waiting.count }
         }
@@ -336,7 +338,40 @@ struct ELM {
         let version = e.send("ATI").elmLines.first { $0.contains("ELM") } ?? "ELM327"
         let volts = e.send("ATRV").elmLines.first { $0.hasSuffix("V") }
             .map { $0.dropLast().trimmingCharacters(in: .whitespaces) + " V" }
-        return Info(version: version, volts: volts)
+        return Info(version: version, volts: Info.real(volts))
+    }
+
+    /// The bytes of one reply line, or nil when any of it is not two hex digits: a cut "7" must not become 07.
+    /// A long reply without headers numbers its lines ("0: 49 02 …").
+    static func hex<S: StringProtocol>(_ line: S) -> [UInt8]? {
+        let words = line.split(separator: " "), t = words.first?.hasSuffix(":") == true ? words.dropFirst() : words[...]
+        let b = t.compactMap { $0.count == 2 ? UInt8($0, radix: 16) : nil }
+        return b.isEmpty || b.count != t.count ? nil : b
+    }
+
+    /// Asks again when the reply came back damaged, as cheap adapters sometimes do. A silent adapter is not asked again.
+    func ask(_ cmd: String, timeout: TimeInterval = 2, until good: (String) -> Bool) -> String {
+        var reply = ""
+        for _ in 0..<3 {
+            let start = Date()
+            reply = send(cmd, timeout: timeout)
+            if good(reply) || Task.isCancelled || reply.isEmpty && Date().timeIntervalSince(start) > timeout * 0.9 { break }
+        }
+        return reply
+    }
+
+    /// Which readings of one block the car has. The adapter's clear "no" is an answer; anything damaged is asked again.
+    private func mask(_ base: UInt8, timeout: TimeInterval) -> [UInt8]? {
+        Self.joinedMask(ask(String(format: "01%02X", base), timeout: timeout) { r in
+            Self.joinedMask(r, pid: base) != nil || r.contains("UNABLE TO CONNECT") || r.contains("NO DATA")
+        }, pid: base)
+    }
+
+    /// Finds the car. The first request makes the adapter search for the car's protocol; that can take 10 s.
+    private func connect() -> [UInt8]? {
+        _ = send("ATSP0")
+        _ = send("ATS1")   // spaces between the bytes, which some copies leave out
+        return mask(0, timeout: 15)
     }
 
     /// Reads stored (mode 03) and pending (mode 07) OBD-II codes. Only emission-related modules answer these.
@@ -344,36 +379,32 @@ struct ELM {
     static func readCodes(_ path: String) -> (codes: Codes, freeze: Freeze?, readiness: Readiness?, vin: String?) {
         guard let e = open(path) else { return (.failed("The adapter did not answer. Unplug it and plug it back in"), nil, nil, nil) }
         defer { e.close() }
-        _ = e.send("ATSP0")
-        // The first request makes the adapter search for the car's protocol; that can take 10 s.
-        guard e.send("0100", timeout: 15).contains("41 00") else {
-            return (.failed(noCar), nil, nil, nil)
-        }
-        let proto = e.send("ATDPN").elmLines.first ?? ""
+        guard e.connect() != nil else { return (.failed(noCar), nil, nil, nil) }
+        let proto = e.ask("ATDPN") { $0.range(of: "^A?[0-9A-C]$", options: .regularExpression) != nil }.elmLines.first ?? ""
         let can = "6789ABC".contains(proto.uppercased().last ?? "0")
         _ = e.send(can ? "ATH1" : "ATH0")
-        let storedRaw = e.send("03", timeout: 5)
-        let pendingRaw = e.send("07", timeout: 5)
+        let storedRaw = e.ask("03", timeout: 5) { DTC.whole($0, mode: 0x43, can: can) || $0.elmLines.allSatisfy(DTC.rejected) && !$0.isEmpty }
+        let pendingRaw = e.ask("07", timeout: 5) { DTC.whole($0, mode: 0x47, can: can) || $0.elmLines.allSatisfy(DTC.rejected) && !$0.isEmpty }
         _ = e.send("ATH0")
         if let err = DTC.errorMessage(storedRaw) { return (.failed(err), nil, nil, nil) }
         // Part of a long reply never arrived: showing the codes that did would hide the others.
         if can, DTC.cutShort(storedRaw) { return (.failed("The adapter cut the reply short. Try again"), nil, nil, nil) }
         let stored = DTC.parse(storedRaw, mode: 0x43, can: can)
+        // "No codes" needs a reply that says so. Damaged three times over is not one.
+        if stored.isEmpty, !DTC.answered(storedRaw, mode: 0x43, can: can) { return (.failed("The adapter cut the reply short. Try again"), nil, nil, nil) }
         // A car that rejects the pending request still has its stored codes: show those, with no pending ones.
         let pending = DTC.errorMessage(pendingRaw) == nil && !(can && DTC.cutShort(pendingRaw)) ? DTC.parse(pendingRaw, mode: 0x47, can: can) : []
-        let readiness = Readiness.best(e.send("0101", timeout: 3))
-        return (.ok(stored: stored, pending: pending), stored.isEmpty ? nil : e.freezeFrame(), readiness, e.vin())
+        let ready = e.ask("0101", timeout: 3) { Readiness.best($0) != nil || $0.contains("NO DATA") || $0.contains("7F") || Self.mode01Data($0, pid: 1)?.count == 4 }
+        return (.ok(stored: stored, pending: pending), stored.isEmpty ? nil : e.freezeFrame(), Readiness.best(ready), e.vin())
     }
 
     /// Clears the engine's stored codes and freeze frame (mode 04). Returns what went wrong, or nil.
     static func clearCodes(_ path: String) -> String? {
         guard let e = open(path) else { return "The adapter did not answer. Unplug it and plug it back in" }
         defer { e.close() }
-        _ = e.send("ATSP0")
-        guard e.send("0100", timeout: 15).contains("41 00") else {
-            return noCar
-        }
-        let cleared = e.send("04", timeout: 5).elmLines.contains { $0.split(separator: " ").contains("44") }
+        guard e.connect() != nil else { return noCar }
+        let done = { (r: String) in r.elmLines.contains { $0.split(separator: " ").contains("44") } }
+        let cleared = done(e.ask("04", timeout: 5) { done($0) || $0.contains("7F") || $0.contains("NO DATA") })   // clearing twice does no harm
         return cleared ? nil : "The car did not clear the codes. Stop the engine, leave the ignition on, and try again"
     }
 
@@ -423,6 +454,32 @@ enum DTC {
         return want.contains { have[$0.key, default: 0] < $0.value }
     }
 
+    /// Every module's part of the reply arrived in full. An adapter's plain "NO DATA" counts: older cars say it when there are no codes.
+    static func whole(_ text: String, mode: UInt8, can: Bool) -> Bool {
+        if text.elmLines.contains("NO DATA") { return true }
+        guard answered(text, mode: mode, can: can), errorMessage(text) == nil else { return false }
+        if can {
+            // The count byte says how many codes there are; three at most fit in one frame.
+            return !cutShort(text) && text.elmLines.allSatisfy { line in
+                let t = line.split(separator: " ")
+                guard t.first?.count == 3, let b = ELM.hex(t.dropFirst().joined(separator: " ")), b.count > 2, b[0] >> 4 == 0, b[1] == mode else { return true }
+                return b.count > Int(b[0]) && Int(b[0]) >= 2 + 2 * Int(b[2])
+            }
+        }
+        return text.elmLines.allSatisfy { line in ELM.hex(line).map { $0.first != mode || $0.count == 7 } ?? false }
+    }
+
+    /// At least one module answered this request with a line that can be read.
+    static func answered(_ text: String, mode: UInt8, can: Bool) -> Bool {
+        text.elmLines.contains { line in
+            if line == "NO DATA" { return true }
+            if !can { return ELM.hex(line)?.first == mode && ELM.hex(line)!.count > 1 }
+            let t = line.split(separator: " "), body = t.first?.count == 3 ? t.dropFirst() : t.dropFirst(4)
+            guard let b = ELM.hex(body.joined(separator: " ")), b.count > 2 else { return false }
+            return b[0] >> 4 == 0 ? b[1] == mode && b.count > Int(b[0]) : b[0] >> 4 == 1 && b[2] == mode
+        }
+    }
+
     /// True for "7F 03 <reason>" or "7F 07 <reason>", with or without a header in front.
     /// A code that ends in 7F (P207F is "43 01 20 7F") is not a rejection: there "43" or "47" comes first.
     static func rejected(_ line: String) -> Bool {
@@ -444,7 +501,7 @@ enum DTC {
                 if tok.first?.count == 3 { header = tok.removeFirst() }           // 11-bit id, e.g. 7E8
                 else if tok.count > 5 { header = tok[0..<4].joined(); tok.removeFirst(4) }  // 29-bit id, e.g. 18 DA F1 10
                 else { continue }
-                let b = tok.compactMap { UInt8($0, radix: 16) }
+                let b = tok.compactMap { $0.count == 2 ? UInt8($0, radix: 16) : nil }
                 guard b.count == tok.count, let pci = b.first else { continue }
                 switch pci >> 4 {
                 case 0:
@@ -462,7 +519,7 @@ enum DTC {
                 .filter { $0.first == mode }.map { Array($0.dropFirst(2)) }
         } else {
             for line in text.elmLines {
-                let b = line.split(separator: " ").compactMap { UInt8($0, radix: 16) }
+                let b = ELM.hex(line) ?? []
                 if b.first == mode { payloads.append(Array(b.dropFirst())) }
             }
         }
@@ -509,8 +566,16 @@ enum DTC {
         if !cutShort("7E8 10 0A 43 04 01 33 02 44") { fails.append("cutShort missed a lost second frame") }
         if cutShort("7E8 10 0A 43 04 01 33 02 44\n7E8 21 C1 23 D4 56 00 00 00") { fails.append("cutShort flagged a full reply") }
         if cutShort("7E8 06 43 02 01 33 02 44") { fails.append("cutShort flagged a single frame") }
+        for (text, can, isWhole, isAnswer) in [
+            ("7E8 04 43 01 01 71 00 00 00", true, true, true), ("7E8 02 43 00", true, true, true), ("7E8 02 43 0", true, false, false), ("7E8 04 43 01 01 7", true, false, false),
+            ("7E8 04 43 01 01", true, false, false), ("7E8 04 43 02 01 71", true, false, true), ("7E8 10 0A 43 04 01 33 02 34", true, false, true), ("18 DA F1 10 02 43 00", true, true, true),
+            ("NO DATA", true, true, true), ("x\u{1}", true, false, false), ("7E8 02 43 00\nBUFFER FULL", true, false, true),
+            ("43 00 00 00 00 00 00", false, true, true), ("43 01 71 00 00", false, false, true), ("43 01 7", false, false, false), ("43 00 00 00 00 00 00\n4", false, false, true)] as [(String, Bool, Bool, Bool)]
+            where whole(text, mode: 0x43, can: can) != isWhole || answered(text, mode: 0x43, can: can) != isAnswer { fails.append("damaged reply \(text.debugDescription)") }
+        if !parse("7E8 04 43 01 01 7", mode: 0x43, can: true).isEmpty { fails.append("a cut reply became a code") }
         if errorMessage("43 7F 03 00 00 00 00") != nil { fails.append("errorMessage took code bytes 7F 03 for a rejection") }
         if parse("7E8 04 43 01 20 7F", mode: 0x43, can: true) != ["P207F"] { fails.append("parse P207F") }
+        if ELM.Info.real("28.3 V") != nil || ELM.Info.real("14.4 V") != "14.4 V" || ELM.Info.real("0.2 V") == nil || ELM.Info.real("? V") != nil || ELM.Info.real(nil) != nil { fails.append("impossible voltage") }
         if !ELM.Info(version: "ELM327", volts: "11.8  V").lowBattery { fails.append("lowBattery missed spaced ATRV") }
         if ELM.Info(version: "ELM327", volts: "12.6 V").lowBattery { fails.append("lowBattery flagged 12.6 V") }
         if ELM.Info(version: "ELM327", volts: "13.6 V").lowBattery { fails.append("lowBattery flagged a running engine or charger") }
@@ -635,12 +700,19 @@ extension ELM {
     }
 
     /// The readings on the page: the owner's choice, else the usual ones, else whatever this car has.
-    static func shown(_ ids: [UInt8]?, picked: Set<UInt8>?) -> [PID] {
+    static func shown(_ ids: [UInt8]?, picked: [UInt8]?) -> [PID] {
         let all = known(ids)
-        for want in [picked, Set(pids.map(\.id))] {
-            if let want, case let p = all.filter({ want.contains($0.id) }), !p.isEmpty { return p }
+        for want in [picked, pids.map(\.id)] {
+            if let want, case let p = want.compactMap({ id in all.first { $0.id == id } }), !p.isEmpty { return p }
         }
         return all
+    }
+
+    /// The new order after one reading moved to another place. Chosen readings this car does not have stay in the list.
+    static func moved(_ id: UInt8, to place: Int, shown: [UInt8], picked: [UInt8]?) -> [UInt8] {
+        var ids = shown.filter { $0 != id }
+        ids.insert(id, at: min(max(place, 0), ids.count))
+        return ids + (picked ?? []).filter { !ids.contains($0) }
     }
 
     /// The data bytes of a "41 <pid> …" reply, or nil. The first module that answers wins.
@@ -649,8 +721,7 @@ extension ELM {
     /// The bytes after `prefix` (41 0C for a live reading, 42 0C 00 for freeze frame 0), or nil. The first module that answers wins.
     static func data(_ text: String, after prefix: [UInt8]) -> [UInt8]? {
         for line in text.elmLines {
-            let b = line.split(separator: " ").compactMap { UInt8($0, radix: 16) }
-            if b.count > prefix.count, b.starts(with: prefix) { return Array(b.dropFirst(prefix.count)) }
+            if let b = hex(line), b.count > prefix.count, b.starts(with: prefix) { return Array(b.dropFirst(prefix.count)) }
         }
         return nil
     }
@@ -675,13 +746,11 @@ extension ELM {
 
     /// Asks which mode-01 PIDs the car supports. The first request also finds the car's protocol.
     func supported() -> [UInt8]? {
-        _ = send("ATSP0")
         _ = send("ATH0")
         var all: [UInt8] = []
         var base: UInt8 = 0
         while true {
-            let reply = send(String(format: "01%02X", base), timeout: base == 0 ? 15 : 3)
-            guard let mask = Self.joinedMask(reply, pid: base) else { return base == 0 ? nil : all }
+            guard let mask = base == 0 ? connect() : mask(base, timeout: 3) else { return base == 0 ? nil : all }
             let found = Self.supportedPIDs(mask, base: base)
             all += found.filter { $0 % 0x20 != 0 }
             // The last PID of each block says whether the next block exists.
@@ -711,7 +780,8 @@ extension ELM {
         for (id, b, want) in [(0x0E, [148], 10), (0x3C, [0x11, 0x94], 410), (0x32, [0xFF, 0xFC], -1), (0x44, [0x80, 0], 1), (0x62, [165], 40), (0x23, [0x0D, 0xAC], 35000),
                               (0xA6, [0, 0x12, 0xD6, 0x87], 123456.7), (0x67, [1, 130], 90), (0x14, [90], 0.45)] as [(UInt8, [Double], Double)] where abs(value(id, b) - want) > 0.001 { fails.append("reading \(id): \(value(id, b))") }
         if !value(0x67, [2, 130]).isNaN { fails.append("a sensor the car does not have") }
-        if shown(nil, picked: nil).count != 17 || shown([0x0C, 0x0E], picked: [0x0E]).map(\.id) != [0x0E] || shown([0x0C, 0x0E], picked: [0x44]).map(\.id) != [0x0C] || shown([0x0E], picked: nil).map(\.id) != [0x0E]
+        if shown(nil, picked: nil).count != 17 || shown([0x0C, 0x0E], picked: [0x0E]).map(\.id) != [0x0E] || shown([0x0C, 0x0E], picked: [0x44]).map(\.id) != [0x0C] || shown([0x0C, 0x0D, 0x0E], picked: [0x0E, 0x44, 0x0C]).map(\.id) != [0x0E, 0x0C]
+            || moved(3, to: 0, shown: [1, 2, 3], picked: [1, 9, 2, 3]) != [3, 1, 2, 9] || moved(1, to: 99, shown: [1, 2], picked: nil) != [2, 1] || shown([0x0E], picked: nil).map(\.id) != [0x0E]
             || known([0x34, 0x24]).map(\.id) != [0x24] { fails.append("shown readings") }
         let grouped = PIDGroup.all.flatMap { g in all.filter { g.ids.contains($0.id) } }
         if grouped.count != all.count { fails.append("reading groups: \(all.filter { p in !grouped.contains { $0.id == p.id } }.map(\.name))") }

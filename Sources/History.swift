@@ -47,9 +47,9 @@ extension Engine {
         return data.flatMap { try? JSONDecoder().decode([Maybe].self, from: $0) }?.compactMap(\.event) ?? []
     }
 
-    /// Everything about one car, the newest first. Things Plugd can't tell the car of are shown when there is only one car.
+    /// Everything about one car, the newest first. Codes of an unknown car are shown when there is only one car, and files of an unknown car always.
     nonisolated static func moments(car: String, cars: Int, events: [Event], seen: [String: [String: CodeSeen]], files: [(url: URL, date: Date)], fileCars: [String: String], calendar: Calendar = .current) -> [Moment] {
-        let mine = { (label: String?) in label.map { $0 == car || $0.isEmpty && cars < 2 } ?? (cars < 2 || car.isEmpty) }
+        let mine = { (label: String) in label == car || label.isEmpty && cars < 2 }
         let own = events.filter { mine($0.car) && [Event.codes, Event.clean, Event.cleared, Event.battery].contains($0.kind) }
         // Codes read before this page existed: only their first day is known.
         var older: [Date: [String]] = [:]
@@ -61,7 +61,7 @@ extension Engine {
         let past = older.map { Event(date: $0.key, car: car, kind: Event.codes, codes: $0.value.sorted()) }
         let saved = files.compactMap { f -> Moment? in
             let name = f.url.lastPathComponent, backup = isBackup(f.url)
-            guard backup || isDrive(f.url), mine(fileCars[name]) else { return nil }
+            guard backup || isDrive(f.url), fileCars[name].map({ $0 == car || car.isEmpty }) ?? true else { return nil }
             return Moment(date: backup ? f.date : driveDate(name) ?? f.date, what: backup ? .backup(f.url) : .drive(f.url))
         }
         return ((own + past).map { Moment(date: $0.date, what: .event($0)) } + saved).sorted { $0.date > $1.date }
@@ -91,9 +91,9 @@ extension Engine {
         let seen = ["x": ["A": CodeSeen(first: day(1), last: day(6), count: 2), "B": CodeSeen(first: day(2), last: day(2), count: 1)], "y": ["C": CodeSeen(first: day(1), last: day(1), count: 1)]]
         let list = { (car: String, cars: Int) in moments(car: car, cars: cars, events: [event(2, "codes", ["B"], "x"), event(6, "cleared", ["A"], "x"), event(7, "later", [], "x")], seen: seen, files: files, fileCars: ["BCM.abt": "x"], calendar: cal) }
         check("order", list("x", 1).map { m -> String in if case .event(let e) = m.what { return e.kind + e.codes.joined() }; return m.id } == ["clearedA", "Dashboard 1970-01-05 10.00.00.csv", "BCM.abt", "codesB", "codesA"])
-        check("two cars", list("x", 2).count == 4 && list("y", 2).map(\.id).allSatisfy { $0.hasSuffix(" C") })
-        let drive = Drive(csv: csv([0x0C, 0x05], [csvRow(0, [800, nil]), csvRow(1.5, [900.4, 80]), "broken"]))
-        check("drive", drive?.seconds == 1.5 && drive?.lines.map(\.pid.id) == [0x0C, 0x05] && drive?.lines.map(\.points.count) == [2, 1] && Drive(csv: "Seconds,Engine speed (rpm)\n") == nil && Drive(csv: "a,b\n1,2\n") == nil)
+        check("two cars", list("x", 2).count == 5 && list("y", 2).map(\.id) == ["Dashboard 1970-01-05 10.00.00.csv", list("y", 2).last!.id] && list("y", 2).last!.id.hasSuffix(" C"))
+        let drive = Drive(csv: csv([0x0C, 0x05], [csvRow(0, [800, nil]), csvRow(1.5, [900.4, 80]), "broken", "2.0,nan,inf", "nan,1,2"]))
+        check("drive", drive?.seconds == 2 && drive?.lines.map(\.pid.id) == [0x0C, 0x05] && drive?.lines.map(\.points.count) == [2, 1] && Drive(csv: "Seconds,Engine speed (rpm)\n") == nil && Drive(csv: "a,b\n1,2\n") == nil)
         check("long drive", Drive.thin((0..<5000).map { Trace.Point(t: Double($0), v: $0 == 777 ? 99 : 1) }).count < 900 && Drive.thin((0..<5000).map { Trace.Point(t: Double($0), v: $0 == 777 ? 99 : 1) }).contains { $0.v == 99 })
         return fails
     }
@@ -108,12 +108,12 @@ struct Drive {
     init?(csv: String) {
         let rows = csv.replacingOccurrences(of: "\u{FEFF}", with: "").split(whereSeparator: \.isNewline).map { $0.split(separator: ",", omittingEmptySubsequences: false) }
         guard let head = rows.first, head.first == "Seconds" else { return nil }
-        let body = rows.dropFirst().filter { $0.count == head.count && Double($0[0]) != nil }
+        let body = rows.dropFirst().filter { $0.count == head.count && Double($0[0])?.isFinite == true }
         guard let end = body.last.flatMap({ Double($0[0]) }) else { return nil }
         seconds = end
         lines = head.indices.dropFirst().compactMap { i in
             guard let pid = ELM.known(nil).first(where: { "\($0.name) (\($0.unit))" == head[i] }) else { return nil }
-            let p = body.compactMap { r in Double(r[i]).map { Trace.Point(t: Double(r[0]) ?? 0, v: $0) } }
+            let p = body.compactMap { r in Double(r[i]).flatMap { $0.isFinite ? Trace.Point(t: Double(r[0]) ?? 0, v: $0) : nil } }
             guard let low = p.map(\.v).min(), let high = p.map(\.v).max() else { return nil }
             return Line(pid: pid, low: low, high: high, points: Self.thin(p))
         }
@@ -141,7 +141,7 @@ struct HistoryPage: View {
 
     private var moments: [Moment] {
         Engine.moments(car: engine.car.id, cars: engine.cars.count, events: engine.events, seen: engine.codeHistory,
-                       files: engine.files.map { ($0, (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()) }, fileCars: engine.backupCars)
+                       files: engine.files.filter { $0 != engine.recordFile?.url }.map { ($0, (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()) }, fileCars: engine.backupCars)
     }
 
     var body: some View {

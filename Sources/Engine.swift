@@ -104,9 +104,9 @@ final class Engine: ObservableObject {
     @Published var events = Engine.savedEvents(UserDefaults.standard.data(forKey: "events")) {
         didSet { UserDefaults.standard.set(try? JSONEncoder().encode(events), forKey: "events") }
     }
-    /// Dashboard recording: CSV rows since the start time.
+    /// When the recording started. The rows go to `recordFile`.
     @Published var recordingSince: Date?
-    var recordRows: [String] = []
+    @Published var recordFile: (url: URL, handle: FileHandle)?
     var recordPIDs: [ELM.PID] = []
     /// Backup or recording file name → the car it is from, e.g. "Ford Mondeo · VIN …23456".
     @Published var backupCars = UserDefaults.standard.dictionary(forKey: "backupCars") as? [String: String] ?? [:] {
@@ -137,11 +137,17 @@ final class Engine: ObservableObject {
     /// Dashboard: the readings, the PIDs the car supports, and the reading loop.
     let readings = Readings()
     @Published var liveSupported: [UInt8]?
-    /// The readings the owner chose for Live readings; nil means the usual ones.
-    @Published var livePicked = (UserDefaults.standard.array(forKey: "livePicked") as? [Int]).map({ Set($0.compactMap(UInt8.init(exactly:))) }) {
-        didSet { UserDefaults.standard.set(livePicked?.map(Int.init).sorted(), forKey: "livePicked") }
+    /// The readings the owner chose for Live readings, in their order; nil means the usual ones.
+    @Published var livePicked = (UserDefaults.standard.array(forKey: "livePicked") as? [Int])?.compactMap(UInt8.init(exactly:)) {
+        didSet { UserDefaults.standard.set(livePicked?.map(Int.init), forKey: "livePicked") }
     }
     var livePIDs: [ELM.PID] { ELM.shown(liveSupported, picked: livePicked) }
+    func moveReading(_ id: UInt8, to place: Int) { livePicked = ELM.moved(id, to: place, shown: livePIDs.map(\.id), picked: livePicked) }
+    /// Adds a reading at the end, or takes it off the page. The last one stays.
+    func toggleReading(_ id: UInt8) {
+        let shown = livePIDs.map(\.id), rest = (livePicked ?? []).filter { !shown.contains($0) && $0 != id }
+        if !shown.contains(id) { livePicked = shown + [id] + rest } else if shown.count > 1 { livePicked = shown.filter { $0 != id } + rest }
+    }
     @Published var liveError: String?
     @Published var starNote: StarNote?
     var liveTask: Task<Void, Never>?

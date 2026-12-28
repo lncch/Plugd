@@ -25,7 +25,7 @@ extension Engine {
                 }
                 let vin = e.vin()
                 await MainActor.run { self.recognize(vin: vin) }
-                var misses = 0
+                var misses = 0, heard = Date()
                 while !Task.isCancelled {
                     var got = false
                     let pids = await MainActor.run { self.nextPass() }   // the owner can change the choice at any time
@@ -33,7 +33,12 @@ extension Engine {
                     var fresh: [UInt8: Double] = [:]
                     var shown = Date()
                     for pid in pids where !Task.isCancelled {
-                        guard let v = e.value(of: pid) else { continue }
+                        guard let v = e.value(of: pid) else {
+                            // A frozen adapter: with many readings, three empty passes would take minutes.
+                            if Date().timeIntervalSince(heard) > 12 { return Task.isCancelled ? nil : "The car stopped answering" }
+                            continue
+                        }
+                        heard = Date()
                         got = true
                         fresh[pid.id] = v
                         if Date().timeIntervalSince(shown) >= 0.1 {
@@ -84,36 +89,40 @@ extension Engine {
     // MARK: - Recording
 
     func startRecording() {
-        recordRows = []
         recordPIDs = livePIDs
         recordingSince = Date()
     }
 
-    /// One CSV row after each pass over the readings.
+    /// One CSV row after each pass over the readings. It goes to the file at once: a crash or an empty battery loses nothing.
     func recordRow() {
         guard let since = recordingSince else { return }
-        recordRows.append(Self.csvRow(Date().timeIntervalSince(since), recordPIDs.map { readings.live[$0.id] }, digits: recordPIDs.map(\.digits)))
-    }
-
-    /// Saves the recording into the files folder and shows it in Finder.
-    func stopRecording(reveal: Bool = true) {
-        guard let since = recordingSince else { return }
-        recordingSince = nil
-        guard !recordRows.isEmpty else { return }
-        let url = filesDir.appendingPathComponent("Dashboard \(Self.isoFormatter("yyyy-MM-dd HH.mm.ss").string(from: since)).csv")
         do {
-            try FileManager.default.createDirectory(at: filesDir, withIntermediateDirectories: true)
-            try Self.csv(recordPIDs.map(\.id), recordRows).write(to: url, atomically: true, encoding: .utf8)
-            if !car.id.isEmpty { backupCars[url.lastPathComponent] = car.id }
-            say("Saved \(recordRows.count) readings to \(url.lastPathComponent)")
-            refreshFiles()
-            if reveal { tell(L("Recording saved"), action: (L("Show in Finder"), { [weak self] in self?.reveal(url) })) }
-            recordRows = []
+            if recordFile == nil {
+                let url = filesDir.appendingPathComponent("Dashboard \(Self.isoFormatter("yyyy-MM-dd HH.mm.ss").string(from: since)).csv")
+                try FileManager.default.createDirectory(at: filesDir, withIntermediateDirectories: true)
+                try Self.csv(recordPIDs.map(\.id), []).write(to: url, atomically: true, encoding: .utf8)
+                let handle = try FileHandle(forWritingTo: url)
+                try handle.seekToEnd()
+                recordFile = (url, handle)
+            }
+            let row = Self.csvRow(Date().timeIntervalSince(since), recordPIDs.map { readings.live[$0.id] }, digits: recordPIDs.map(\.digits))
+            try recordFile?.handle.write(contentsOf: Data((row + "\n").utf8))
         } catch {
-            // Stop Recording can try again while its button is on screen; otherwise the recording ends here.
-            if liveTask != nil { recordingSince = since } else { recordRows = [] }
+            stopRecording(reveal: false)   // what was written so far stays
             showError(String(format: L("Could not save the recording: %@"), error.localizedDescription))
         }
+    }
+
+    /// Ends the recording and offers to show it in Finder.
+    func stopRecording(reveal: Bool = true) {
+        recordingSince = nil
+        guard let (url, handle) = recordFile else { return }
+        recordFile = nil
+        try? handle.close()
+        if !car.id.isEmpty { backupCars[url.lastPathComponent] = car.id }
+        say("Saved the readings to \(url.lastPathComponent)")
+        refreshFiles()
+        if reveal { tell(L("Recording saved"), action: (L("Show in Finder"), { [weak self] in self?.reveal(url) })) }
     }
 
     /// A byte order mark first, so Excel reads °C right.
@@ -148,6 +157,8 @@ struct DashboardPage: View {
                 Button("Choose readings") { choosing = true }.buttonStyle(TextButtonStyle())
                     .disabled(engine.recordingSince != nil).help("Fewer readings update faster")
                     .popover(isPresented: $choosing, arrowEdge: .bottom) { ReadingPicker().environmentObject(engine) }
+                Spacer(minLength: 0)
+                if engine.livePIDs.count > 1 { Text("Drag a reading to move it").foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.8) }
             }
             .padding(.bottom, -8)
             Traces(readings: engine.readings, pids: engine.livePIDs)
@@ -218,7 +229,7 @@ private struct ReadingPicker: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Fewer readings update faster").foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 16) {
-                    Button("Show all") { engine.livePicked = Set(all.map(\.id)) }.disabled(shown.count == all.count)
+                    Button("Show all") { engine.livePicked = engine.livePIDs.map(\.id) + all.map(\.id).filter { !shown.contains($0) } }.disabled(shown.count == all.count)
                     Button("Show the usual ones") { engine.livePicked = nil }.disabled(engine.livePicked == nil)
                 }
                 .buttonStyle(TextButtonStyle())
@@ -241,7 +252,7 @@ private struct ReadingPicker: View {
     }
 
     private func row(_ pid: ELM.PID, on: Bool, only: Bool) -> some View {
-        Button { engine.livePicked = Set(engine.livePIDs.map(\.id)).union(engine.livePicked ?? []).symmetricDifference([pid.id]) } label: {
+        Button { engine.toggleReading(pid.id) } label: {
             HStack(spacing: 10) {
                 Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).frame(width: 14).opacity(on ? 1 : 0)
                 Text(verbatim: pid.title).lineLimit(1).minimumScaleFactor(0.8)
@@ -254,23 +265,68 @@ private struct ReadingPicker: View {
     }
 }
 
-/// One line per reading: the number now, and how it moved in the last minute.
+/// One line per reading: the number now, and how it moved in the last minute. A reading can be dragged to another place.
 private struct Traces: View {
+    @EnvironmentObject var engine: Engine
     @ObservedObject var readings: Readings
     let pids: [ELM.PID]
     @Environment(\.room) private var room
+    @Environment(\.layoutDirection) private var direction
+    @StateObject private var places = Places()
+    @State private var held: Held?
+
+    private struct Held { let pid: ELM.PID; let from: CGRect; var by: CGSize; var over: UInt8 }
+    /// Where each row is. Not published: it is only read when a drag starts or moves.
+    fileprivate final class Places: ObservableObject { var at: [UInt8: CGRect] = [:] }
 
     var body: some View {
-        let all = pids   // before the car answers, they wait with a dash
-        if all.count > 5 {   // two columns, so most cars' readings fit on one screen
-            let half = (all.count + 1) / 2
-            HStack(alignment: .top, spacing: room.double ? 48 : 28) { column(all.prefix(half)); column(all.dropFirst(half)) }
-        } else {
-            column(all[...])
+        Group {   // before the car answers, the rows wait with a dash
+            if pids.count > 5 {   // two columns, so most cars' readings fit on one screen
+                let half = (pids.count + 1) / 2
+                HStack(alignment: .top, spacing: room.double ? 48 : 28) { column(pids.prefix(half)); column(pids.dropFirst(half)) }
+            } else {
+                column(pids[...])
+            }
         }
+        .contentShape(Rectangle())
+        .coordinateSpace(name: "traces")
+        .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named("traces")).onChanged(drag).onEnded { _ in drop() })
+        .overlay(alignment: .topLeading) {
+            if let held {
+                row(held.pid).frame(width: held.from.width).environment(\.layoutDirection, direction)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.sheet).shadow(color: .black.opacity(0.28), radius: 14, y: 5).padding(.horizontal, -10))
+                    .offset(x: held.from.minX + held.by.width, y: held.from.minY + held.by.height)
+                    .environment(\.layoutDirection, .leftToRight).allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+        .environment(\.layoutDirection, direction)
+        // Letting go outside the window, or a switch of page, must not leave a row in the air.
+        .onDisappear { held = nil }
     }
 
-    private func column(_ pids: ArraySlice<ELM.PID>) -> some View {
+    private func drag(_ g: DragGesture.Value) {
+        let shown = Set(pids.map(\.id)), under = { (p: CGPoint) in places.at.first { shown.contains($0.key) && $0.value.contains(p) }?.key }
+        if held == nil {
+            guard let id = under(g.startLocation), let pid = pids.first(where: { $0.id == id }), let from = places.at[id] else { return }
+            held = Held(pid: pid, from: from, by: .zero, over: id)
+        }
+        held?.by = g.translation
+        guard let now = held, let over = under(g.location), over != now.over else { return }
+        held?.over = over
+        guard over != now.pid.id, let place = pids.firstIndex(where: { $0.id == over }) else { return }
+        withAnimation(.plugd) { engine.moveReading(now.pid.id, to: place) }
+    }
+
+    private func drop() {
+        guard let now = held else { return }
+        guard let to = places.at[now.pid.id], !Animation.still else { held = nil; return }
+        withAnimation(.plugd) { held?.by = CGSize(width: to.minX - now.from.minX, height: to.minY - now.from.minY) }
+        Task { try? await Task.sleep(nanoseconds: 220_000_000); if held?.pid.id == now.pid.id { held = nil } }
+    }
+
+    private func row(_ pid: ELM.PID) -> some View { TraceRow(pid: pid, value: readings.live[pid.id], history: readings.history[pid.id] ?? []) }
+
+    private func column(_ part: ArraySlice<ELM.PID>) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text("Last 60 seconds")
@@ -280,11 +336,42 @@ private struct Traces: View {
             .font(.ui(13)).foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.7).padding(.bottom, 10)
             .environment(\.layoutDirection, .leftToRight)   // time runs to the right in every language, as in the lines below
             .padding(.leading, TraceRow.label(room))
-            ForEach(pids, id: \.id) { pid in
-                TraceRow(pid: pid, value: readings.live[pid.id], history: readings.history[pid.id] ?? [])
+            ForEach(part, id: \.id) { pid in
+                row(pid).opacity(held?.pid.id == pid.id ? 0 : 1)
+                    .modifier(Movable(id: pid.id, title: pid.title, place: pids.firstIndex { $0.id == pid.id } ?? 0, count: pids.count, held: held != nil, places: places))
+                    .transition(.opacity)
             }
         }
     }
+}
+
+/// A plate under the pointer shows that a row can be taken. The menu does the same without a drag.
+private struct Movable: ViewModifier {
+    @EnvironmentObject var engine: Engine
+    let id: UInt8, title: String, place: Int, count: Int, held: Bool
+    let places: Traces.Places
+    @State private var over = false
+
+    func body(content: Content) -> some View {
+        content
+            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.ink.opacity(over && !held ? 0.06 : 0)).padding(.horizontal, -10))
+            .background(GeometryReader { g in
+                let at = g.frame(in: .named("traces"))
+                Color.clear.onAppear { places.at[id] = at }.onChange(of: at) { places.at[id] = $0 }
+            })
+            .contentShape(Rectangle()).onHover { over = $0 }.animation(.press, value: over)
+            .contextMenu {
+                Button("Move to Top") { move(0) }.disabled(place == 0)
+                Button("Move Up") { move(place - 1) }.disabled(place == 0)
+                Button("Move Down") { move(place + 1) }.disabled(place == count - 1)
+                Divider()
+                Button("Take Off the Page") { withAnimation(.plugd) { engine.toggleReading(id) } }.disabled(count == 1 || engine.recordingSince != nil)
+            }
+            .accessibilityAction(named: Text("Move Up")) { move(place - 1) }
+            .accessibilityAction(named: Text("Move Down")) { move(place + 1) }
+    }
+
+    private func move(_ to: Int) { withAnimation(.plugd) { engine.moveReading(id, to: to) } }
 }
 
 /// The numbers change without an animation: readings never stop, so rolling digits took most of a processor core.
