@@ -1,5 +1,5 @@
 """The app's window on the home page: every page of the real app, drawn in HTML with the app's own words. site.js makes it work."""
-import os, re
+import json, os, re
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 # Tabler Icons, MIT License, Copyright (c) 2020-2026 Paweł Kuna: github.com/tabler/tabler-icons. Apple does not allow its own icons on a website
@@ -16,30 +16,49 @@ ICONS = {
     "sidebar": "M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12M9 4l0 16",
     "check": "M5 12l5 5l10 -10",
 }
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "drawings.json")) as f: DRAWINGS = json.load(f)
 PAGES = (("home", "My car"), ("codes", "Engine codes"), ("live", "Live readings"), ("files", "Files & backups"), ("guide", "How to use"), ("settings", "Settings"))
 READINGS = (("rpm", "Engine speed", "rpm"), ("speed", "Speed", "km/h"), ("coolant", "Coolant", "°C"), ("load", "Engine load", "%"),
             ("throttle", "Throttle", "%"), ("air", "Intake air", "°C"), ("pressure", "Intake pressure", "kPa"), ("battery", "Battery", "V"))
 CODES = (("P0171", "Fuel mixture too lean (bank 1)", "Stored"), ("P0420", "Catalytic converter efficiency below limit (bank 1)", "Stored"), ("P0302", "Misfire on cylinder 2", "Pending"))
 GUIDE = (
-    ("Connect to your car", ("Plug the adapter into the car. The socket is under the dashboard, on the driver's side",
+    ("Connect to your car", "connect", ("Plug the adapter into the car. The socket is under the dashboard, on the driver's side",
                              "Connect the adapter to your Mac: plug in its USB cable, or pair it in System Settings > Bluetooth",
                              "Turn the ignition on: press the Start button without the brake, or turn the key to ON. If the adapter has an HS/MS switch, set it to HS",
                              "On My car, click Open FORScan. In FORScan, click Connect at the bottom")),
-    ("Read and clear engine codes", ("Connect the adapter and turn the ignition on. Keep FORScan closed",
+    ("Adapter not found?", "missing", ("Unplug the adapter and plug it in again. Try another USB port or a different USB-C converter",
+                                       "If Plugd says the adapter needs a driver, click the link on My car to get it")),
+    ("Read and clear engine codes", "codes", ("Connect the adapter and turn the ignition on. Keep FORScan closed",
                                      "Open Engine codes in the sidebar and click Check",
                                      "To clear codes, click Clear… on the same page. Fix the cause first, or the codes come back")),
-    ("Load a license key", ("Drop the .key file on the Plugd window", "In FORScan, open About (the i button) and click Load key",
+    ("Load a license key", "key", ("Drop the .key file on the Plugd window", "In FORScan, open About (the i button) and click Load key",
                             "Pick the key on drive O:, which is your Plugd folder on the Mac. You do this once; the key stays")),
-    ("Undo a change", ("Open the same module's As-Built format", "Click Load, pick your backup on drive O:, then Write")),
-    ("Stay safe while writing", ("Connect a battery charger before you write settings", "Do not turn the car off or unplug the adapter during a write")),
+    ("Back up before a change", "backup", ("Connect, then open Configuration and programming",
+                                           "Pick the module you will change, for example BCM. A module is one of the car's small computers. Open its As-Built format, which is the module's saved settings",
+                                           "Click Save and choose the O: drive. That is your Plugd folder on the Mac. The backup shows up under Files & backups")),
+    ("Change a setting", "change", ("You need FORScan's Extended license. Back up the module first",
+                                    "In FORScan, connect, then open Configuration and programming",
+                                    "Pick the module and change one setting at a time. Don't change values you don't understand",
+                                    "Click Write and follow FORScan's steps. Then check it in the car")),
+    ("Undo a change", "undo", ("Open the same module's As-Built format", "Click Load, pick your backup on drive O:, then Write")),
+    ("Stay safe while writing", "safe", ("Connect a battery charger before you write settings", "Do not turn the car off or unplug the adapter during a write")),
 )
 SETTINGS = (
-    ("General", (("Open at login", "Plugd starts in the menu bar when you log in, without opening its window", False),
-                 ("Show in menu bar", "Adapter status, Open FORScan and engine codes from the menu bar. Closing the window keeps Plugd running there", True))),
-    ("Reminders and updates", (("Remind me to back up", "Before FORScan opens, Plugd reminds you once to save an As-Built backup, until your car has one", True),
-                               ("Ask if FORScan worked", "After FORScan first connects to your car, Plugd asks once whether it worked. Nothing is sent unless you answer Yes", True),
-                               ("Check for updates", "When Plugd starts, it looks at forscan.org and GitHub and tells you when a new FORScan or Plugd is out", True))),
+    ("General", (("Open at login", "Starts in the menu bar, without a window", False),
+                 ("Show in menu bar", "Plugd stays there when you close the window", True))),
+    ("Reminders and updates", (("Remind me to back up", "Before FORScan opens, until your car has a backup", True),
+                               ("Ask if FORScan worked", "Asks once. Nothing is sent unless you answer Yes", True),
+                               ("Check for updates", "Looks at forscan.org and GitHub when Plugd starts", True))),
 )
+
+
+def drawing(kind):
+    """One of the app's line drawings, from drawings.json (made by drawings.swift)"""
+    def path(s):
+        c = " ".join([s["tone"], *(k for k in ("fill", "dots", "late") if s[k])])
+        move = f' style="--x:{s["x"]:g}px;--y:{s["y"]:g}px"' if s["x"] or s["y"] else ""
+        return f'<path class="{c}"{move} d="{s["d"]}"/>'
+    return f'<svg class="draw" viewBox="0 0 220 130" aria-hidden="true">{"".join(map(path, DRAWINGS[kind]))}</svg>'
 
 
 def words(lang):
@@ -111,9 +130,9 @@ def window(lang, alt):
         f'<div><div class="topic saves"><button type="button" aria-expanded="false" aria-controls="sb"><span>{w("Save an As-Built backup")}</span>{icon("down")}</button>'
         f'<div class="steps" id="sb"><ul class="path todo">{"".join(f"""<li><i class="dot"></i><span>{w(s)}</span></li>""" for s in steps)}</ul></div></div></div></div>')
 
-    guide = '<div class="body narrow">' + "".join(
-        f'<div class="topic{"" if i else " open"}"><button type="button" aria-expanded="{str(not i).lower()}" aria-controls="t{i}"><span>{w(t)}</span>{icon("down")}</button>'
-        f'<div class="steps" id="t{i}"><ol>{"".join(f"<li>{w(s)}</li>" for s in steps)}</ol></div></div>' for i, (t, steps) in enumerate(GUIDE)) + "</div>"
+    guide = '<div class="body picks">' + "".join(
+        f'<div class="topic{"" if i else " open"}"><button type="button" aria-expanded="{str(not i).lower()}" aria-controls="t{i}">{drawing(k)}<span>{w(t)}</span></button>'
+        f'<div class="steps" id="t{i}">{drawing(k)}<div><b>{w(t)}</b><ol>{"".join(f"<li>{w(s)}</li>" for s in steps)}</ol></div></div></div>' for i, (t, k, steps) in enumerate(GUIDE)) + "</div>"
 
     settings = '<div class="body narrow">' + "".join(
         f'<b>{w(g)}</b><ul class="sets">{"".join(f"""<li><label><span><b>{w(n)}</b>{w(d)}</span><input type="checkbox" role="switch"{" checked" if on else ""}></label></li>""" for n, d, on in rows)}</ul>' for g, rows in SETTINGS) + "</div>"

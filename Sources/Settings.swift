@@ -92,7 +92,7 @@ struct SettingsPage: View {
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 24) {
             group("Adapter") {
-                row("Adapter to use", "Automatic finds USB adapters, and paired Bluetooth ones with OBD in the name. Pick yours if Plugd misses it") {
+                row("cable.connector", "Adapter to use", "Pick yours if Plugd misses it") {
                     Dropdown(adapterPort.isEmpty ? L("Automatic") : adapterPort == Settings.wifiChoice ? L("Wi-Fi adapter") : String(adapterPort.dropFirst(3))) {
                         Picker("Adapter", selection: $adapterPort) {
                             Text("Automatic").tag("")
@@ -103,7 +103,7 @@ struct SettingsPage: View {
                     }
                 }
                 if adapterPort == Settings.wifiChoice {
-                    row("Wi-Fi adapter address", ELM.tcpAddress(wifiAddress) == nil
+                    row("wifi", "Wi-Fi adapter address", ELM.tcpAddress(wifiAddress) == nil
                         ? "That is not an address. It looks like 192.168.0.10:35000"
                         : "Join the adapter's Wi-Fi network first. Most adapters use 192.168.0.10:35000. In FORScan, set the connection type to WiFi yourself") {
                         TextField(Settings.wifiDefault, text: $wifiAddress)
@@ -113,7 +113,7 @@ struct SettingsPage: View {
                 }
             }
             group("General") {
-                row("Language", language == languageAtStart ? "Plugd uses your Mac's language when it has it, and English otherwise" : "Reopen Plugd to change the language") {
+                row("globe", "Language", language == languageAtStart ? "Automatic follows your Mac" : "Reopen Plugd to change the language") {
                     if language != languageAtStart { Button("Reopen Plugd") { Settings.reopen() } }
                     let automatic = Text("Automatic (\(Settings.languages.first { $0.0 == Settings.automaticLanguage }?.1 ?? "English"))")
                     Dropdown(Settings.languages.first { $0.0 == language }.map { Text(verbatim: $0.1) } ?? automatic) {
@@ -125,24 +125,24 @@ struct SettingsPage: View {
                 }
                 // The menu bar item and Open at login need macOS 13.
                 if OS.modern {
-                    row("Open at login", "Plugd starts in the menu bar when you log in, without opening its window", isOn: Binding(
+                    row("power", "Open at login", "Starts in the menu bar, without a window", isOn: Binding(
                         get: { openAtLogin },
                         set: { setOpenAtLogin($0) }))
                     if let loginError {
                         Text(loginError).font(.ui(12)).foregroundStyle(Theme.warn).padding(.bottom, 10)
                     }
-                    row("Show in menu bar", "Adapter status, Open FORScan and engine codes from the menu bar. Closing the window keeps Plugd running there", isOn: $showMenuBar)
-                    row("Show in Dock", showMenuBar ? "Turn off to keep Plugd only in the menu bar" : "Needed while the menu bar icon is off, so you can reach Plugd", isOn: $showDock)
+                    row("menubar.rectangle", "Show in menu bar", "Plugd stays there when you close the window", isOn: $showMenuBar)
+                    row("dock.rectangle", "Show in Dock", showMenuBar ? "Turn off to keep Plugd only in the menu bar" : "Needed while the menu bar icon is off", isOn: $showDock)
                         .disabled(!showMenuBar)
                 }
             }
             group("Reminders and updates") {
-                row("Remind me to back up", "Before FORScan opens, Plugd reminds you once to save an As-Built backup, until your car has one", isOn: $remindBackup)
-                row("Ask if FORScan worked", "After FORScan first connects to your car, Plugd asks once whether it worked. Nothing is sent unless you answer Yes", isOn: $askWorked)
-                row("Check for updates", "When Plugd starts, it looks at forscan.org and GitHub and tells you when a new FORScan or Plugd is out", isOn: $checkUpdates)
+                row("externaldrive", "Remind me to back up", "Before FORScan opens, until your car has a backup", isOn: $remindBackup)
+                row("checkmark.bubble", "Ask if FORScan worked", "Asks once. Nothing is sent unless you answer Yes", isOn: $askWorked)
+                row("arrow.clockwise", "Check for updates", "Looks at forscan.org and GitHub when Plugd starts", isOn: $checkUpdates)
             }
             group("Storage") {
-                row("Remove Wine and FORScan", "Frees about 1 GB. Do this before you delete Plugd. Your files and backups in Documents/Plugd stay") {
+                row("trash", "Remove Wine and FORScan", "Frees about 1 GB. Your files and backups stay") {
                     Button("Remove…") { confirmRemove = true }
                         .disabled(engine.busy || engine.serialBusy || engine.running || !FileManager.default.fileExists(atPath: engine.base.path))
                 }
@@ -210,12 +210,13 @@ struct SettingsPage: View {
         return adapterPort.isEmpty || adapterPort == Settings.wifiChoice || ports.contains(adapterPort) ? ports : ports + [adapterPort]
     }
 
-    private func row(_ title: String, _ detail: String, isOn: Binding<Bool>) -> some View {
-        row(title, detail) { Toggle(LocalizedStringKey(title), isOn: isOn).toggleStyle(SwitchStyle(label: false)) }
+    private func row(_ icon: String, _ title: String, _ detail: String, isOn: Binding<Bool>) -> some View {
+        row(icon, title, detail) { Toggle(LocalizedStringKey(title), isOn: isOn).toggleStyle(SwitchStyle(label: false)) }
     }
 
-    private func row<Control: View>(_ title: String, _ detail: String, @ViewBuilder control: () -> Control) -> some View {
+    private func row<Control: View>(_ icon: String, _ title: String, _ detail: String, @ViewBuilder control: () -> Control) -> some View {
         HStack(spacing: 16) {
+            Image(systemName: icon).font(.system(size: 17)).foregroundStyle(Theme.soft).frame(width: 26).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(LocalizedStringKey(title)).font(.ui(15, .medium))
                 Text(LocalizedStringKey(detail)).font(.ui(13)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)

@@ -279,6 +279,30 @@ figcaption { color: var(--dim); font-size: 14px; margin-top: 14px; }
 .w .steps ol { overflow: hidden; padding: 0 calc(var(--u) * 10); }
 .w .steps li:last-child { padding-bottom: calc(var(--u) * 18); }
 .w .steps > :is(div, ul) { overflow: hidden; }
+/* How to use: pictures to pick from, the picked one large beside its steps */
+.w .picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(var(--u) * 6); align-content: start; }
+.w .picks .topic { display: contents; }
+.w .picks button { flex-direction: column; justify-content: start; gap: calc(var(--u) * 6); height: auto; padding: calc(var(--u) * 10) calc(var(--u) * 6); color: #A3A3A3; text-align: center; }
+.w .picks .open button { background: #232323; color: #F2F2F2; }
+.w .picks button .draw { width: calc(var(--u) * 100); height: auto; }
+.w .picks .steps { display: none; order: 1; grid-column: 1 / -1; grid-template: none / calc(var(--u) * 200) minmax(0, 1fr); gap: calc(var(--u) * 24); margin-top: calc(var(--u) * 18); }
+.w .picks .open .steps { display: grid; }
+.w .picks .steps .draw { width: 100%; height: auto; }
+.w .picks .steps b { font-size: calc(var(--u) * 18); font-weight: 600; }
+.w .picks ol { padding: 0; }
+.w .topic svg.draw { transform: none; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.draw path { stroke: #A3A3A3; }
+.draw .faint { stroke: #525252; }
+.draw .good { stroke: #5FC27A; }
+.draw .warn { stroke: #F0A93A; }
+.draw .dots { stroke-dasharray: 1 4; }
+.draw .fill { stroke: none; }
+.draw .fill.good { fill: #5FC27A; }
+.draw .fill.warn { fill: #F0A93A; }
+.steps .draw path[style] { animation: draw-in .7s .15s cubic-bezier(.65, 0, .35, 1) both; }
+.steps .draw .late { animation: draw-late .35s .8s ease-out both; }
+@keyframes draw-in { from { transform: translate(var(--x, 0), var(--y, 0)); } }
+@keyframes draw-late { from { opacity: 0; } }
 /* Engine codes: a dot for each fault, and a line from it along what belongs to it */
 .w .dot { flex: none; width: calc(var(--u) * 9); height: calc(var(--u) * 9); border-radius: 50%; box-shadow: inset 0 0 0 calc(var(--u) * 1.5) #8E8E8E; }
 .w .dot.stored { background: var(--amber); box-shadow: none; }
@@ -608,6 +632,9 @@ ol.rows li::before { content: counter(s); position: absolute; inset-inline-start
   .w .tools { padding-inline: calc(var(--u) * 16) calc(var(--u) * 12); }
   .w .b { padding: calc(var(--u) * 7) calc(var(--u) * 13); }
   .w .body { --u: calc(100cqw / 360); padding: calc(var(--u) * 20) calc(var(--u) * 16); }
+  .w .picks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .w .picks .steps { order: -1; grid-template: none / minmax(0, 1fr); margin: 0 0 calc(var(--u) * 14); }
+  .w .picks .steps .draw { width: calc(var(--u) * 200); margin-inline: auto; }
   .w .when, [dir=rtl] .w .when { height: calc(var(--u) * 34); margin: 0 calc(var(--u) * 16) 0 calc(var(--u) * 126); }
   [dir=rtl] .w .when { margin: 0 calc(var(--u) * 126) 0 calc(var(--u) * 16); }
   .w .traces { margin: 0 calc(var(--u) * 16); }

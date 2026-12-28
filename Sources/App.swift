@@ -716,7 +716,7 @@ struct ContentView: View {
                     case .dashboard: DashboardPage()
                     case .codes: CodesCard()
                     case .files: FilesCard()
-                    case .guide: PageFrame(.guide, narrow: true) { GuidePage() }
+                    case .guide: PageFrame(.guide, most: 920) { GuidePage() }
                     case .settings: PageFrame(.settings, narrow: true) { SettingsPage() }
                     }
                 }
@@ -1050,88 +1050,84 @@ let connectFirstSteps = [
 
 struct GuidePage: View {
     @EnvironmentObject var engine: Engine
+    @State private var pick = 0
 
-    var body: some View {
-        LazyVStack(spacing: 0) {   // only the topics on screen are drawn, so the page opens fast
-            cards
-            HStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Still stuck?").font(.ui(15, .medium))
-                    Text("Write what happens and I will look into it").foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
-                Button("Report a Problem…") { engine.prompt = .report("") }.fixedSize()
-            }
-            .padding(.horizontal, 10).padding(.top, 24)
-        }
+    private struct Topic {
+        let title: String, kind: Drawing.Kind, steps: [String]
     }
 
-    @ViewBuilder private var cards: some View {
-        GuideTopic(open: true, title: "Connect to your car", icon: "car", steps: connectFirstSteps + [
+    private static let topics = [
+        Topic(title: "Connect to your car", kind: .connect, steps: connectFirstSteps + [
             "On My car, click Open FORScan. In FORScan, click Connect at the bottom",
             "If FORScan asks about demo mode, click Yes",
             "Only for adapters with an HS/MS switch: when FORScan asks for MS or HS, flip the switch and click OK",
-        ])
-        GuideTopic(title: "Adapter not found?", icon: "cable.connector", steps: adapterHelpSteps)
-        GuideTopic(title: "Read and clear engine codes", icon: OS.engineSymbol, steps: [
+        ]),
+        Topic(title: "Adapter not found?", kind: .missing, steps: adapterHelpSteps),
+        Topic(title: "Read and clear engine codes", kind: .codes, steps: [
             "Connect the adapter and turn the ignition on. Keep FORScan closed",
             "Open Engine codes in the sidebar and click Check",
             "To clear codes, click Clear… on the same page. Fix the cause first, or the codes come back",
             "For codes from other modules, like the airbag or ABS, open FORScan and connect",
-        ])
-        GuideTopic(title: "Load a license key", icon: "key", steps: [
+        ]),
+        Topic(title: "Load a license key", kind: .key, steps: [
             "Drop the .key file on the Plugd window",
             "In FORScan, open About (the i button) and click Load key",
             "Pick the key on drive O:, which is your Plugd folder on the Mac. You do this once; the key stays",
-        ])
-        GuideTopic(title: "Back up before a change", icon: "externaldrive", steps: [
+        ]),
+        Topic(title: "Back up before a change", kind: .backup, steps: [
             "Connect, then open Configuration and programming",
             "Pick the module you will change, for example BCM. A module is one of the car's small computers. Open its As-Built format, which is the module's saved settings",
             "Click Save and choose the O: drive. That is your Plugd folder on the Mac. The backup shows up under Files & backups",
-        ])
-        GuideTopic(title: "Change a setting", icon: "slider.horizontal.3", steps: [
+        ]),
+        Topic(title: "Change a setting", kind: .change, steps: [
             "You need FORScan's Extended license. Back up the module first",
             "In FORScan, connect, then open Configuration and programming",
             "Pick the module and change one setting at a time. Don't change values you don't understand",
             "Click Write and follow FORScan's steps. Then check it in the car",
-        ])
-        GuideTopic(title: "Undo a change", icon: "arrow.uturn.backward", steps: [
+        ]),
+        Topic(title: "Undo a change", kind: .undo, steps: [
             "Open the same module's As-Built format",
             "Click Load, pick your backup on drive O:, then Write",
-        ])
-        GuideTopic(title: "Stay safe while writing", icon: "bolt", steps: [
+        ]),
+        Topic(title: "Stay safe while writing", kind: .safe, steps: [
             "Connect a battery charger before you write settings",
             "Do not turn the car off or unplug the adapter during a write",
         ])
-    }
-}
-
-/// One topic on How to use: its title, and its steps once it's clicked.
-struct GuideTopic: View {
-    @State var open = false
-    let title: String
-    let icon: String
-    let steps: [String]
+    ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button { withAnimation(.plugd) { open.toggle() } } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: icon).font(.system(size: 13)).foregroundStyle(Theme.soft).frame(width: 18)
-                    Text(LocalizedStringKey(title)).font(.ui(15, .medium))
-                    Spacer()
-                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.dim).rotationEffect(.degrees(open ? 180 : 0))
+        let topic = Self.topics[pick]
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 4), spacing: 8) {
+            ForEach(Self.topics.indices, id: \.self) { i in
+                Button { withAnimation(.plugd) { pick = i } } label: {
+                    VStack(spacing: 6) {
+                        Drawing(kind: Self.topics[i].kind, width: 108, moves: false)
+                        Text(LocalizedStringKey(Self.topics[i].title)).font(.ui(13, .medium)).multilineTextAlignment(.center).lineLimit(2).frame(height: 34, alignment: .top)
+                    }
+                    .padding(.top, 10).padding(.bottom, 4).padding(.horizontal, 6).frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 10).frame(height: 50)
-            }
-            .buttonStyle(RowButtonStyle())
-            .accessibilityValue(Text(open ? "Open" : "Closed"))
-            if open {
-                Steps(steps: steps).padding(.leading, 38).padding(.trailing, 10).padding(.top, 2).padding(.bottom, 18)
-                    .transition(.opacity)
+                .buttonStyle(RowButtonStyle(selected: i == pick, quiet: Theme.soft))
+                .accessibilityAddTraits(i == pick ? .isSelected : [])
             }
         }
-        .clipped()   // the steps are uncovered as the topic below moves down, not drawn over it
+        .padding(.horizontal, -8)
+        HStack(alignment: .top, spacing: 28) {
+            Drawing(kind: topic.kind, width: 220)
+            VStack(alignment: .leading, spacing: 14) {
+                Text(LocalizedStringKey(topic.title)).font(.ui(20, .semibold)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                Steps(steps: topic.steps)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .id(pick).transition(.opacity)   // a new topic draws itself again
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Still stuck?").font(.ui(15, .medium))
+                Text("Write what happens and I will look into it").foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            Button("Report a Problem…") { engine.prompt = .report("") }.fixedSize()
+        }
     }
 }
 
@@ -1324,10 +1320,14 @@ struct CodesCard: View {
         case .ok:
             EmptyView()
         default:
-            RingPath(stops: [
-                ("What is wrong", "Each code in plain words, and whether the car is sure about it"),
-                ("What the engine was doing", "Its speed, heat and load at the moment of the fault"),
-                ("The car's self-checks", "How many are finished, good to know before an inspection")]).padding(.top, 4)
+            HStack(alignment: .top, spacing: 28) {
+                RingPath(stops: [
+                    ("What is wrong", "Each code in plain words, and whether the car is sure about it"),
+                    ("What the engine was doing", "Its speed, heat and load at the moment of the fault"),
+                    ("The car's self-checks", "How many are finished, good to know before an inspection")]).frame(maxWidth: .infinity, alignment: .leading)
+                Drawing(kind: .scan)
+            }
+            .padding(.top, 4)
         }
         if case .ok = engine.codes {
             if let ready = engine.readiness { SelfChecks(ready: ready).padding(.top, 8) }
@@ -1655,7 +1655,13 @@ struct FilesCard: View {
                 if engine.backups.count > 1 { Button("Compare Backups…") { compareFirst = nil; comparing = true }.fixedSize() }
                 Button("Open Folder") { engine.openFilesFolder() }.fixedSize()
             }
-            if engine.backups.isEmpty { how.padding(.top, 4) } else { history }
+            if engine.backups.isEmpty {
+                HStack(alignment: .top, spacing: 28) {
+                    how.frame(maxWidth: .infinity, alignment: .leading)
+                    Drawing(kind: .backup)
+                }
+                .padding(.top, 4)
+            } else { history }
             let others = engine.files.filter { !Engine.isBackup($0) }
             if !others.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {

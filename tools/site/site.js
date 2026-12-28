@@ -205,8 +205,9 @@
       else if (b.dataset.go) visit(b.dataset.go, true);
       else if (b.dataset.do) act[b.dataset.do](b);
       else if (b.hasAttribute('aria-expanded')) all('.topic', b.closest('.topic').parentNode).forEach(function (x) {   // one open at a time in its own list
-        var on = x.contains(b) && !x.classList.contains('open');
+        var on = x.contains(b) && (!x.classList.contains('open') || !!x.closest('.picks'));   // How to use always shows one
         x.classList.toggle('open', on); $('button', x).setAttribute('aria-expanded', on);
+        if (on && x.closest('.picks')) x.parentNode.scrollTop = 0;   // on a phone the steps are above the pictures
       });
     });
     var last = 0, frame = function (now) {
