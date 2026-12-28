@@ -4,6 +4,8 @@ import SwiftUI
 struct Room: Equatable {
     /// Two full columns fit.
     var double = false
+    /// Two columns of live readings fit beside the list to choose from.
+    var beside = false
     /// Lists use less height for each line.
     var short = false
 }

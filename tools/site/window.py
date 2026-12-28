@@ -1,5 +1,5 @@
 """The app's window on the home page: every page of the real app, drawn in HTML with the app's own words. site.js makes it work."""
-import json, os, re
+import json, math, os, re
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 # Tabler Icons, MIT License, Copyright (c) 2020-2026 Paweł Kuna: github.com/tabler/tabler-icons. Apple does not allow its own icons on a website
@@ -7,6 +7,7 @@ ICONS = {
     "home": "M5 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M15 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M5 17h-2v-6l2 -5h9l4 5h1a2 2 0 0 1 2 2v4h-2m-4 0h-6m-6 -6h15m-6 0v-5",
     "codes": "M3 10v6M12 5v3M10 5h4M5 13h-2M6 10h2l2 -2h3.382a1 1 0 0 1 .894 .553l1.448 2.894a1 1 0 0 0 .894 .553h1.382v-2h2a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-2v-2h-3v2a1 1 0 0 1 -1 1h-3.465a1 1 0 0 1 -.832 -.445l-1.703 -2.555h-2v-6",
     "live": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M13.41 10.59l2.59 -2.59M7 12a5 5 0 0 1 5 -5",
+    "history": "M12 8l0 4l2 2M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5",
     "files": "M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2",
     "guide": "M3 19a9 9 0 0 1 9 0a9 9 0 0 1 9 0M3 6a9 9 0 0 1 9 0a9 9 0 0 1 9 0M3 6l0 13M12 6l0 13M21 6l0 13",
     "settings": "M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 6l8 0M16 6l4 0M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 12l2 0M10 12l10 0M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M4 18l11 0M19 18l1 0",
@@ -17,9 +18,15 @@ ICONS = {
     "check": "M5 12l5 5l10 -10",
 }
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "drawings.json")) as f: DRAWINGS = json.load(f)
-PAGES = (("home", "My car"), ("codes", "Engine codes"), ("live", "Live readings"), ("files", "Files & backups"), ("guide", "How to use"), ("settings", "Settings"))
-READINGS = (("rpm", "Engine speed", "rpm"), ("speed", "Speed", "km/h"), ("coolant", "Coolant", "°C"), ("load", "Engine load", "%"),
-            ("throttle", "Throttle", "%"), ("air", "Intake air", "°C"), ("pressure", "Intake pressure", "kPa"), ("battery", "Battery", "V"))
+PAGES = (("home", "My car"), ("codes", "Engine codes"), ("live", "Live readings"), ("history", "History"), ("files", "Files & backups"), ("guide", "How to use"), ("settings", "Settings"))
+# On the page at first, in this order; the rest waits in the list beside it
+READINGS = (("rpm", "Engine speed", "rpm"), ("speed", "Speed", "km/h"), ("coolant", "Coolant", "°C"), ("battery", "Battery", "V"), ("load", "Engine load", "%"),
+            ("throttle", "Throttle", "%"), ("fuel", "Fuel level", "%"), ("air", "Intake air", "°C"))
+MORE = (("oil", "Oil temp", "°C"), ("run", "Engine running", "min"), ("rate", "Fuel rate", "L/h"), ("trim", "Short fuel trim", "%"), ("long", "Long fuel trim", "%"),
+        ("pressure", "Intake pressure", "kPa"), ("flow", "Air flow", "g/s"), ("outside", "Outside air", "°C"))
+GROUPS = (("Engine", ("rpm", "coolant", "load", "oil", "run")), ("Fuel", ("fuel", "rate", "trim", "long")), ("Air", ("throttle", "air", "pressure", "flow")), ("Car", ("speed", "battery", "outside")))
+DAYS = {"en": ("Today", "Yesterday", "Mar 14", "Mar 2"), "de": ("Heute", "Gestern", "14. März", "2. März"), "es": ("Hoy", "Ayer", "14 mar", "2 mar"), "fr": ("Aujourd’hui", "Hier", "14 mars", "2 mars"),
+        "pt": ("Hoje", "Ontem", "14 de mar.", "2 de mar."), "ru": ("Сегодня", "Вчера", "14 мар.", "2 мар."), "ar": ("اليوم", "أمس", "14 مارس", "2 مارس")}
 CODES = (("P0171", "Fuel mixture too lean (bank 1)", "Stored"), ("P0420", "Catalytic converter efficiency below limit (bank 1)", "Stored"), ("P0302", "Misfire on cylinder 2", "Pending"))
 GUIDE = (
     ("Connect to your car", "connect", ("Plug the adapter into the car. The socket is under the dashboard, on the driver's side",
@@ -115,8 +122,31 @@ def window(lang, alt):
         f'<div><div class="topic checks"><button type="button" aria-expanded="false" aria-controls="sc"><span>{w("Self-checks: %lld of %lld finished", 5, 7)}</span>{icon("down")}<span class="strip" aria-hidden="true">{"<i></i>" * 7}</span></button>'
         f'<div class="steps" id="sc"><ul>{checks}</ul></div></div></div></div>')
 
-    traces = "".join(f'<li data-row="{k}"><div>{w(n)}<b class="ltr"><i></i> <small>{unit(u)}</small></b><em class="ltr"></em></div><svg viewBox="0 0 600 50" preserveAspectRatio="none" aria-hidden="true"><path class="line"/></svg></li>' for k, n, u in READINGS)
-    live = f'<div class="when"><span>{w("Last 60 seconds")}</span><span>{w("Now")}</span></div><ul class="traces">{traces}</ul>'
+    traces = "".join(f'<li data-row="{k}"{"" if (k, n, u) in READINGS else " hidden"}><div>{w(n)}<b class="ltr"><i></i> <small>{unit(u)}</small></b><em class="ltr"></em></div><svg viewBox="0 0 600 50" preserveAspectRatio="none" aria-hidden="true"><path class="line"/></svg></li>' for k, n, u in READINGS + MORE)
+    about, on, count = {k: (n, u) for k, n, u in READINGS + MORE}, {r[0] for r in READINGS}, len(READINGS + MORE)
+    lists = "".join(f'<p>{w(g)}</p>' + "".join(f'<button type="button" data-pick="{k}" aria-pressed="{str(k in on).lower()}">{icon("check")}<span>{w(about[k][0])}</span><small>{unit(about[k][1])}</small></button>' for k in ks) for g, ks in GROUPS)
+    when = f'<div><span>{w("Last 60 seconds")}</span><span>{w("Now")}</span></div>'
+    live = (f'<div class="split"><div class="board"><div class="head"><span class="count" data-say="{w("%lld of %lld readings")}">{w("%lld of %lld readings", len(READINGS), count)}</span>'
+            f'<button type="button" class="link" data-do="choose" data-off="{w("Choose readings")}" data-on="{w("Done")}">{w("Choose readings")}</button><span class="hint">{w("Drag a reading to move it")}</span></div>'
+            f'<div class="when">{when * 2}</div><ul class="traces">{traces}</ul></div>'
+            f'<div class="picker"><p class="hint">{w("Drag a reading onto the page, or back here to take it off")}</p>{lists}</div></div>')
+
+    today, yesterday, before, first = DAYS[lang]
+    moment = lambda dot, title, day, detail="", more="": f'<li><i class="dot {dot}"></i><div><b>{title}</b><span>{day}{f" · <bdi>{detail}</bdi>" if detail else ""}</span>{more}</div></li>'
+    def graph(n, u, low, high, waves):
+        """A recorded line: the same every time the site is built"""
+        v = [sum(a * math.sin(i / 70 * f + a * 9) for a, f in waves) for i in range(141)]
+        lo, hi = min(v), max(v)
+        d = "".join(f'{"L" if i else "M"}{i / 140 * 300:.1f} {42 - (y - lo) / (hi - lo) * 38:.1f}' for i, y in enumerate(v))
+        return f'<li><span>{w(n)}</span><b class="ltr">{low} – {high} {unit(u)}</b><svg viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><path d="{d}"/></svg></li>'
+    graphs = (graph("Engine speed", "rpm", 780, 4120, ((1, 5), (.7, 13), (.45, 31))) + graph("Speed", "km/h", 0, 96, ((1, 4), (.4, 9)))
+              + graph("Coolant", "°C", 71, 92, ((1, 1.4), (.06, 17))) + graph("Engine load", "%", 14, 83, ((1, 7), (.8, 19), (.5, 37))))
+    ride = (f'<li><i class="dot"></i><div class="topic open ride"><button type="button" aria-expanded="true" aria-controls="rd"><span><b>{w("Drive recorded")}</b><span>{today} · {w("%lld min", 24)}</span></span>{icon("down")}</button>'
+            f'<div class="steps" id="rd"><ul class="graphs">{graphs}</ul></div></div></li>')
+    seen = "".join(f'<span class="seen">{w(m)}<code>{c}</code></span>' for c, m, _ in CODES)
+    history = (f'<div class="body"><h3>{w("Your car")}</h3><p>{w("What Plugd finds and saves, with the date")}</p><ul class="path past">{ride}'
+               + moment("warn", w("Codes found: %lld", 3), today, more=seen) + moment("", w("Backup saved"), yesterday, "BCM-lights.abt")
+               + moment("good", w("Codes cleared"), before, "P0302") + moment("", w("Backup saved"), first, "BCM-original.abt") + "</ul></div>")
     record = (f'<span class="rec" hidden>0:00</span><button type="button" class="b" data-do="record" data-off="{w("Record")}" data-on="{w("Stop Recording")}">{w("Record")}</button>'
               f'<button type="button" class="b" data-do="stop" data-off="{w("Stop")}" data-on="{w("Start")}">{w("Stop")}</button>')
 
@@ -144,6 +174,7 @@ def window(lang, alt):
   {page("home", home)}
   {page("codes", codes, button("Check Again", "check", " white"))}
   {page("live", live, record)}
+  {page("history", history)}
   {page("files", files)}
   {page("guide", guide)}
   {page("settings", settings)}

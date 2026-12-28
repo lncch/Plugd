@@ -725,7 +725,7 @@ struct ContentView: View {
                 .transition(.asymmetric(insertion: .opacity.animation(.plugd), removal: .gone))
             }
             .frame(width: geo.size.width, height: geo.size.height)
-            .environment(\.room, Room(double: geo.size.width >= 1120, short: geo.size.height < 720))
+            .environment(\.room, Room(double: geo.size.width >= 1120, beside: geo.size.width >= 860, short: geo.size.height < 720))
         }
         .animation(.plugd, value: current)
         .clipped()
@@ -793,6 +793,10 @@ struct PageFrame<Actions: View, Content: View>: View {
     let most: CGFloat
     let actions: Actions
     let content: Content
+    /// A list that stays beside the page while the page scrolls.
+    private var aside: AnyView?
+
+    func beside(_ view: AnyView?) -> PageFrame { var p = self; p.aside = view; return p }
 
     init(_ page: Page, narrow: Bool = false, most: CGFloat = 1040, @ViewBuilder actions: () -> Actions, @ViewBuilder content: () -> Content) {
         (self.page, self.narrow, self.most, self.actions, self.content) = (page, narrow, most, actions(), content())
@@ -823,11 +827,14 @@ struct PageFrame<Actions: View, Content: View>: View {
                 .overlay(alignment: .bottom) { Line() }
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 32) { content }
-                    .font(.ui(15))   // pages read larger than the sidebar, the buttons and the sheets
-                    .padding(.horizontal, 36).padding(.top, 34).padding(.bottom, 32)
-                    .frame(maxWidth: narrow ? 760 : most, alignment: .leading).frame(maxWidth: .infinity)
+            HStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 32) { content }
+                        .font(.ui(15))   // pages read larger than the sidebar, the buttons and the sheets
+                        .padding(.horizontal, 36).padding(.top, 34).padding(.bottom, 32)
+                        .frame(maxWidth: narrow ? 760 : most, alignment: .leading).frame(maxWidth: .infinity)
+                }
+                aside
             }
         }
         .animation(.plugd, value: paused)

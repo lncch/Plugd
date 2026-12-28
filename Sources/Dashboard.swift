@@ -140,6 +140,7 @@ struct DashboardPage: View {
     @EnvironmentObject var engine: Engine
     @State private var stopped = false
     @State private var choosing = false
+    @StateObject private var board = Board()
 
     var body: some View {
         PageFrame(.dashboard, most: 1680) { actions } content: {
@@ -154,24 +155,28 @@ struct DashboardPage: View {
             }
             HStack(alignment: .firstTextBaseline, spacing: 16) {
                 Text(String(format: L("%lld of %lld readings"), engine.livePIDs.count, ELM.known(engine.liveSupported).count)).foregroundStyle(Theme.dim).lineLimit(1)
-                Button("Choose readings") { choosing = true }.buttonStyle(TextButtonStyle())
+                Button(choosing ? "Done" : "Choose readings") { withAnimation(.plugd) { choosing.toggle() } }.buttonStyle(TextButtonStyle())
                     .disabled(engine.recordingSince != nil).help("Fewer readings update faster")
-                    .popover(isPresented: $choosing, arrowEdge: .bottom) { ReadingPicker().environmentObject(engine) }
                 Spacer(minLength: 0)
-                if engine.livePIDs.count > 1 { Text("Drag a reading to move it").foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.8) }
+                if engine.livePIDs.count > 1, !choosing { Text("Drag a reading to move it").foregroundStyle(Theme.dim).lineLimit(1).minimumScaleFactor(0.8) }
             }
             .padding(.bottom, -8)
-            Traces(readings: engine.readings, pids: engine.livePIDs)
+            Traces(readings: engine.readings, board: board, pids: engine.livePIDs, narrow: choosing)
             if engine.liveSupported != nil {
                 Text("Only the readings your car reports are shown")
                     .font(.ui(13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
         }
+        .beside(choosing ? AnyView(ReadingPicker(board: board).transition(.move(edge: .trailing).combined(with: .opacity))) : nil)
+        .background(GeometryReader { g in Color.clear.onAppear { board.area = g.size }.onChange(of: g.size) { board.area = $0 } })
+        .overlay(alignment: .topLeading) { Lifted(lift: board.lift, readings: engine.readings) }
+        .coordinateSpace(name: Board.space)
+        .onChange(of: engine.recordingSince) { if $0 != nil { withAnimation(.plugd) { choosing = false } } }   // the file has fixed columns
         // Starts by itself once the adapter is free (the window reads its version first). Stop and errors stay stopped.
         .task(id: engine.canUseAdapter) {
             if engine.canUseAdapter, !stopped, engine.liveError == nil { engine.startLive() }
         }
-        .onDisappear { Task { await engine.stopLive() } }
+        .onDisappear { board.letGo(); Task { await engine.stopLive() } }
     }
 
     @ViewBuilder private var actions: some View {
@@ -219,16 +224,85 @@ struct PIDGroup {
     ]
 }
 
-/// Which readings are on the page. Once the car has answered, only what it reports is listed.
+/// The reading that is being dragged, and where everything is. A reading goes from the list to the page, back, or to another place on it.
+@MainActor private final class Board: ObservableObject {
+    nonisolated static let space = "board"
+    struct Held { let pid: ELM.PID; let from: CGRect; let listed: Bool, was: Bool; var by = CGSize.zero }
+    /// Apart from the board, so that moving the pointer draws only the lifted reading again, not the page.
+    final class Lift: ObservableObject { @Published var held: Held? }
+
+    @Published var id: UInt8?
+    let lift = Lift()
+    // Not published: only read while a reading is dragged.
+    var rows: [UInt8: CGRect] = [:], listed: [UInt8: CGRect] = [:]
+    var list: CGRect?
+    var area = CGSize.zero
+
+    func drag(_ g: DragGesture.Value, listed fromList: Bool, _ engine: Engine) {
+        let shown = engine.livePIDs.map(\.id), known = ELM.known(engine.liveSupported)
+        if lift.held == nil {
+            let places = fromList ? listed : rows
+            guard let pid = known.first(where: { places[$0.id]?.contains(g.startLocation) == true && (fromList || shown.contains($0.id)) }), let from = places[pid.id] else { return }
+            lift.held = Held(pid: pid, from: from, listed: fromList, was: shown.contains(pid.id))
+            id = pid.id
+        }
+        lift.held?.by = g.translation
+        guard let held = lift.held else { return }
+        let id = held.pid.id, p = g.location, on = shown.contains(id)
+        if list?.contains(p) == true || !CGRect(x: 0, y: Theme.bar, width: area.width, height: max(0, area.height - Theme.bar)).contains(p) {
+            let stays = list?.contains(p) == true ? held.listed && held.was : held.was
+            if on != stays { withAnimation(.plugd) { engine.toggleReading(id) } }
+        } else if let over = shown.first(where: { rows[$0]?.contains(p) == true }) {
+            if over != id { withAnimation(.plugd) { engine.moveReading(id, to: shown.firstIndex(of: over)!) } }
+        } else if !on {
+            withAnimation(.plugd) { engine.moveReading(id, to: shown.count) }
+        }
+    }
+
+    func drop(_ g: DragGesture.Value, _ engine: Engine) {
+        guard let held = lift.held else { return }
+        let id = held.pid.id
+        // A click with a shaky hand is still a click.
+        if held.listed, held.from.contains(g.location) { withAnimation(.plugd) { engine.toggleReading(id) }; return letGo() }
+        guard let to = engine.livePIDs.contains(where: { $0.id == id }) ? rows[id] : listed[id], !Animation.still else { return letGo() }
+        withAnimation(.plugd) { lift.held?.by = CGSize(width: to.minX - held.from.minX, height: to.minY - held.from.minY) }
+        Task { try? await Task.sleep(nanoseconds: 220_000_000); if lift.held?.pid.id == id { letGo() } }
+    }
+
+    func letGo() { lift.held = nil; id = nil }
+}
+
+/// The dragged reading under the pointer.
+private struct Lifted: View {
+    @ObservedObject var lift: Board.Lift
+    let readings: Readings
+    @Environment(\.layoutDirection) private var direction
+
+    var body: some View {
+        if let held = lift.held {
+            Group {
+                if held.listed { ReadingLine(pid: held.pid, on: false).foregroundStyle(Theme.ink) }
+                else { TraceRow(pid: held.pid, value: readings.live[held.pid.id], history: readings.history[held.pid.id] ?? []).padding(.horizontal, 10) }
+            }
+            .font(.ui(held.listed ? 13 : 15)).frame(width: held.from.width + (held.listed ? 0 : 20)).environment(\.layoutDirection, direction)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.sheet).shadow(color: .black.opacity(0.28), radius: 14, y: 5))
+            .offset(x: held.from.minX + held.by.width - (held.listed ? 0 : 10), y: held.from.minY + held.by.height)
+            .environment(\.layoutDirection, .leftToRight).allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
+
+/// Which readings are on the page, beside it: drag one onto the page, or click it. Once the car has answered, only what it reports is listed.
 private struct ReadingPicker: View {
     @EnvironmentObject var engine: Engine
+    let board: Board
 
     var body: some View {
         let all = ELM.known(engine.liveSupported), shown = Set(engine.livePIDs.map(\.id))
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Fewer readings update faster").foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 16) {
+                Text("Drag a reading onto the page, or back here to take it off").foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 8) {
                     Button("Show all") { engine.livePicked = engine.livePIDs.map(\.id) + all.map(\.id).filter { !shown.contains($0) } }.disabled(shown.count == all.count)
                     Button("Show the usual ones") { engine.livePicked = nil }.disabled(engine.livePicked == nil)
                 }
@@ -246,22 +320,38 @@ private struct ReadingPicker: View {
                     }
                 }
                 .padding(.horizontal, 8).padding(.bottom, 12)
+                .highPriorityGesture(DragGesture(minimumDistance: 4, coordinateSpace: .named(Board.space)).onChanged { board.drag($0, listed: true, engine) }.onEnded { board.drop($0, engine) })
             }
         }
-        .frame(width: 320, height: 440).themed(sheet: true)
+        .font(.ui(13)).frame(width: 236).frame(maxHeight: .infinity, alignment: .top).background(Theme.panel, ignoresSafeAreaEdges: [])
+        .background(GeometryReader { g in
+            let at = g.frame(in: .named(Board.space))
+            Color.clear.onAppear { board.list = at }.onChange(of: at) { board.list = $0 }.onDisappear { board.list = nil }
+        })
     }
 
     private func row(_ pid: ELM.PID, on: Bool, only: Bool) -> some View {
-        Button { engine.toggleReading(pid.id) } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).frame(width: 14).opacity(on ? 1 : 0)
-                Text(verbatim: pid.title).lineLimit(1).minimumScaleFactor(0.8)
-                Spacer(minLength: 8)
-                Text(L(pid.unit)).foregroundStyle(Theme.dim)
-            }
-            .padding(.horizontal, 8).frame(height: 30)
+        Button { withAnimation(.plugd) { engine.toggleReading(pid.id) } } label: { ReadingLine(pid: pid, on: on) }
+            .buttonStyle(RowButtonStyle(quiet: on ? Theme.ink : Theme.soft)).disabled(on && only).accessibilityAddTraits(on ? .isSelected : []).help(Text(verbatim: pid.title))
+            .background(GeometryReader { g in
+                let at = g.frame(in: .named(Board.space))
+                Color.clear.onAppear { board.listed[pid.id] = at }.onChange(of: at) { board.listed[pid.id] = $0 }
+            })
+    }
+}
+
+private struct ReadingLine: View {
+    let pid: ELM.PID
+    let on: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).frame(width: 14).opacity(on ? 1 : 0)
+            Text(verbatim: pid.title).lineLimit(1).minimumScaleFactor(0.8)
+            Spacer(minLength: 8)
+            Text(L(pid.unit)).foregroundStyle(Theme.dim)
         }
-        .buttonStyle(RowButtonStyle(quiet: on ? Theme.ink : Theme.soft)).disabled(on && only).accessibilityAddTraits(on ? .isSelected : [])
+        .padding(.horizontal, 8).frame(height: 30)
     }
 }
 
@@ -269,59 +359,23 @@ private struct ReadingPicker: View {
 private struct Traces: View {
     @EnvironmentObject var engine: Engine
     @ObservedObject var readings: Readings
+    @ObservedObject var board: Board
     let pids: [ELM.PID]
+    /// The list is open beside the page.
+    let narrow: Bool
     @Environment(\.room) private var room
-    @Environment(\.layoutDirection) private var direction
-    @StateObject private var places = Places()
-    @State private var held: Held?
-
-    private struct Held { let pid: ELM.PID; let from: CGRect; var by: CGSize; var over: UInt8 }
-    /// Where each row is. Not published: it is only read when a drag starts or moves.
-    fileprivate final class Places: ObservableObject { var at: [UInt8: CGRect] = [:] }
 
     var body: some View {
-        Group {   // before the car answers, the rows wait with a dash
-            if pids.count > 5 {   // two columns, so most cars' readings fit on one screen
+        VStack(spacing: 0) {   // one container in both cases: adding a sixth reading must not end the drag that adds it
+            if pids.count > 5, !narrow || room.beside {   // two columns, so most cars' readings fit on one screen
                 let half = (pids.count + 1) / 2
                 HStack(alignment: .top, spacing: room.double ? 48 : 28) { column(pids.prefix(half)); column(pids.dropFirst(half)) }
-            } else {
+            } else {   // before the car answers, the rows wait with a dash
                 column(pids[...])
             }
         }
         .contentShape(Rectangle())
-        .coordinateSpace(name: "traces")
-        .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named("traces")).onChanged(drag).onEnded { _ in drop() })
-        .overlay(alignment: .topLeading) {
-            if let held {
-                row(held.pid).frame(width: held.from.width).environment(\.layoutDirection, direction)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.sheet).shadow(color: .black.opacity(0.28), radius: 14, y: 5).padding(.horizontal, -10))
-                    .offset(x: held.from.minX + held.by.width, y: held.from.minY + held.by.height)
-                    .environment(\.layoutDirection, .leftToRight).allowsHitTesting(false).accessibilityHidden(true)
-            }
-        }
-        .environment(\.layoutDirection, direction)
-        // Letting go outside the window, or a switch of page, must not leave a row in the air.
-        .onDisappear { held = nil }
-    }
-
-    private func drag(_ g: DragGesture.Value) {
-        let shown = Set(pids.map(\.id)), under = { (p: CGPoint) in places.at.first { shown.contains($0.key) && $0.value.contains(p) }?.key }
-        if held == nil {
-            guard let id = under(g.startLocation), let pid = pids.first(where: { $0.id == id }), let from = places.at[id] else { return }
-            held = Held(pid: pid, from: from, by: .zero, over: id)
-        }
-        held?.by = g.translation
-        guard let now = held, let over = under(g.location), over != now.over else { return }
-        held?.over = over
-        guard over != now.pid.id, let place = pids.firstIndex(where: { $0.id == over }) else { return }
-        withAnimation(.plugd) { engine.moveReading(now.pid.id, to: place) }
-    }
-
-    private func drop() {
-        guard let now = held else { return }
-        guard let to = places.at[now.pid.id], !Animation.still else { held = nil; return }
-        withAnimation(.plugd) { held?.by = CGSize(width: to.minX - now.from.minX, height: to.minY - now.from.minY) }
-        Task { try? await Task.sleep(nanoseconds: 220_000_000); if held?.pid.id == now.pid.id { held = nil } }
+        .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named(Board.space)).onChanged { board.drag($0, listed: false, engine) }.onEnded { board.drop($0, engine) })
     }
 
     private func row(_ pid: ELM.PID) -> some View { TraceRow(pid: pid, value: readings.live[pid.id], history: readings.history[pid.id] ?? []) }
@@ -337,8 +391,8 @@ private struct Traces: View {
             .environment(\.layoutDirection, .leftToRight)   // time runs to the right in every language, as in the lines below
             .padding(.leading, TraceRow.label(room))
             ForEach(part, id: \.id) { pid in
-                row(pid).opacity(held?.pid.id == pid.id ? 0 : 1)
-                    .modifier(Movable(id: pid.id, title: pid.title, place: pids.firstIndex { $0.id == pid.id } ?? 0, count: pids.count, held: held != nil, places: places))
+                row(pid).opacity(board.id == pid.id ? 0 : 1)
+                    .modifier(Movable(id: pid.id, title: pid.title, place: pids.firstIndex { $0.id == pid.id } ?? 0, count: pids.count, held: board.id, board: board))
                     .transition(.opacity)
             }
         }
@@ -348,16 +402,16 @@ private struct Traces: View {
 /// A plate under the pointer shows that a row can be taken. The menu does the same without a drag.
 private struct Movable: ViewModifier {
     @EnvironmentObject var engine: Engine
-    let id: UInt8, title: String, place: Int, count: Int, held: Bool
-    let places: Traces.Places
+    let id: UInt8, title: String, place: Int, count: Int, held: UInt8?
+    let board: Board
     @State private var over = false
 
     func body(content: Content) -> some View {
         content
-            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.ink.opacity(over && !held ? 0.06 : 0)).padding(.horizontal, -10))
+            .background(RoundedRectangle(cornerRadius: 10).fill(Theme.ink.opacity(held == id || held == nil && over ? 0.06 : 0)).padding(.horizontal, -10))
             .background(GeometryReader { g in
-                let at = g.frame(in: .named("traces"))
-                Color.clear.onAppear { places.at[id] = at }.onChange(of: at) { places.at[id] = $0 }
+                let at = g.frame(in: .named(Board.space))
+                Color.clear.onAppear { board.rows[id] = at }.onChange(of: at) { board.rows[id] = $0 }
             })
             .contentShape(Rectangle()).onHover { over = $0 }.animation(.press, value: over)
             .contextMenu {

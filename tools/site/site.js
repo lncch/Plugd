@@ -99,9 +99,9 @@
   var engine = $('#live');
   if (engine) {
     var RATE = 10, KEEP = 600, GEARS = [128, 76, 51, 38, 30, 25], PULL = [24, 17, 12, 8, 6, 4];
-    var RANGE = { rpm: [400, 6400], speed: [0, 150], coolant: [60, 110], load: [0, 100], throttle: [0, 100], air: [10, 50], pressure: [0, 105], battery: [12.8, 15] };
-    var CLOSE = { rpm: [900, 3900], speed: [15, 105], coolant: [70, 105], load: [0, 85], throttle: [0, 75], air: [20, 40], pressure: [15, 85], battery: [13.4, 14.8] };   // the calmer drive at the top
-    var past = {}, car = { rpm: 1800, speed: 58, coolant: 88, load: 30, throttle: 20, air: 30, pressure: 40, battery: 14.2 }, gear = 3, foot = 0, held = false, time = 0, shifted = 0, stored = 0;
+    var RANGE = { rpm: [400, 6400], speed: [0, 150], coolant: [60, 110], load: [0, 100], throttle: [0, 100], air: [10, 50], pressure: [0, 105], battery: [12.8, 15], fuel: [0, 100], oil: [60, 130], run: [0, 60], rate: [0, 40], trim: [-12, 12], long: [-12, 12], flow: [0, 160], outside: [0, 45] };
+    var CLOSE = { rpm: [900, 3900], speed: [15, 105], coolant: [70, 105], load: [0, 85], throttle: [0, 75], air: [20, 40], pressure: [15, 85], battery: [13.4, 14.8], fuel: [40, 85], oil: [80, 105], run: [0, 60], rate: [0, 22], trim: [-8, 8], long: [-8, 8], flow: [0, 90], outside: [10, 35] };   // the calmer drive at the top
+    var past = {}, car = { rpm: 1800, speed: 58, coolant: 88, load: 30, throttle: 20, air: 30, pressure: 40, battery: 14.2, fuel: 64, oil: 93, run: 24, rate: 4, trim: 1, long: 2, flow: 20, outside: 23 }, gear = 3, foot = 0, held = false, time = 0, shifted = 0, stored = 0;
     Object.keys(RANGE).forEach(function (k) { past[k] = []; });
     var drive = function (dt) {
       time += dt;
@@ -122,6 +122,8 @@
       slow('throttle', 13 + foot * 78, 10);
       slow('pressure', changing ? 34 : 30 + foot * 70, 7);
       slow('coolant', 88 + foot * 9, .12); slow('air', 31 - car.speed * .05 + foot * 3, .3);
+      car.flow = car.rpm * car.pressure / 3600; car.rate = car.flow * .3; car.trim = 3 * Math.sin(time * 1.3) + 1.5 * Math.sin(time * 3.1);
+      car.oil = 93 + (car.coolant - 88) * .7; car.run = 24 + time / 60; car.fuel = 64.4 - time / 900;
       slow('battery', 14.2 - foot * .25 + .05 * Math.sin(time * 2), 2);
       while (stored < time * RATE) { stored++; for (var k in past) { past[k].push(car[k]); if (past[k].length > KEEP + 20) past[k].shift(); } }
     };
@@ -136,9 +138,9 @@
       }
       return d + 'L600 ' + y(car[k]);
     };
-    var digits = function (k) { return k === 'battery' ? 1 : 0; };
+    var digits = function (k) { return k === 'battery' || k === 'rate' ? 1 : 0; };
     var rows = all('li', engine).map(function (li, i) { return { k: ['speed', 'coolant', 'load', 'battery'][i], value: $('i', li), line: $('path', li) }; });
-    var app = $('.win'), livePage = $('#v-live'), stopped = false, lines = all('[data-row]', app).map(function (li) { return { k: li.dataset.row, value: $('i', li), range: $('em', li), line: $('.line', li) }; });
+    var app = $('.win'), livePage = $('#v-live'), stopped = false, lines = all('[data-row]', app).map(function (li) { return { k: li.dataset.row, li: li, value: $('i', li), range: $('em', li), line: $('.line', li) }; });
     var ticks = all('.dial path'), rpm = $('#rpm'), lit = -1, spoke = 0, seen = { app: true, engine: false };
     var show = function (now) {
       var speak = now - spoke > 120;   // numbers change eight times a second, so they can be read
@@ -150,6 +152,7 @@
         if (speak) rpm.textContent = Math.round(car.rpm / 10) * 10;
       }
       if (seen.app && !stopped && !livePage.hidden) lines.forEach(function (r) {
+        if (r.li.hidden) return;
         r.line.setAttribute('d', trace(r.k, 600, 5, 50, CLOSE));
         if (speak) { r.value.textContent = car[r.k].toFixed(digits(r.k)); r.range.textContent = Math.min.apply(0, past[r.k]).toFixed(digits(r.k)) + ' – ' + Math.max.apply(0, past[r.k]).toFixed(digits(r.k)); }
       });
@@ -174,10 +177,65 @@
         e.preventDefault(); visit(menu[(i + by + menu.length) % menu.length].dataset.page, true);
       });
     });
+    // Live readings: drag one from the list onto the page, back again, or to another place. A click in the list does the same.
+    var board = $('.traces', app), picker = $('.picker', app), inner = $('.w', app), byKey = function (k) { return $('[data-row=' + k + ']', board); };
+    var onPage = function () { return all('[data-row]', board).filter(function (x) { return !x.hidden; }); }, spots = [], lifted;
+    var measure = function () { spots = onPage().map(function (x) { return { x: x, r: x.getBoundingClientRect() }; }); };
+    var change = function (what) {   // the rows slide to their new places
+      measure(); var old = spots; what();
+      var n = onPage().length, say = $('.count', app), i = 0;
+      board.style.setProperty('--n', Math.ceil(n / 2));
+      say.textContent = say.dataset.say.replace(/%lld/g, function () { return i++ ? board.children.length : n; });
+      all('[data-pick]', picker).forEach(function (b) { var on = !byKey(b.dataset.pick).hidden; b.setAttribute('aria-pressed', on); b.disabled = on && n === 1; });
+      measure();
+      if (!still.matches) spots.forEach(function (s) {
+        var o = old.filter(function (y) { return y.x === s.x; })[0];
+        if (!o) s.x.animate([{ opacity: 0 }, { opacity: 1 }], 200);
+        else if (o.r.left !== s.r.left || o.r.top !== s.r.top) s.x.animate([{ transform: 'translate(' + (o.r.left - s.r.left) + 'px,' + (o.r.top - s.r.top) + 'px)' }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+      });
+      spoke = 0;
+    };
+    var put = function (x, on, before) {   // before: a row, or nothing for the end
+      if (!on && onPage().length === 1) return;
+      change(function () { x.hidden = !on; if (on) board.insertBefore(x, before || null); });
+    };
+    var within = function (r, e) { return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+    app.addEventListener('pointerdown', function (e) {
+      var from = e.target.closest('.traces [data-row], .picker [data-pick]');
+      if (!from || e.button || e.pointerType === 'touch' || recording && from.dataset.pick) return;   // a finger scrolls and taps
+      var x = byKey(from.dataset.row || from.dataset.pick), was = !x.hidden, listed = !!from.dataset.pick, start = from.getBoundingClientRect(), copy;
+      var move = function (m) {
+        var dx = m.clientX - e.clientX, dy = m.clientY - e.clientY;
+        if (!copy) {
+          if (Math.hypot(dx, dy) < 5) return;
+          copy = lifted = from.cloneNode(true); copy.classList.add('lifted'); copy.removeAttribute('data-row'); copy.setAttribute('aria-hidden', true);
+          var w = inner.getBoundingClientRect();
+          copy.style.cssText = 'left:' + (start.left - w.left) + 'px;top:' + (start.top - w.top) + 'px;width:' + start.width + 'px;height:' + start.height + 'px';
+          inner.appendChild(copy); app.classList.add('dragging'); x.classList.add('gap'); measure();
+        }
+        copy.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+        var on = !x.hidden, list = within(picker.getBoundingClientRect(), m);
+        if (list || !within($('.board', app).getBoundingClientRect(), m)) { var stays = list ? listed && was : was; if (on !== stays) put(x, stays); return; }
+        var over = spots.filter(function (s) { return within(s.r, m); })[0];
+        if (over && over.x !== x) { var rows = onPage(), after = on && rows.indexOf(over.x) > rows.indexOf(x); put(x, true, after ? over.x.nextSibling : over.x); }
+        else if (!over && !on) put(x, true);
+      };
+      var up = function () {
+        document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+        if (!copy) return;
+        app.classList.remove('dragging');
+        var to = (x.hidden ? $('[data-pick=' + x.dataset.row + ']', picker) : x), end = spots.filter(function (s) { return s.x === x; })[0], r = end && !x.hidden ? end.r : to.getBoundingClientRect();
+        copy.style.transition = still.matches ? 'none' : 'transform .22s cubic-bezier(.22, 1, .36, 1)';
+        copy.style.transform = 'translate(' + (r.left - start.left) + 'px,' + (r.top - start.top) + 'px)';
+        setTimeout(function () { copy.remove(); x.classList.remove('gap'); }, still.matches ? 0 : 220);
+      };
+      document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+    });
+    var choose = function (on) { app.classList.toggle('choosing', on); label($('[data-do=choose]', app), on); };
     var title = $('.p-codes h3', app), checking, recording, rec = $('.rec', app), label = function (b, on) { b.textContent = b.dataset[on ? 'on' : 'off']; };
     var found = function (state) { app.classList.toggle('busy', state === 'wait'); app.classList.toggle('cleared', state === 'none'); title.textContent = title.dataset[state]; };
     var record = function (on) {
-      clearInterval(recording); recording = 0; rec.hidden = !on; label($('[data-do=record]', app), on);
+      clearInterval(recording); recording = 0; rec.hidden = !on; label($('[data-do=record]', app), on); $('[data-do=choose]', app).disabled = on; if (on) choose(false);   // the file has fixed columns
       if (!on) return;
       var from = Date.now(), tick = function () { var n = Math.floor((Date.now() - from) / 1000); rec.textContent = Math.floor(n / 60) + ':' + ('0' + n % 60).slice(-2); };
       tick(); recording = setInterval(tick, 500);
@@ -195,6 +253,7 @@
       },
       check: function () { clearTimeout(checking); found('wait'); checking = setTimeout(function () { found('found'); }, 1300); },
       clear: function () { found('none'); $('[data-do=check]', app).focus({ preventScroll: true }); },
+      choose: function () { choose(!app.classList.contains('choosing')); },
       record: function () { record(!recording); },
       stop: function (b) { stopped = !stopped; app.classList.toggle('stopped', stopped); label(b, stopped); $('[data-do=record]', app).hidden = stopped; if (stopped) record(false); }
     };
@@ -204,12 +263,14 @@
       if (b.dataset.page) visit(b.dataset.page);
       else if (b.dataset.go) visit(b.dataset.go, true);
       else if (b.dataset.do) act[b.dataset.do](b);
+      else if (b.dataset.pick) put(byKey(b.dataset.pick), byKey(b.dataset.pick).hidden);
       else if (b.hasAttribute('aria-expanded')) all('.topic', b.closest('.topic').parentNode).forEach(function (x) {   // one open at a time in its own list
         var on = x.contains(b) && (!x.classList.contains('open') || !!x.closest('.picks'));   // How to use always shows one
         x.classList.toggle('open', on); $('button', x).setAttribute('aria-expanded', on);
         if (on && x.closest('.picks')) x.parentNode.scrollTop = 0;   // on a phone the steps are above the pictures
       });
     });
+    choose(innerWidth > 700);
     var last = 0, frame = function (now) {
       var dt = Math.min(.05, (now - last) / 1000); last = now;
       if ((seen.app || seen.engine) && (!still.matches || held)) { drive(dt); show(now); }
