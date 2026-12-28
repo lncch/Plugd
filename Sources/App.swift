@@ -902,7 +902,6 @@ struct CarEditor: View {
                     }
                 }
                 .padding(.horizontal, -8)
-                Line()
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text("Name").font(.ui(12)).foregroundStyle(Theme.soft)
@@ -1009,13 +1008,10 @@ struct WelcomeView: View {
     private var how: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("How it works").headline()
-            VStack(alignment: .leading, spacing: 13) {
-                NumberedSteps(steps: [
-                    .init("Set up once", "Plugd downloads FORScan and what it needs. About 2 minutes"),
-                    .init("Plug in and open FORScan", "Plugd finds your adapter and connects FORScan to it"),
-                    .init("Back up before you change anything", "FORScan can save a copy of your car's settings. Plugd keeps it safe, so you can undo a change"),
-                ])
-            }
+            RingPath(stops: [
+                ("Set up once", "Plugd downloads FORScan and what it needs. About 2 minutes"),
+                ("Plug in and open FORScan", "Plugd finds your adapter and connects FORScan to it"),
+                ("Back up before you change anything", "FORScan can save a copy of your car's settings. Plugd keeps it safe, so you can undo a change")])
         }
     }
 }
@@ -1133,9 +1129,8 @@ struct GuideTopic: View {
                 Steps(steps: steps).padding(.leading, 38).padding(.trailing, 10).padding(.top, 2).padding(.bottom, 18)
                     .transition(.opacity)
             }
-            Line()
         }
-        .clipped()   // the steps are uncovered as the line below moves down, not drawn over it
+        .clipped()   // the steps are uncovered as the topic below moves down, not drawn over it
     }
 }
 
@@ -1304,13 +1299,11 @@ struct CodesCard: View {
             let found = CodeRow.found(stored, pending), shown = open ?? found.first?.code
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(found.enumerated()), id: \.element.code) { i, f in
-                    Line()
                     CodeEntry(code: f.code, stored: f.stored, open: shown == f.code) {
                         withAnimation(.plugd) { open = shown == f.code ? "" : f.code }
                     }
                     .transition(.rise(after: i))
                 }
-                Line()
                 HStack(spacing: 12) {
                     Text("Fixed the fault? Then clear the codes").foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)

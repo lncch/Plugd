@@ -204,7 +204,6 @@ private struct Traces: View {
             ForEach(pids, id: \.id) { pid in
                 TraceRow(pid: pid, value: readings.live[pid.id], history: readings.history[pid.id] ?? [])
             }
-            Line()
         }
     }
 }
@@ -219,7 +218,6 @@ private struct TraceRow: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Line()
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(LocalizedStringKey(pid.name)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.85)
@@ -291,7 +289,7 @@ private struct TraceView: NSViewRepresentable {
 /// The line slides left as time passes, and its dot rides on the newest value. Core Animation moves both outside Plugd,
 /// so it costs almost no processor time; a SwiftUI animation here would draw every line 60 times a second.
 private final class TraceLayers: NSView {
-    private let grid = CAShapeLayer(), pane = CALayer(), line = CAShapeLayer(), dot = CALayer()
+    private let pane = CALayer(), line = CAShapeLayer(), dot = CALayer()
     private var points: [Trace.Point] = []
     private var scale: ClosedRange<Double>?
     private var least = 1.0
@@ -303,12 +301,12 @@ private final class TraceLayers: NSView {
         wantsLayer = true
         pane.masksToBounds = true
         pane.addSublayer(line)
-        for l in [grid, pane, dot] { layer?.addSublayer(l) }
-        for l in [grid, line] { l.fillColor = nil; l.anchorPoint = .zero }
+        for l in [pane, dot] { layer?.addSublayer(l) }
+        line.fillColor = nil
+        line.anchorPoint = .zero
         line.lineWidth = 1.5
         line.lineJoin = .round
         line.lineCap = .round
-        grid.lineWidth = 1
         dot.bounds = CGRect(x: 0, y: 0, width: 7, height: 7)
         dot.cornerRadius = 3.5
         dot.isHidden = true
@@ -348,9 +346,6 @@ private final class TraceLayers: NSView {
         CATransaction.setDisableActions(true)
         pane.frame = CGRect(x: 0, y: 0, width: plot.width, height: bounds.height)
         line.position = CGPoint(x: 0, y: 3)
-        let rows = CGMutablePath()
-        for y in [3, bounds.height / 2, bounds.height - 3] { rows.move(to: CGPoint(x: 0, y: y.rounded() + 0.5)); rows.addLine(to: CGPoint(x: bounds.width, y: y.rounded() + 0.5)) }
-        grid.path = rows
         if let scale, let last = points.last {
             line.path = path(scale)
             dot.position = CGPoint(x: plot.width, y: Trace.place(last, newest: last.t, in: plot, scale).y + 3)
@@ -365,14 +360,13 @@ private final class TraceLayers: NSView {
     override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); color() }
     override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
-        for l in [grid, line, dot] { l.contentsScale = window?.backingScaleFactor ?? 2 }
+        for l in [line, dot] { l.contentsScale = window?.backingScaleFactor ?? 2 }
     }
 
     private func color() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            grid.strokeColor = NSColor(Theme.line).cgColor
             line.strokeColor = NSColor(Theme.ink).cgColor
             dot.backgroundColor = NSColor(Theme.ink).cgColor
             CATransaction.commit()

@@ -229,8 +229,8 @@ struct GuideStage: View {
             }
             .padding(.top, 12)
             if let detail { detail.foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true).padding(.top, 4) }
-            if !steps.isEmpty { NumberedSteps(steps: steps).padding(.top, 16) }
-            HStack(spacing: 14) { actions }.padding(.top, steps.isEmpty ? 18 : 6)
+            if !steps.isEmpty { RingPath(stops: steps).padding(.top, 22) }
+            HStack(spacing: 14) { actions }.padding(.top, steps.isEmpty ? 18 : 22)
         }
         .frame(maxWidth: 440).frame(maxWidth: .infinity)
     }
@@ -247,19 +247,19 @@ struct GuideStage: View {
         }
     }
 
-    private var steps: [NumberedSteps.Step] {
+    private var steps: [(text: String, detail: String?)] {
         switch stage {
         case .unplugged:
-            [.init("Find this port in your car", "It is under the dashboard, on the driver's side"),
-             .init("Push the adapter in, then connect it to your Mac", "Use its USB cable, or pair it in System Settings > Bluetooth"),
-             .init("Turn the ignition on", "Press Start without the brake, or turn the key to ON")]
+            [("Find this port in your car", "It is under the dashboard, on the driver's side"),
+             ("Push the adapter in, then connect it to your Mac", "Use its USB cable, or pair it in System Settings > Bluetooth"),
+             ("Turn the ignition on", "Press Start without the brake, or turn the key to ON")]
         case .silent:
-            [.init("Plug it into the car and turn the ignition on. Its light should come on"),
-             .init(engine.bluetoothWaiting ? "Turn Bluetooth off and on, then click Connect within a minute"
-                : "Click Connect. Still nothing? Unplug the adapter from the car and the Mac, wait 10 seconds and plug it back in")]
+            [("Plug it into the car and turn the ignition on. Its light should come on", nil),
+             (engine.bluetoothWaiting ? "Turn Bluetooth off and on, then click Connect within a minute"
+                : "Click Connect. Still nothing? Unplug the adapter from the car and the Mac, wait 10 seconds and plug it back in", nil)]
         case .ignition:
-            [.init("Press Start without the brake", "With a key, turn it to ON. The dashboard lights come on, and the engine can stay off"),
-             .init("Look at the adapter", "If it has an HS/MS switch, set it to HS")]
+            [("Press Start without the brake", "With a key, turn it to ON. The dashboard lights come on, and the engine can stay off"),
+             ("Look at the adapter", "If it has an HS/MS switch, set it to HS")]
         default: []
         }
     }
@@ -300,27 +300,3 @@ struct GuideStage: View {
     }
 }
 
-/// Steps with thin lines between them: what to do, and under it how.
-struct NumberedSteps: View {
-    struct Step { let title: String, detail: String?; init(_ title: String, _ detail: String? = nil) { (self.title, self.detail) = (title, detail) } }
-    let steps: [Step]
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(steps.enumerated()), id: \.offset) { i, step in
-                Line()
-                HStack(alignment: .firstTextBaseline, spacing: 0) {
-                    Text(verbatim: "\(i + 1)").font(.ui(13).monospacedDigit()).foregroundStyle(Theme.dim).frame(width: 26, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(LocalizedStringKey(step.title)).font(.ui(13, step.detail == nil ? .regular : .medium))
-                        if let d = step.detail { Text(LocalizedStringKey(d)).foregroundStyle(Theme.soft) }
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                }
-                .padding(.vertical, 11)
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
-}

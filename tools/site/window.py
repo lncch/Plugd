@@ -96,7 +96,7 @@ def window(lang, alt):
         f'<div><div class="topic checks"><button type="button" aria-expanded="false" aria-controls="sc"><span>{w("Self-checks: %lld of %lld finished", 5, 7)}</span>{icon("down")}<span class="strip" aria-hidden="true">{"<i></i>" * 7}</span></button>'
         f'<div class="steps" id="sc"><ul>{checks}</ul></div></div></div></div>')
 
-    traces = "".join(f'<li data-row="{k}"><div>{w(n)}<b class="ltr"><i></i> <small>{unit(u)}</small></b><em class="ltr"></em></div><svg viewBox="0 0 600 50" preserveAspectRatio="none" aria-hidden="true"><path class="grid" d="M0 0h600M0 25h600M0 50h600"/><path class="line"/></svg></li>' for k, n, u in READINGS)
+    traces = "".join(f'<li data-row="{k}"><div>{w(n)}<b class="ltr"><i></i> <small>{unit(u)}</small></b><em class="ltr"></em></div><svg viewBox="0 0 600 50" preserveAspectRatio="none" aria-hidden="true"><path class="line"/></svg></li>' for k, n, u in READINGS)
     live = f'<div class="when"><span>{w("Last 60 seconds")}</span><span>{w("Now")}</span></div><ul class="traces">{traces}</ul>'
     record = (f'<span class="rec" hidden>0:00</span><button type="button" class="b" data-do="record" data-off="{w("Record")}" data-on="{w("Stop Recording")}">{w("Record")}</button>'
               f'<button type="button" class="b" data-do="stop" data-off="{w("Stop")}" data-on="{w("Start")}">{w("Stop")}</button>')
