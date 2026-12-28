@@ -71,15 +71,14 @@ def window(lang, alt):
                 f'<div class="tools"><b>{w(names[k])}</b>{buttons}<a href="#get">{w("Open FORScan")}</a></div>{body}</div>')
 
     button = lambda n, do, more="": f'<button type="button" class="b{more}" data-do="{do}">{w(n)}</button>'
-    columns = lambda main, side: f'<div class="body columns"><div>{main}</div><div>{side}</div></div>'
-    row = lambda c, m, s: f'<li><button type="button" data-go="codes"><code>{c}</code><span>{w(m)}</span><i class="{s.lower()}">{w(s)}</i></button></li>'
-    fact = lambda n, v, go="": f'<li>{f"""<button type="button" data-go="{go}">""" if go else "<div>"}<span>{w(n)}</span><b class="ltr">{v}</b>{"</button>" if go else "</div>"}</li>'
+    row = lambda c, m, s: f'<li><button type="button" data-go="codes"><i class="dot {s.lower()}"></i><span>{w(m)}</span><code>{c}</code></button></li>'
+    fact = lambda n, v, go="": f'<li>{f"""<button type="button" data-go="{go}">""" if go else "<div>"}<b><bdi>{v}</bdi></b><span>{w(n)}</span>{"</button>" if go else "</div>"}</li>'
 
-    home = columns(
-        f'<h3>{w("Your car is connected")}</h3><p>{w("Check the engine codes here, or open FORScan for everything else")}</p>'
+    home = (
+        f'<div class="body"><h3>{w("Your car is connected")}</h3><p>{w("Check the engine codes here, or open FORScan for everything else")}</p>'
+        f'<ul class="facts">{fact("Battery", "14.2 V", "live")}{fact("Backups", 3, "files")}{fact("License", w("Standard"), "guide")}{fact("VIN", "…23456")}</ul>'
         f'<div class="line"><b>{w("Engine codes")}</b></div><ul class="list">{"".join(row(*c) for c in CODES)}</ul>'
-        f'<button type="button" class="link" data-go="codes">{w("Saved readings and details")}</button>',
-        f'<b>{w("Your car")}</b><ul class="box">{fact("Battery", "14.2 V", "live")}{fact("Backups", 2, "files")}{fact("License", w("Standard"), "guide")}</ul>')
+        f'<button type="button" class="link" data-go="codes">{w("Saved readings and details")}</button></div>')
 
     freeze = "".join(f'<li><b class="ltr">{v} <small>{unit(u)}</small></b>{w(n)}</li>' for n, v, u in (("Engine speed", 1840, "rpm"), ("Speed", 62, "km/h"), ("Coolant", 91, "°C"), ("Engine load", 38, "%")))
     sure = {"Stored": "The car is sure about this fault and saved it", "Pending": "The car noticed this and is still watching. It goes away by itself if the fault does not come back"}
@@ -102,18 +101,22 @@ def window(lang, alt):
     record = (f'<span class="rec" hidden>0:00</span><button type="button" class="b" data-do="record" data-off="{w("Record")}" data-on="{w("Stop Recording")}">{w("Record")}</button>'
               f'<button type="button" class="b" data-do="stop" data-off="{w("Stop")}" data-on="{w("Start")}">{w("Stop")}</button>')
 
-    file = lambda i, n: f'<li><div>{icon(i)}<span dir="ltr">{n}</span></div></li>'
-    files = columns(
-        f'<h3>{w("Backups: %lld", 2)}</h3><p>{w("You can undo a change with these")}</p>'
-        f'<ul class="list">{file("backup", "BCM-original.abt")}{file("backup", "IPC-original.abt")}{file("key", "FORScan-license.key")}{file("live", "Plugd-drive.csv")}</ul>',
-        f'<div class="box help"><b>{w("Save an As-Built backup")}</b><ol>{"".join(f"<li>{w(s)}</li>" for s in ("Open FORScan and connect to the car", "Go to Configuration and programming, pick the module you will change (for example BCM), and start its As-Built format", "In the As-Built editor, click Save and choose the O: drive"))}</ol></div>')
+    backup = lambda n: f'<li><i class="dot"></i><span dir="ltr">{n}</span></li>'
+    file = lambda i, n: f'<li>{icon(i)}<span dir="ltr">{n}</span></li>'
+    steps = ("Open FORScan and connect to the car", "Go to Configuration and programming, pick the module you will change (for example BCM), and start its As-Built format", "In the As-Built editor, click Save and choose the O: drive")
+    files = (
+        f'<div class="body"><h3>{w("Backups: %lld", 3)}</h3><p>{w("You can undo a change with these")}</p>'
+        f'<ul class="path">{backup("BCM-lights.abt")}{backup("IPC-original.abt")}{backup("BCM-original.abt")}</ul>'
+        f'<b>{w("Other files")}</b><ul class="files">{file("key", "FORScan-license.key")}{file("live", "Plugd-drive.csv")}</ul>'
+        f'<div><div class="topic saves"><button type="button" aria-expanded="false" aria-controls="sb"><span>{w("Save an As-Built backup")}</span>{icon("down")}</button>'
+        f'<div class="steps" id="sb"><ul class="path todo">{"".join(f"""<li><i class="dot"></i><span>{w(s)}</span></li>""" for s in steps)}</ul></div></div></div></div>')
 
     guide = '<div class="body narrow">' + "".join(
         f'<div class="topic{"" if i else " open"}"><button type="button" aria-expanded="{str(not i).lower()}" aria-controls="t{i}"><span>{w(t)}</span>{icon("down")}</button>'
         f'<div class="steps" id="t{i}"><ol>{"".join(f"<li>{w(s)}</li>" for s in steps)}</ol></div></div>' for i, (t, steps) in enumerate(GUIDE)) + "</div>"
 
     settings = '<div class="body narrow">' + "".join(
-        f'<b>{w(g)}</b><ul class="box">{"".join(f"""<li><label><span><b>{w(n)}</b>{w(d)}</span><input type="checkbox" role="switch"{" checked" if on else ""}></label></li>""" for n, d, on in rows)}</ul>' for g, rows in SETTINGS) + "</div>"
+        f'<b>{w(g)}</b><ul class="sets">{"".join(f"""<li><label><span><b>{w(n)}</b>{w(d)}</span><input type="checkbox" role="switch"{" checked" if on else ""}></label></li>""" for n, d, on in rows)}</ul>' for g, rows in SETTINGS) + "</div>"
 
     return f'''<div class="live win" role="group" aria-label="{alt}"><div class="w">
   <div class="sidebar"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><b class="car" data-first="{w("Your car")[0]}"><span>{w("Your car")}</span></b><ul class="stops">{stops}</ul>

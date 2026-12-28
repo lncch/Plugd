@@ -56,6 +56,11 @@
 "The car noticed this and is still watching. It goes away by itself if the fault does not come back" = "La voiture l’a remarqué et surveille encore. Il disparaît tout seul si le défaut ne revient pas";
 "When it happened" = "Quand c’est arrivé";
 "Fixed the fault? Then clear the codes" = "Défaut réparé ? Effacez alors les codes";
+"Other files" = "Autres fichiers";
+"What else you can keep here" = "Ce que vous pouvez aussi garder ici";
+"It then shows up here. To undo a change, load it the same way and write it back" = "Elle apparaît ensuite ici. Pour annuler un changement, chargez-la de la même façon et réécrivez-la";
+"All %lld backups" = "Toutes les sauvegardes (%lld)";
+"Show fewer" = "Afficher moins";
 "What is wrong" = "Ce qui ne va pas";
 "Each code in plain words, and whether the car is sure about it" = "Chaque code en mots simples, et si la voiture en est sûre";
 "What the engine was doing" = "Ce que faisait le moteur";

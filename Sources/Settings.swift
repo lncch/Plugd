@@ -125,25 +125,20 @@ struct SettingsPage: View {
                 }
                 // The menu bar item and Open at login need macOS 13.
                 if OS.modern {
-                    Line()
                     row("Open at login", "Plugd starts in the menu bar when you log in, without opening its window", isOn: Binding(
                         get: { openAtLogin },
                         set: { setOpenAtLogin($0) }))
                     if let loginError {
                         Text(loginError).font(.ui(12)).foregroundStyle(Theme.warn).padding(.bottom, 10)
                     }
-                    Line()
                     row("Show in menu bar", "Adapter status, Open FORScan and engine codes from the menu bar. Closing the window keeps Plugd running there", isOn: $showMenuBar)
-                    Line()
                     row("Show in Dock", showMenuBar ? "Turn off to keep Plugd only in the menu bar" : "Needed while the menu bar icon is off, so you can reach Plugd", isOn: $showDock)
                         .disabled(!showMenuBar)
                 }
             }
             group("Reminders and updates") {
                 row("Remind me to back up", "Before FORScan opens, Plugd reminds you once to save an As-Built backup, until your car has one", isOn: $remindBackup)
-                Line()
                 row("Ask if FORScan worked", "After FORScan first connects to your car, Plugd asks once whether it worked. Nothing is sent unless you answer Yes", isOn: $askWorked)
-                Line()
                 row("Check for updates", "When Plugd starts, it looks at forscan.org and GitHub and tells you when a new FORScan or Plugd is out", isOn: $checkUpdates)
             }
             group("Storage") {
@@ -200,13 +195,13 @@ struct SettingsPage: View {
         }
     }
 
-    /// A titled card of rows.
+    /// A title and its rows. Space holds them together, without a box or lines.
     private func group<Rows: View>(_ title: String, @ViewBuilder rows: () -> Rows) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(LocalizedStringKey(title)).font(.ui(13, .semibold)).accessibilityAddTraits(.isHeader)
+            Text(LocalizedStringKey(title)).font(.ui(16, .semibold)).accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: 0) { rows() }
-                .padding(.horizontal, 14).boxed()
         }
+        .padding(.bottom, 10)
     }
 
     /// Ports on this Mac now, plus the saved choice if its adapter isn't paired at the moment.
@@ -225,10 +220,10 @@ struct SettingsPage: View {
                 Text(LocalizedStringKey(title)).font(.ui(13, .medium))
                 Text(LocalizedStringKey(detail)).font(.ui(12)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
+            Spacer(minLength: 24)
             control()
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, 9)
     }
 
     private func setOpenAtLogin(_ on: Bool) {

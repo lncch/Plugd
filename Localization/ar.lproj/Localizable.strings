@@ -56,6 +56,11 @@
 "The car noticed this and is still watching. It goes away by itself if the fault does not come back" = "لاحظت السيارة هذا العطل وما زالت تراقبه. يختفي وحده إذا لم يتكرر";
 "When it happened" = "لحظة حدوثه";
 "Fixed the fault? Then clear the codes" = "أصلحت العطل؟ امسح الأعطال إذًا";
+"Other files" = "ملفات أخرى";
+"What else you can keep here" = "ما الذي يمكنك حفظه هنا أيضًا";
+"It then shows up here. To undo a change, load it the same way and write it back" = "ستظهر النسخة هنا بعدها. للتراجع عن تغيير، حمّلها بالطريقة نفسها واكتبها في السيارة";
+"All %lld backups" = "كل النسخ (%lld)";
+"Show fewer" = "عرض أقل";
 "What is wrong" = "ما العطل";
 "Each code in plain words, and whether the car is sure about it" = "كل عطل بكلمات واضحة، وهل السيارة متأكدة منه";
 "What the engine was doing" = "ماذا كان المحرك يفعل";

@@ -2,8 +2,6 @@ import SwiftUI
 
 /// How much room the page has.
 struct Room: Equatable {
-    /// A narrow column fits beside the main part.
-    var wide = true
     /// Two full columns fit.
     var double = false
     /// Lists use less height for each line.
@@ -14,37 +12,6 @@ extension EnvironmentValues {
     var room: Room { get { self[RoomKey.self] } set { self[RoomKey.self] = newValue } }
 }
 
-/// The main part of a page with a narrow column beside it, or under it in a small window.
-struct Columns<Main: View, Side: View>: View {
-    @Environment(\.room) private var room
-    @ViewBuilder let main: Main
-    @ViewBuilder let side: Side
-
-    var body: some View {
-        if room.wide {
-            HStack(alignment: .top, spacing: 36) {
-                VStack(alignment: .leading, spacing: 24) { main }.frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .leading, spacing: 24) { side }.frame(width: 264)
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 24) { main; side }
-        }
-    }
-}
-
-/// A small title with its lines in a box under it.
-struct Card<Content: View>: View {
-    let title: String
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(LocalizedStringKey(title)).font(.ui(13, .semibold)).accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 0) { content }.padding(.horizontal, 14).padding(.vertical, 4).boxed()
-        }
-    }
-}
-
 /// My car: what is connected, what to do next, and what Plugd knows about the car.
 struct HomePage: View {
     @EnvironmentObject var engine: Engine
@@ -53,7 +20,7 @@ struct HomePage: View {
     @AppStorage("hideHowTo") private var hideHowTo = false
 
     var body: some View {
-        PageFrame(.home) {
+        PageFrame(.home, most: 820) {
             if let latest = updater.latest {
                 banner(Text("Plugd \(latest) is out"), Text("You have \(Updater.current). Plugd updates itself and reopens")) {
                     Button("Update") { updater.checkNow() }
@@ -88,7 +55,7 @@ struct HomePage: View {
     }
 
     private var overview: some View {
-        Columns {
+        VStack(alignment: .leading, spacing: 28) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 10) {
                     Text(engine.headline).headline().fadesWhenChanged()
@@ -96,10 +63,9 @@ struct HomePage: View {
                 }
                 VStack(alignment: .leading, spacing: 6) { help }.foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
+            facts
             if engine.stage == .ready, !engine.hasConnected, !hideHowTo { firstTime }
             codes
-        } side: {
-            facts
         }
     }
 
@@ -142,9 +108,8 @@ struct HomePage: View {
                 }
                 .buttonStyle(RowButtonStyle(quiet: Theme.dim)).accessibilityLabel("Hide").padding(-4)
             }
-            Steps(steps: ["Click Open FORScan above", "In the FORScan window, click Connect at the bottom", "If FORScan asks about demo mode, click Yes"])
+            RingPath(stops: ["Click Open FORScan above", "In the FORScan window, click Connect at the bottom", "If FORScan asks about demo mode, click Yes"].map { ($0, nil) })
         }
-        .panel()
     }
 
     // MARK: Engine codes, in short
@@ -158,8 +123,7 @@ struct HomePage: View {
                 Button(LocalizedStringKey(engine.codes == .checking ? "Checking…" : engine.codes == nil ? "Check" : "Check Again")) { Task { await engine.checkCodes() } }
                     .disabled(!engine.canUseAdapter)
             }
-            .padding(.bottom, 10)
-            Line()
+            .padding(.bottom, 6)
             switch engine.codes {
             case .ok(let stored, let pending):
                 let found = CodeRow.found(stored, pending)
@@ -167,20 +131,19 @@ struct HomePage: View {
                     Label("No codes", systemImage: "checkmark").foregroundStyle(Theme.good).frame(height: 44)
                 } else {
                     ForEach(Array(found.prefix(3).enumerated()), id: \.element.code) { i, f in
-                        Button { page = .codes } label: { CodeRow(code: f.code, stored: f.stored).padding(.vertical, 10).padding(.horizontal, 8) }
+                        Button { page = .codes } label: { CodeRow(code: f.code, stored: f.stored).padding(.vertical, 9).padding(.horizontal, 8) }
                             .buttonStyle(RowButtonStyle()).padding(.horizontal, -8).transition(.rise(after: i))
-                        Line()
                     }
                     Button { page = .codes } label: { Text(found.count > 3 ? String(format: L("All %lld codes"), found.count) : L("Saved readings and details")) }
-                        .buttonStyle(TextButtonStyle()).padding(.top, 12)
+                        .buttonStyle(TextButtonStyle()).padding(.top, 8).padding(.leading, 21)
                 }
             case .checking:
                 HStack(spacing: 10) { Wait(); Text("Talking to the car…").foregroundStyle(Theme.soft) }.frame(height: 44)
             case .failed(let message):
-                Text(LocalizedStringKey(message)).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)
+                Text(LocalizedStringKey(message)).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
             case nil:
                 Text(LocalizedStringKey(engine.running ? "FORScan is open. Quit it to read codes" : "Reads the engine's stored and pending codes in a few seconds, with the ignition on"))
-                    .foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true).padding(.vertical, 12)
+                    .foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -188,22 +151,15 @@ struct HomePage: View {
     // MARK: Your car
 
     private var facts: some View {
-        Card(title: "Your car") {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 124), spacing: 16, alignment: .topLeading)], alignment: .leading, spacing: 14) {
             if let volts = engine.adapter?.volts, engine.adapter?.inCar == true {
                 Fact(title: "Battery", value: "\u{2066}\(volts)\u{2069}", warn: engine.adapter?.lowBattery == true,
                      help: "Voltage at the OBD port. Click to read it again") { Task { await engine.probeAdapter() } }
                     .disabled(!engine.canUseAdapter)
-                Line()
             }
             Fact(title: "Backups", value: engine.carBackups == 0 ? L("None yet") : "\(engine.carBackups)", warn: engine.carBackups == 0) { page = .files }
-            if let license = engine.licenseText {
-                Line()
-                Fact(title: "License", value: license.text, warn: license.warn) { page = .guide }
-            }
-            if let tail = engine.car.vinTail {
-                Line()
-                Fact(title: "VIN", value: "\u{2066}…\(tail)\u{2069}")
-            }
+            if let license = engine.licenseText { Fact(title: "License", value: license.text, warn: license.warn) { page = .guide } }
+            if let tail = engine.car.vinTail { Fact(title: "VIN", value: "\u{2066}…\(tail)\u{2069}") }
         }
     }
 }
@@ -216,7 +172,7 @@ extension Engine {
     }
 }
 
-/// One line in a card: a name and its value. With an action the whole line can be clicked.
+/// One thing Plugd knows about the car: the value large, its name under it. With an action it can be clicked.
 struct Fact: View {
     let title: String
     let value: String
@@ -226,22 +182,23 @@ struct Fact: View {
 
     var body: some View {
         if let action {
-            Button(action: action) { line }.buttonStyle(RowButtonStyle()).padding(.horizontal, -8).help(LocalizedStringKey(help))
+            Button(action: action) { face }.buttonStyle(RowButtonStyle()).padding(-8).help(LocalizedStringKey(help))
         } else {
-            line.padding(.horizontal, -8).accessibilityElement(children: .combine)
+            face.padding(-8).accessibilityElement(children: .combine)
         }
     }
 
-    private var line: some View {
-        HStack(spacing: 8) {
-            Text(LocalizedStringKey(title)).foregroundStyle(Theme.soft)
-            Spacer(minLength: 8)
-            Text(verbatim: value).font(.ui(13, .medium).monospacedDigit()).foregroundStyle(warn ? Theme.warn : Theme.ink).fadesWhenChanged()
-            if action != nil {
-                Image(systemName: help.isEmpty ? "chevron.forward" : "arrow.clockwise").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.dim).frame(width: 10)
+    private var face: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: value).font(.ui(20, .semibold).monospacedDigit()).foregroundStyle(warn ? Theme.warn : Theme.ink).minimumScaleFactor(0.7).fadesWhenChanged()
+            HStack(spacing: 5) {
+                Text(LocalizedStringKey(title)).font(.ui(12)).foregroundStyle(Theme.soft)
+                if action != nil {
+                    Image(systemName: help.isEmpty ? "chevron.forward" : "arrow.clockwise").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.dim)
+                }
             }
         }
-        .lineLimit(1).padding(.horizontal, 8).frame(height: 36)
+        .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).padding(8)
     }
 }
 

@@ -724,7 +724,7 @@ struct ContentView: View {
                 .transition(.asymmetric(insertion: .opacity.animation(.plugd), removal: .gone))
             }
             .frame(width: geo.size.width, height: geo.size.height)
-            .environment(\.room, Room(wide: geo.size.width >= 740, double: geo.size.width >= 1120, short: geo.size.height < 720))
+            .environment(\.room, Room(double: geo.size.width >= 1120, short: geo.size.height < 720))
         }
         .animation(.plugd, value: current)
         .clipped()
@@ -831,7 +831,7 @@ struct PageFrame<Actions: View, Content: View>: View {
 }
 
 extension PageFrame where Actions == EmptyView {
-    init(_ page: Page, narrow: Bool = false, @ViewBuilder content: () -> Content) { self.init(page, narrow: narrow, actions: { EmptyView() }, content: content) }
+    init(_ page: Page, narrow: Bool = false, most: CGFloat = 1040, @ViewBuilder content: () -> Content) { self.init(page, narrow: narrow, most: most, actions: { EmptyView() }, content: content) }
 }
 
 /// Always in the same place: opens FORScan, or quits it.
@@ -1330,7 +1330,10 @@ struct CodesCard: View {
         case .ok:
             EmptyView()
         default:
-            CodesPreview().padding(.top, 4)
+            RingPath(stops: [
+                ("What is wrong", "Each code in plain words, and whether the car is sure about it"),
+                ("What the engine was doing", "Its speed, heat and load at the moment of the fault"),
+                ("The car's self-checks", "How many are finished, good to know before an inspection")]).padding(.top, 4)
         }
         if case .ok = engine.codes {
             if let ready = engine.readiness { SelfChecks(ready: ready).padding(.top, 8) }
@@ -1418,13 +1421,23 @@ struct CodeRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(verbatim: code).font(.system(size: 13, weight: .semibold, design: .monospaced)).frame(width: 52, alignment: .leading)
-            Text(Self.meaning(code, car: engine.codesCar)).fixedSize(horizontal: false, vertical: true)
+            FaultDot(stored: stored).alignmentGuide(.firstTextBaseline) { $0[.bottom] }
+            Text(Self.meaning(code, car: engine.codesCar)).font(.ui(13, .medium)).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
-            Text(stored ? "Stored" : "Pending").font(.ui(12)).foregroundStyle(stored ? Theme.warn : Theme.dim).fixedSize()
+            Text(verbatim: code).font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.soft).fixedSize()
         }
         .contentShape(Rectangle())
         .codeMenu(code, engine: engine)
+    }
+}
+
+/// The sidebar's dots: filled is a fault the car saved, a ring is still waiting.
+struct FaultDot: View {
+    let stored: Bool
+
+    var body: some View {
+        Circle().strokeBorder(stored ? Theme.warn : Theme.dim, lineWidth: 1.5).background(Circle().fill(stored ? Theme.warn : .clear))
+            .frame(width: 9, height: 9).accessibilityLabel(stored ? "Stored" : "Pending")
     }
 }
 
@@ -1453,8 +1466,7 @@ private struct CodeEntry: View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: toggle) {
                 HStack(alignment: .top, spacing: Self.gap) {
-                    Circle().strokeBorder(stored ? Theme.warn : Theme.dim, lineWidth: 1.5).background(Circle().fill(stored ? Theme.warn : .clear))
-                        .frame(width: Self.dot, height: Self.dot).padding(.top, 6)
+                    FaultDot(stored: stored).accessibilityHidden(true).padding(.top, 6)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(CodeRow.meaning(code, car: engine.codesCar)).font(.ui(16, .semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         HStack(spacing: 6) {
@@ -1500,29 +1512,27 @@ private struct CodeEntry: View {
     }
 }
 
-/// Before a check: what it will show. The rings and the dotted line are the sidebar's for "not there yet".
-private struct CodesPreview: View {
-    private static let rows: [(LocalizedStringKey, LocalizedStringKey)] = [
-        ("What is wrong", "Each code in plain words, and whether the car is sure about it"),
-        ("What the engine was doing", "Its speed, heat and load at the moment of the fault"),
-        ("The car's self-checks", "How many are finished, good to know before an inspection")]
+/// Things to come, as rings on a dotted line: the sidebar's sign for "not there yet". A line with a second text is a title.
+struct RingPath: View {
+    let stops: [(text: String, detail: String?)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Self.rows.indices, id: \.self) { i in
+            ForEach(stops.indices, id: \.self) { i in
+                let stop = stops[i], last = i == stops.count - 1
                 HStack(alignment: .top, spacing: 14) {
-                    Circle().strokeBorder(Theme.dim, lineWidth: 1.5).frame(width: 9, height: 9).padding(.top, 5).accessibilityHidden(true)
+                    Circle().strokeBorder(Theme.dim, lineWidth: 1.5).frame(width: 9, height: 9).padding(.top, stop.detail == nil ? 4 : 5).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(Self.rows[i].0).font(.ui(15, .semibold))
-                        Text(Self.rows[i].1).foregroundStyle(Theme.soft)
+                        Text(LocalizedStringKey(stop.text)).font(stop.detail == nil ? .ui(13) : .ui(15, .semibold))
+                        if let detail = stop.detail { Text(LocalizedStringKey(detail)).foregroundStyle(Theme.soft) }
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.bottom, i < Self.rows.count - 1 ? 26 : 0)
+                .padding(.bottom, last ? 0 : stop.detail == nil ? 18 : 26)
                 .overlay(alignment: .topLeading) {
-                    if i < Self.rows.count - 1 {
+                    if !last {
                         Dots().stroke(Theme.edgeOver, style: StrokeStyle(lineWidth: 1.5, dash: [1.5, 4])).frame(width: 1.5)
-                            .padding(.leading, 3.75).padding(.top, 19).padding(.bottom, 1).accessibilityHidden(true)
+                            .padding(.leading, 3.75).padding(.top, 18).accessibilityHidden(true)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -1532,6 +1542,28 @@ private struct CodesPreview: View {
 
     private struct Dots: Shape {
         func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: r.midX, y: r.minY)); $0.addLine(to: CGPoint(x: r.midX, y: r.maxY)) } }
+    }
+}
+
+/// A title that opens what is under it.
+private struct Fold<Content: View>: View {
+    let title: String
+    @State private var open = false
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Button { withAnimation(.plugd) { open.toggle() } } label: {
+                HStack(spacing: 8) {
+                    Text(LocalizedStringKey(title)).font(.ui(13, .semibold))
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.dim).rotationEffect(.degrees(open ? 180 : 0))
+                }
+                .padding(8)
+            }
+            .buttonStyle(RowButtonStyle()).padding(-8).accessibilityValue(Text(open ? "Open" : "Closed"))
+            if open { content.transition(.rise()) }
+        }
     }
 }
 
@@ -1612,60 +1644,102 @@ struct FilesCard: View {
     @EnvironmentObject var engine: Engine
     @State private var comparing = false
     @State private var compareFirst: URL?
+    @State private var showAll = false
+    private static let few = 5
 
     var body: some View {
-        PageFrame(.files) {
+        PageFrame(.files, most: 820) {
             Button("Add Files…") { engine.pickFiles() }.buttonStyle(BrandButtonStyle())
         } content: {
-            Columns {
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(engine.backups.isEmpty ? L("No backup yet") : String(format: L("Backups: %lld"), engine.backups.count)).headline()
-                        Text(LocalizedStringKey(engine.backups.isEmpty ? "Save one in FORScan before you change any setting, so you can undo it" : "You can undo a change with these"))
-                            .foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 0)
-                    if engine.backups.count > 1 { Button("Compare Backups…") { compareFirst = nil; comparing = true }.fixedSize() }
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(engine.backups.isEmpty ? L("No backup yet") : String(format: L("Backups: %lld"), engine.backups.count)).headline()
+                    Text(LocalizedStringKey(engine.backups.isEmpty ? "Save one in FORScan before you change any setting, so you can undo it" : "You can undo a change with these"))
+                        .foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
                 }
-                if engine.files.isEmpty {
-                    VStack(alignment: .leading, spacing: 16) {
-                        WelcomeRow(icon: "key", title: "License keys", detail: "They let FORScan change your car's settings")
-                        WelcomeRow(icon: "externaldrive", title: "Backups", detail: "Copies of your car's settings. With one, you can undo a change")
-                        WelcomeRow(icon: "car", title: "Car profiles", detail: "What FORScan remembers about a car it connected to")
-                    }
-                    .panel()
-                } else {
-                    VStack(spacing: 0) { ForEach(engine.files, id: \.self) { Line(); row($0) }; Line() }
-                }
-                HStack(alignment: .firstTextBaseline, spacing: 16) {
-                    Text("Drop files anywhere on this window, or use Add Files").foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    Button("Open Folder") { engine.openFilesFolder() }.buttonStyle(TextButtonStyle()).fixedSize()
-                }
-                .font(.ui(12))
-            } side: {
-                BackupHelp().panel()
-                if let license = engine.licenseText {
-                    Card(title: "FORScan License") { Fact(title: "License", value: license.text, warn: license.warn) }
-                }
+                Spacer(minLength: 12)
+                if engine.backups.count > 1 { Button("Compare Backups…") { compareFirst = nil; comparing = true }.fixedSize() }
+                Button("Open Folder") { engine.openFilesFolder() }.fixedSize()
             }
+            if engine.backups.isEmpty { how.padding(.top, 4) } else { history }
+            let others = engine.files.filter { !Engine.isBackup($0) }
+            if !others.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Other files").font(.ui(13, .semibold)).accessibilityAddTraits(.isHeader)
+                    VStack(spacing: 0) { ForEach(others, id: \.self) { other($0) } }
+                }
+                .padding(.top, 8)
+            } else if engine.backups.isEmpty {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("What else you can keep here").font(.ui(13, .semibold)).accessibilityAddTraits(.isHeader)
+                    WelcomeRow(icon: "key", title: "License keys", detail: "They let FORScan change your car's settings")
+                    WelcomeRow(icon: "car", title: "Car profiles", detail: "What FORScan remembers about a car it connected to")
+                }
+                .padding(.top, 8)
+            }
+            if !engine.backups.isEmpty { Fold(title: "Save an As-Built backup") { how }.padding(.top, 8) }
+            Text("Drop files anywhere on this window, or use Add Files").font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
         }
         .sheet(isPresented: $comparing) { CompareSheet(backups: engine.backups, cars: engine.backupCars, first: compareFirst).themed(sheet: true) }
     }
 
-    private func row(_ url: URL) -> some View {
-        Button { engine.reveal(url) } label: {
+    private var how: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            RingPath(stops: BackupHelp.steps.map { ($0, nil) })
+            Text("It then shows up here. To undo a change, load it the same way and write it back").foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// The backups through time, the newest first, on one line.
+    private var history: some View {
+        let shown = showAll ? engine.backups : Array(engine.backups.prefix(Self.few))
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(shown.enumerated()), id: \.element) { i, url in
+                file(url) {
+                    HStack(alignment: .top, spacing: 14) {
+                        Circle().fill(Theme.ink).frame(width: 9, height: 9).padding(.top, 5)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: url.lastPathComponent).font(.ui(14, .semibold)).lineLimit(1).truncationMode(.middle)
+                            HStack(spacing: 6) {
+                                Text(modified(url))
+                                if let car = engine.backupCars[url.lastPathComponent] { Text(verbatim: "·").accessibilityHidden(true); Text(verbatim: "\u{2066}\(car)\u{2069}").lineLimit(1) }
+                            }
+                            .font(.ui(12)).foregroundStyle(Theme.dim)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 8).padding(.vertical, 9)
+                }
+                .overlay(alignment: .topLeading) {
+                    if i < shown.count - 1 {
+                        GeometryReader { g in Rectangle().fill(Theme.edgeOver).frame(width: 1.5, height: max(0, g.size.height - 17)).offset(x: 11.75, y: 27) }.allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
+            }
+            if engine.backups.count > Self.few {
+                Button { withAnimation(.plugd) { showAll.toggle() } } label: { Text(showAll ? L("Show fewer") : String(format: L("All %lld backups"), engine.backups.count)) }
+                    .buttonStyle(TextButtonStyle()).padding(.leading, 31).padding(.top, 8)
+            }
+        }
+        .padding(.horizontal, -8)
+    }
+
+    private func other(_ url: URL) -> some View {
+        file(url) {
             HStack(spacing: 10) {
                 Image(systemName: icon(url)).font(.system(size: 13)).foregroundStyle(Theme.soft).frame(width: 18)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: url.lastPathComponent).lineLimit(1).truncationMode(.middle)
-                    if let car = engine.backupCars[url.lastPathComponent] { Text(verbatim: "\u{2066}\(car)\u{2069}").font(.ui(12)).foregroundStyle(Theme.dim).lineLimit(1) }
-                }
+                Text(verbatim: url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 8)
                 Text(modified(url)).font(.ui(12)).foregroundStyle(Theme.dim).fixedSize()
             }
-            .padding(.horizontal, 8).padding(.vertical, 7).frame(minHeight: 40)
+            .padding(.horizontal, 8).frame(height: 34)
         }
+        .padding(.horizontal, -8)
+    }
+
+    /// What every file here can do.
+    private func file<Label: View>(_ url: URL, @ViewBuilder label: () -> Label) -> some View {
+        Button { engine.reveal(url) } label: { label() }
         .buttonStyle(RowButtonStyle())
         .help("Show in Finder")
         .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
@@ -1680,7 +1754,6 @@ struct FilesCard: View {
     }
 
     private func icon(_ url: URL) -> String {
-        if Engine.isBackup(url) { return "externaldrive" }
         switch url.pathExtension.lowercased() {
         case "key": return "key"
         case "csv": return OS.gaugeSymbol
@@ -1690,21 +1763,18 @@ struct FilesCard: View {
 
     private func modified(_ url: URL) -> String {
         let d = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()
-        return d.formatted(date: .abbreviated, time: .omitted)
+        return d.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: OS.westernDigits))
     }
 }
 
 struct BackupHelp: View {
-    var title = true
+    static let steps = ["Open FORScan and connect to the car",
+                        "Go to Configuration and programming, pick the module you will change (for example BCM), and start its As-Built format",
+                        "In the As-Built editor, click Save and choose the O: drive"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if title { Text("Save an As-Built backup").font(.ui(13, .semibold)) }
-            Steps(steps: [
-                "Open FORScan and connect to the car",
-                "Go to Configuration and programming, pick the module you will change (for example BCM), and start its As-Built format",
-                "In the As-Built editor, click Save and choose the O: drive",
-            ])
+            Steps(steps: Self.steps)
             Text("The backup then shows up under Files & backups. To undo a change, load it the same way and write it back")
                 .foregroundStyle(Theme.soft)
         }
@@ -1720,7 +1790,7 @@ struct BackupSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Label("No backup of your car's settings yet. Save one before you change anything", systemImage: "exclamationmark.triangle.fill")
                 .font(.ui(13, .semibold)).foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
-            BackupHelp(title: false)
+            BackupHelp()
             if engine.adapter?.lowBattery == true {
                 Label("Car battery is low. Put a charger on before you change any settings", systemImage: "bolt.fill")
                     .foregroundStyle(Theme.warn).fixedSize(horizontal: false, vertical: true)
