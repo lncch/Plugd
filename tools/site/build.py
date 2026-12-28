@@ -3,7 +3,7 @@
 Texts of the home page are in home.py, every other text in pages/."""
 import hashlib, os, re
 from home import HOME, FRAME
-from window import window
+from window import pieces, window
 from langs import LANGS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -119,7 +119,7 @@ def home(t, f, faq, lang):
   <p class="req">{t["sample"]}</p>
 </div></section>
 
-<section><div class="wrap side">
+<section><div class="wrap side flip">
   <div><h2 class="huge">{t["codes"]}</h2><p class="lead">{t["codes_p"]}</p>
   <dl class="codes">{"".join(f"<div><dt>{c}</dt><dd>{m}</dd></div>" for c, m in t["code_list"])}</dl></div>
   <figure>{img("codes", 1760, 1292, t["alt"][1])}</figure>
@@ -129,8 +129,11 @@ def home(t, f, faq, lang):
   <h2 class="huge">{t["how"]}</h2>
   <ol>{"".join(f"<li><div class='demo' aria-hidden='true'>{d}</div><h3>{a}</h3><p>{b}</p></li>" for (a, b), d in zip(t["steps"], demos))}</ol>
   <p class="req">{t["wine"]}</p>
-  <h3 class="more">{t["more"]}</h3>
-  <dl class="feats">{"".join(f"<div><dt>{a}</dt><dd>{b}</dd></div>" for a, b in t["feats"])}</dl>
+</div></section>
+
+<section class="box-of dark"><div class="wrap">
+  <h2 class="huge">{t["more"]}</h2>
+  <ul class="feats">{"".join(f"<li><div class='bit' aria-hidden='true'>{p}</div><h3>{a}</h3><p>{b}</p></li>" for (a, b), p in zip(t["feats"], pieces(lang)))}</ul>
 </div></section>
 
 {faq.strip()}

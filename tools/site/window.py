@@ -120,3 +120,20 @@ def window(lang, alt):
   {page("guide", guide)}
   {page("settings", settings)}
 </div></div>'''
+
+
+UNTIL = {"en": "Mar 14", "de": "14. März", "es": "14 mar", "fr": "14 mars", "pt": "14 de mar.", "ru": "14 мар.", "ar": "14 مارس"}
+
+
+def pieces(lang):
+    """Four small pieces of the app for "Also in the box", in the order of its texts: files, backups, license and updates, menu bar"""
+    w, _ = words(lang)
+    icon = lambda k: f'<svg viewBox="0 0 24 24"><path d="{ICONS[k]}"/></svg>'
+    file = lambda i, n, more="", cls="": f'<li{cls}>{icon(i)}<span><bdi>{n}</bdi>{more}</span></li>'
+    copy = lambda n, car, when, cls: file("backup", n, f"<small><bdi>{car}</bdi></small>", f' class="{cls}"').replace("</li>", f"<time><bdi>{when}</bdi></time></li>")
+    return (
+        f'<div class="pane drop"><p>{icon("files")}<bdi>O:</bdi></p><ul>{file("key", "FORScan-license.key", cls=" class=new")}{file("backup", "BCM-original.abt")}{file("live", "Plugd-drive.csv")}</ul></div>',
+        f'<div class="pane saves"><p>{w("Backups")}<b><i>{w("None yet")}</i><em>2</em></b></p><ul>{copy("BCM-original.abt", "Ford F-150 · 2021", "12:04", "one")}{copy("IPC-original.abt", "Ford F-150 · 2021", "12:06", "two")}</ul></div>',
+        f'<div class="pane fresh"><p>{w("License")}<b>{w("Until %@", UNTIL[lang])}</b></p><div><span><bdi>FORScan <i>2.3.72</i><em>2.3.73</em></bdi></span><b>{w("Update to %@", "2.3.73")}</b>{icon("check")}</div><div><span>Plugd</span>{icon("check")}</div></div>',
+        f'<div class="bar-menu"><p><svg class="mark" viewBox="0 0 22 14"><path d="M1.5 1.5h19l-3 11h-13zM6 4v2M8.5 4v2M11 4v2M13.5 4v2M16 4v2M7 8.5v2M9.5 8.5v2M12 8.5v2M15 8.5v2"/></svg><span>9:41</span></p>'
+        f'<ul><li>{w("%@ connected", "ELM327 v1.5").replace("ELM327 v1.5", "<bdi>ELM327 v1.5</bdi>")}</li><li>{w("Car battery %@", "12.6 V").replace("12.6 V", "<bdi>12.6 V</bdi>")}</li><li class="pick">{w("Open FORScan")}</li><li>{w("Check Engine Codes")}</li><li>{w("Open Plugd")}</li></ul></div>')

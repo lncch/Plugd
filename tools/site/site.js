@@ -73,9 +73,24 @@
         setTimeout(function () { e.target.style.transitionDelay = ''; }, 1500);
       });
     }, { rootMargin: '0px 0px -8% 0px' });
-    all('.home section:not(.story) :is(h2, .lead, .codes div, .side .shot, #live li, .how ol > li, .more, .feats div, details, .cta, .dial, #hold), .home section:not(.story) .wrap > .req').forEach(function (x) {
+    all('.home section:not(.story) :is(h2, .lead, .codes div, .side .shot, #live li, .how ol > li, .feats > li, details, .cta, .dial, #hold), .home section:not(.story) .wrap > .req').forEach(function (x) {
       if (x.getBoundingClientRect().top < innerHeight) return;
       x.classList.add('rise', 'wait'); rising.observe(x);
+    });
+  }
+
+  // The four pieces of the app play when they are reached, and again under the mouse. Without this they show how they end.
+  if (window.IntersectionObserver && !still.matches) {
+    var reached = new IntersectionObserver(function (list) {
+      list.forEach(function (e) { if (e.isIntersecting) { e.target.parentNode.classList.remove('hold'); reached.unobserve(e.target); } });
+    }, { threshold: .8 });
+    all('.feats > li').forEach(function (li) {
+      var began = 0;
+      li.classList.add('play', 'hold'); reached.observe($('.bit', li));
+      li.addEventListener('pointerenter', function (e) {
+        if (e.pointerType !== 'mouse' || li.classList.contains('hold') || Date.now() - began < 3000) return;
+        began = Date.now(); li.classList.remove('play'); void li.offsetWidth; li.classList.add('play');
+      });
     });
   }
 
@@ -150,6 +165,8 @@
         if (list.scrollWidth > list.clientWidth) list.scrollBy({ left: x.getBoundingClientRect().left - list.getBoundingClientRect().left - (list.clientWidth - x.offsetWidth) / 2, behavior: still.matches ? 'auto' : 'smooth' });
       });
     };
+    var row = menu[0].parentNode, now = $('[aria-selected=true]', row);   // the open page starts in the middle of the phone's menu
+    if (row.scrollWidth > row.clientWidth) row.scrollLeft += now.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - now.offsetWidth) / 2;
     menu.forEach(function (x, i) {
       x.addEventListener('keydown', function (e) {
         var rtl = document.dir === 'rtl' ? -1 : 1, by = { ArrowDown: 1, ArrowUp: -1, ArrowRight: rtl, ArrowLeft: -rtl }[e.key];
