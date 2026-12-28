@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Small line drawings for the pages that were only text, in the style of `Port`. Each one moves once when it appears, then rests.
 struct Drawing: View {
-    enum Kind: String, CaseIterable { case connect, missing, codes, key, backup, change, undo, safe, scan }
+    enum Kind: String, CaseIterable { case connect, missing, codes, key, backup, change, undo, safe, scan, history }
 
     let kind: Kind
     var width: CGFloat = 240
@@ -88,6 +88,11 @@ struct Drawing: View {
                 + [Stroke(path: line((92, 72), (118, 72)), tone: .good)]
                 + [Stroke(path: box(118, 50, 32, 44, 6)), Stroke(path: line((137, 60), (129, 73), (139, 73), (131, 85)), tone: .good, late: true), Stroke(path: line((150, 72), (166, 72)))]
                 + [Stroke(path: circle(184, 72, 18), tone: .faint), Stroke(path: line((176, 72), (182, 78), (193, 66)), tone: .good, late: true)]
+        case .history:
+            return car(8, 42) + [Stroke(path: line((146, 24), (146, 106)), tone: .faint)]
+                + [24, 51, 79, 106].enumerated().flatMap { i, y in
+                    [dot(146, CGFloat(y), [Tone.line, .good, .warn, .line][i], late: true), Stroke(path: line((160, CGFloat(y)), ([204, 190, 210, 196][i], CGFloat(y))), late: true)]
+                }
         case .scan:
             return car(60, 76) + [dot(147, 103, .warn, late: true), Stroke(path: line((147, 94), (147, 29), (136, 29)), tone: .faint, late: true),
                                   Stroke(path: box(28, 12, 108, 34, 8), late: true), dot(42, 29, .warn, late: true), Stroke(path: line((54, 24), (120, 24)), late: true), Stroke(path: line((54, 34), (96, 34)), tone: .faint, late: true)]

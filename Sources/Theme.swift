@@ -181,6 +181,42 @@ private struct RowFace: View {
     }
 }
 
+/// The buttons in the bar over a page: words and an icon with no box, so the page's main button stands out.
+struct BarButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { BarFace(configuration: configuration) }
+}
+
+private struct BarFace: View {
+    let configuration: ButtonStyleConfiguration
+    @State private var over = false
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 7), down = configuration.isPressed && enabled, over = over && enabled
+        configuration.label.lineLimit(1).font(.ui(13, .medium)).padding(.horizontal, 10).frame(height: 28)
+            .foregroundStyle(!enabled ? Theme.dim : over || down ? Theme.ink : Theme.soft)
+            .background(Theme.ink.opacity(down ? 0.13 : over ? 0.07 : 0), in: shape)
+            .contentShape(shape).contentShape(.focusEffect, shape)
+            .modifier(Feel(over: $over, down: down))
+    }
+}
+
+struct BarLabel: View {
+    let text: LocalizedStringKey, icon: String
+    var color: Color?
+    @Environment(\.isEnabled) private var enabled
+    init(_ text: LocalizedStringKey, icon: String, color: Color? = nil) { (self.text, self.icon, self.color) = (text, icon, color) }
+
+    var body: some View {
+        HStack(spacing: 7) {
+            if let color, enabled { mark.foregroundStyle(color) } else { mark }
+            Text(text)
+        }
+    }
+
+    private var mark: some View { Image(systemName: icon).font(.system(size: 9, weight: .bold)).accessibilityHidden(true) }
+}
+
 /// A box that can be clicked as a whole.
 struct BoxButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { BoxFace(configuration: configuration) }

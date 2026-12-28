@@ -62,22 +62,24 @@ extension Engine {
 
     /// Forgets a car: its name and code history. Backup files stay.
     func remove(_ c: Car) {
-        let place = cars.firstIndex { $0.id == c.id } ?? cars.count, history = codeHistory[c.id], picked = carID
+        let place = cars.firstIndex { $0.id == c.id } ?? cars.count, history = codeHistory[c.id], past = events, picked = carID
         defer {
             tell(Note(title: String(format: L("Removed: %@"), c.title), detail: L("Plugd forgets its name and code history. Its backup files stay. If you connect FORScan to this car again, it comes back"),
-                      action: (L("Undo"), { [weak self] in self?.bringBack(c, at: place, history: history, picked: picked) })))
+                      action: (L("Undo"), { [weak self] in self?.bringBack(c, at: place, history: history, events: past.filter { $0.car == c.id }, picked: picked) })))
         }
         removedCars.insert(c.id)
         cars.removeAll { $0.id == c.id }
         codeHistory[c.id] = nil
+        events.removeAll { $0.car == c.id }
         if carID == c.id { carID = cars.last?.id }
     }
 
-    private func bringBack(_ c: Car, at place: Int, history: [String: CodeSeen]?, picked: String?) {
+    private func bringBack(_ c: Car, at place: Int, history: [String: CodeSeen]?, events old: [Event], picked: String?) {
         removedCars.remove(c.id)
         guard !cars.contains(where: { $0.id == c.id }) else { return }
         cars.insert(c, at: min(place, cars.count))
         codeHistory[c.id] = history
+        events = (events + old).sorted { $0.date < $1.date }
         carID = picked
     }
 

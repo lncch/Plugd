@@ -355,6 +355,19 @@ figcaption { color: var(--dim); font-size: 14px; margin-top: 14px; }
 .w :is(.tools a, .b, .link, .fold, .menu-list button, .list button, .facts button, .topic button):active { transition-duration: 0s; }
 .w :is(.fold, .menu-list button:not([aria-selected=true]), .list button, .facts button, .topic button):active { background: #2C2C2C; }
 .w :is(.tools a, .b):active { background: #323232; box-shadow: inset 0 0 0 1px #4C4C4C; }
+/* The app's bar: words with an icon and no box. Only the page's main button is filled. */
+.w .tools :is(a, [data-do=record], [data-do=stop]) { display: inline-flex; align-items: center; gap: calc(var(--u) * 7); padding-inline: calc(var(--u) * 10); background: none; box-shadow: none; color: #A8A8A8; }
+.w .tools :is([data-do=record], [data-do=stop])[hidden] { display: none; }
+.w .tools :is([data-do=record], [data-do=stop])::before { content: ""; flex: none; width: calc(var(--u) * 8); height: calc(var(--u) * 8); background: currentColor; border-radius: 1.5px; }
+.w .tools [data-do=record]::before { background: #FF6B60; border-radius: 50%; }
+.w .tools .rec:not([hidden]) + [data-do=record]::before { border-radius: 1.5px; }
+.w .tools a::before { content: "\2197\FE0E"; font-size: 1.05em; line-height: 1; }
+@media (hover: hover) { .w .tools :is(a, [data-do=record], [data-do=stop]):hover { background: #1C1C1C; box-shadow: none; color: #F2F2F2; } }
+.w .tools :is(a, [data-do=record], [data-do=stop]):active { background: #323232; color: #F2F2F2; }
+.w .p-home .tools a { background: #F2F2F2; color: #0C0C0C; padding-inline: calc(var(--u) * 12); }
+.w .p-home .tools a::before { display: none; }
+@media (hover: hover) { .w .p-home .tools a:hover { background: #D8D8D8; color: #0C0C0C; } }
+.w .p-home .tools a:active { background: #C2C2C2; color: #0C0C0C; }
 .w .b.white:active { background: #C2C2C2; box-shadow: none; }
 .w .link.link:active { color: #8A8A8A; }
 .w input:checked::after { background: #141414; transform: translateX(calc(var(--u) * 14)); }
@@ -629,7 +642,9 @@ ol.rows li::before { content: counter(s); position: absolute; inset-inline-start
   .w .menu-list { flex-direction: row; margin: 0; padding: calc(var(--u) * 8) calc(var(--u) * 14); overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, #000 calc(var(--u) * 14) calc(100% - var(--u) * 14), transparent); }
   .w .menu-list button { height: calc(var(--u) * 38); }
   .w .menu-list button:nth-child(5) { margin: 0; }
-  .w .tools { padding-inline: calc(var(--u) * 16) calc(var(--u) * 12); }
+  .w .tools { padding-inline: calc(var(--u) * 16) calc(var(--u) * 12); gap: calc(var(--u) * 4); }
+  .w .tools b { white-space: nowrap; }
+  .w .tools :is([data-do=record], [data-do=stop]) { padding-inline: calc(var(--u) * 7); }
   .w .b { padding: calc(var(--u) * 7) calc(var(--u) * 13); }
   .w .body { --u: calc(100cqw / 360); padding: calc(var(--u) * 20) calc(var(--u) * 16); }
   .w .picks { grid-template-columns: repeat(2, minmax(0, 1fr)); }

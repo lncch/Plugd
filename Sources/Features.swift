@@ -85,6 +85,7 @@ extension Engine {
         guard self.port == port else { return }   // the adapter changed while it answered
         adapter = info
         noAnswer = info == nil && !Self.isWiFi(port)
+        if let info, info.lowBattery, info.inCar { note(Event.battery, car: carID, volts: info.volts) }
         say(info.map { "Adapter: \($0.version), battery \($0.volts ?? "?")\(ELM.speed(port).map { ", speed \($0)" } ?? "")" } ?? "Adapter at \(port) did not answer (\(ELM.failure))")
     }
 
@@ -121,6 +122,7 @@ extension Engine {
         case .ok(let s, let p):
             let all = s + p.filter { !s.contains($0) }
             if !all.isEmpty { codeHistory[car ?? ""] = Self.mergeHistory(codeHistory[car ?? ""] ?? [:], codes: all, now: Date()) }
+            note(all.isEmpty ? Event.clean : Event.codes, car: car, codes: all, volts: adapter?.volts)
             say("Engine codes: \(s.isEmpty ? "none stored" : s.joined(separator: ", "))\(p.isEmpty ? "" : ", pending \(p.joined(separator: ", "))")")
         case .failed(let m): say("Code check: \(m)")
         case .checking: break
@@ -236,6 +238,8 @@ extension Engine {
         portHeld = held
         guard canUseAdapter else { return }
         serialBusy = true
+        var had: [String] = []
+        if case .ok(let s, let p) = codes { had = s + p.filter { !s.contains($0) } }
         codes = .checking
         let error = await Task.detached { ELM.clearCodes(port) }.value
         serialBusy = false
@@ -245,6 +249,7 @@ extension Engine {
         if let error {
             codes = .failed(error)
         } else {
+            note(Event.cleared, car: codesCar, codes: had)
             await checkCodes()
             // The re-read didn't start (another program took the port): don't leave "Talking to the car…" up.
             if codes == .checking { codes = nil }

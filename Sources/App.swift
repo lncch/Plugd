@@ -64,7 +64,7 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sendingSelfTest() + Engine.lastCrashSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Trail.selfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest() + Engine.carsSelfTest()
+            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sendingSelfTest() + Engine.lastCrashSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Trail.selfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.eventsSelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest() + Engine.carsSelfTest()
             if !Engine.remindBackup(backups: 0, on: true, reminded: false) || Engine.remindBackup(backups: 1, on: true, reminded: false)
                 || Engine.remindBackup(backups: 0, on: false, reminded: false) || Engine.remindBackup(backups: 0, on: true, reminded: true) { fails.append("remindBackup") }
             if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400, 2_000_000, 500_000] { fails.append("baudOrder default") }
@@ -601,7 +601,7 @@ struct ContentView: View {
                     .frame(width: (slim ? Self.sideSlim : Self.sideOpen) - 44, alignment: .leading).clipped().padding(12).boxed()
             }
             .buttonStyle(BoxButtonStyle()).padding(.bottom, 12)
-            ForEach([Page.home, .codes, .dashboard, .files]) { item($0) }
+            ForEach([Page.home, .codes, .dashboard, .history, .files]) { item($0) }
             Spacer(minLength: 12)
             ForEach([Page.guide, .settings]) { item($0) }
             HStack(spacing: 2) {
@@ -715,6 +715,7 @@ struct ContentView: View {
                     case .home: HomePage(page: $page)
                     case .dashboard: DashboardPage()
                     case .codes: CodesCard()
+                    case .history: HistoryPage()
                     case .files: FilesCard()
                     case .guide: PageFrame(.guide, most: 920) { GuidePage() }
                     case .settings: PageFrame(.settings, narrow: true) { SettingsPage() }
@@ -754,7 +755,7 @@ struct ContentView: View {
 }
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, codes, dashboard, files, guide, settings   // also the order of ⌘1 to ⌘6
+    case home, codes, dashboard, history, files, guide, settings   // also the order of ⌘1 to ⌘7
     var id: Self { self }
 
     var title: String {
@@ -762,6 +763,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .home: "My car"
         case .dashboard: "Live readings"
         case .codes: "Engine codes"
+        case .history: "History"
         case .files: "Files & backups"
         case .guide: "How to use"
         case .settings: "Settings"
@@ -773,6 +775,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .home: "car"
         case .dashboard: OS.gaugeSymbol
         case .codes: OS.engineSymbol
+        case .history: "clock.arrow.circlepath"
         case .files: "folder"
         case .guide: "book"
         case .settings: "slider.horizontal.3"
@@ -804,10 +807,10 @@ struct PageFrame<Actions: View, Content: View>: View {
                 if sidebarHidden { SidebarButton().padding(.trailing, 6) }
                 Text(LocalizedStringKey(page.title)).font(.ui(13, .semibold)).lineLimit(1).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 16)
-                HStack(spacing: 8) { actions }.fixedSize()
-                if Actions.self != EmptyView.self { Rectangle().fill(Theme.line).frame(width: 1, height: 16).padding(.horizontal, 4) }
+                HStack(spacing: 4) { actions }.fixedSize()
                 ForscanButton(main: page == .home && (engine.stage == .ready || engine.stage == .busy)).fixedSize()
             }
+            .buttonStyle(BarButtonStyle())
             .padding(.leading, 36).padding(.trailing, 12).frame(height: Theme.bar)
             Line()
             if paused {
@@ -843,16 +846,17 @@ struct ForscanButton: View {
 
     var body: some View {
         if engine.running {
-            Button("Quit FORScan") { Task { await engine.quitForscan() } }.disabled(engine.busy)
+            Button { Task { await engine.quitForscan() } } label: { BarLabel("Quit FORScan", icon: "xmark") }.disabled(engine.busy)
         } else {
             Group {
-                if main { open.buttonStyle(BrandButtonStyle()) } else { open }
+                if main { Button("Open FORScan") { open() }.buttonStyle(BrandButtonStyle()) }
+                else { Button { open() } label: { BarLabel("Open FORScan", icon: "arrow.up.right") } }
             }
             .disabled(engine.busy || engine.serialBusy && engine.liveTask == nil)
         }
     }
 
-    private var open: some View { Button("Open FORScan") { engine.openForscanOrRemind() } }
+    private func open() { engine.openForscanOrRemind() }
 }
 
 /// The car at the top of the sidebar. A click shows the other cars, and the name to change.
@@ -1344,9 +1348,11 @@ struct CodesCard: View {
     private var forget: some View {
         Button("Forget Code History") {
             let old = engine.codeHistory
+            let past = engine.events
             engine.codeHistory = [:]
+            engine.events.removeAll { $0.kind != Event.battery }
             engine.tell(Note(title: L("Code history forgotten"), detail: L("Plugd forgets which codes it read before, for every car. This does not change anything in the car"),
-                             action: (L("Undo"), { engine.codeHistory = old })))
+                             action: (L("Undo"), { engine.codeHistory = old; engine.events = past })))
         }
         .buttonStyle(TextButtonStyle())
     }
@@ -1625,7 +1631,7 @@ private struct FreezeView: View {
                         Text(L(pid.unit)).font(.ui(13)).foregroundStyle(Theme.dim)
                     }
                     .environment(\.layoutDirection, .leftToRight)
-                    Text(LocalizedStringKey(pid.name)).font(.ui(13)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(verbatim: pid.title).font(.ui(13)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.8)
                 }
                 .accessibilityElement(children: .combine)
             }

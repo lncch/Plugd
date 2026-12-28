@@ -100,10 +100,15 @@ final class Engine: ObservableObject {
         .flatMap { try? JSONDecoder().decode([String: [String: CodeSeen]].self, from: $0) } ?? [:] {
         didSet { UserDefaults.standard.set(try? JSONEncoder().encode(codeHistory), forKey: "codeHistory") }
     }
+    /// What the History page shows beside the backups and recordings.
+    @Published var events = Engine.savedEvents(UserDefaults.standard.data(forKey: "events")) {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(events), forKey: "events") }
+    }
     /// Dashboard recording: CSV rows since the start time.
     @Published var recordingSince: Date?
     var recordRows: [String] = []
-    /// Backup file name → the car FORScan was connected to when it was saved, e.g. "Ford Mondeo · VIN …23456".
+    var recordPIDs: [ELM.PID] = []
+    /// Backup or recording file name → the car it is from, e.g. "Ford Mondeo · VIN …23456".
     @Published var backupCars = UserDefaults.standard.dictionary(forKey: "backupCars") as? [String: String] ?? [:] {
         didSet { UserDefaults.standard.set(backupCars, forKey: "backupCars") }
     }
@@ -132,6 +137,11 @@ final class Engine: ObservableObject {
     /// Dashboard: the readings, the PIDs the car supports, and the reading loop.
     let readings = Readings()
     @Published var liveSupported: [UInt8]?
+    /// The readings the owner chose for Live readings; nil means the usual ones.
+    @Published var livePicked = (UserDefaults.standard.array(forKey: "livePicked") as? [Int]).map({ Set($0.compactMap(UInt8.init(exactly:))) }) {
+        didSet { UserDefaults.standard.set(livePicked?.map(Int.init).sorted(), forKey: "livePicked") }
+    }
+    var livePIDs: [ELM.PID] { ELM.shown(liveSupported, picked: livePicked) }
     @Published var liveError: String?
     @Published var starNote: StarNote?
     var liveTask: Task<Void, Never>?

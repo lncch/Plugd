@@ -566,6 +566,83 @@ extension ELM {
         PID(id: 0x31, name: "Since codes cleared", unit: "km", bytes: 2) { $0[0] * 256 + $0[1] },
     ]
 
+    /// Everything else in the standard that is one number. Formulas: en.wikipedia.org/wiki/OBD-II_PIDs.
+    static let more: [PID] = {
+        let percent = { @Sendable (b: [Double]) in b[0] * 100 / 255 }, trim = { @Sendable (b: [Double]) in (b[0] - 128) * 100 / 128 }
+        let word = { @Sendable (b: [Double]) in b[0] * 256 + b[1] }, torque = { @Sendable (b: [Double]) in b[0] - 125 }
+        let signed = { @Sendable (b: [Double]) in Double(Int16(truncatingIfNeeded: Int(b[0] * 256 + b[1]))) }
+        let lambda = { @Sendable (b: [Double]) in (b[0] * 256 + b[1]) * 2 / 65536 }, hot = { @Sendable (b: [Double]) in (b[0] * 256 + b[1]) / 10 - 40 }
+        // Newer cars: the first byte says which sensors there are.
+        let first = { @Sendable (b: [Double]) in Int(b[0]) & 1 == 1 ? b[1] - 40 : .nan }
+        return [
+            PID(id: 0x43, name: "Absolute load", unit: "%", bytes: 2) { word($0) * 100 / 255 },
+            PID(id: 0x0E, name: "Ignition timing", unit: "°") { $0[0] / 2 - 64 },
+            PID(id: 0x5D, name: "Injection timing", unit: "°", bytes: 2) { word($0) / 128 - 210 },
+            PID(id: 0x62, name: "Torque now", unit: "%", value: torque),
+            PID(id: 0x61, name: "Torque asked for", unit: "%", value: torque),
+            PID(id: 0x8E, name: "Friction torque", unit: "%", value: torque),
+            PID(id: 0x63, name: "Reference torque", unit: "N·m", bytes: 2, value: word),
+            PID(id: 0x67, name: "Coolant, sensor 1", unit: "°C", bytes: 2, value: first),
+            PID(id: 0x0A, name: "Fuel pressure", unit: "kPa") { $0[0] * 3 },
+            PID(id: 0x23, name: "Fuel rail pressure", unit: "kPa", bytes: 2) { word($0) * 10 },
+            PID(id: 0x22, name: "Fuel rail pressure, relative", unit: "kPa", bytes: 2) { word($0) * 0.079 },
+            PID(id: 0x59, name: "Fuel rail pressure, absolute", unit: "kPa", bytes: 2) { word($0) * 10 },
+            PID(id: 0x08, name: "Short fuel trim, bank 2", unit: "%", value: trim),
+            PID(id: 0x09, name: "Long fuel trim, bank 2", unit: "%", value: trim),
+            PID(id: 0x44, name: "Target mixture", unit: "λ", bytes: 2, value: lambda),
+            PID(id: 0x52, name: "Ethanol in fuel", unit: "%", value: percent),
+            PID(id: 0x2E, name: "Fuel vapor valve", unit: "%", value: percent),
+            PID(id: 0x32, name: "Fuel vapor pressure", unit: "Pa", bytes: 2) { signed($0) / 4 },
+            PID(id: 0x53, name: "Vapor pressure, absolute", unit: "kPa", bytes: 2) { word($0) / 200 },
+            PID(id: 0x54, name: "Vapor pressure, wide range", unit: "Pa", bytes: 2, value: signed),
+            PID(id: 0x33, name: "Air pressure outside", unit: "kPa") { $0[0] },
+            PID(id: 0x66, name: "Air flow, sensor 1", unit: "g/s", bytes: 3) { Int($0[0]) & 1 == 1 ? ($0[1] * 256 + $0[2]) / 32 : .nan },
+            PID(id: 0x68, name: "Intake air, sensor 1", unit: "°C", bytes: 2, value: first),
+            PID(id: 0x49, name: "Accelerator pedal", unit: "%", value: percent),
+            PID(id: 0x4A, name: "Second pedal sensor", unit: "%", value: percent),
+            PID(id: 0x4B, name: "Third pedal sensor", unit: "%", value: percent),
+            PID(id: 0x5A, name: "Relative pedal", unit: "%", value: percent),
+            PID(id: 0x4C, name: "Throttle target", unit: "%", value: percent),
+            PID(id: 0x45, name: "Relative throttle", unit: "%", value: percent),
+            PID(id: 0x47, name: "Second throttle sensor", unit: "%", value: percent),
+            PID(id: 0x48, name: "Third throttle sensor", unit: "%", value: percent),
+        ] + (0..<8).map { n in PID(id: 0x24 + n, name: "Mixture, sensor \(n + 1)", unit: "λ", bytes: 2, value: lambda) }
+          + (0..<8).map { n in PID(id: 0x34 + n, name: "Mixture, sensor \(n + 1)", unit: "λ", bytes: 2, value: lambda) }
+          + (0..<8).map { n in PID(id: 0x14 + n, name: "Oxygen sensor \(n + 1)", unit: "V") { $0[0] / 200 } } + [
+            PID(id: 0x55, name: "Rear short trim, bank 1", unit: "%", value: trim),
+            PID(id: 0x56, name: "Rear long trim, bank 1", unit: "%", value: trim),
+            PID(id: 0x57, name: "Rear short trim, bank 2", unit: "%", value: trim),
+            PID(id: 0x58, name: "Rear long trim, bank 2", unit: "%", value: trim),
+            PID(id: 0x3C, name: "Catalyst temp, bank 1", unit: "°C", bytes: 2, value: hot),
+            PID(id: 0x3D, name: "Catalyst temp, bank 2", unit: "°C", bytes: 2, value: hot),
+            PID(id: 0x3E, name: "Rear catalyst temp, bank 1", unit: "°C", bytes: 2, value: hot),
+            PID(id: 0x3F, name: "Rear catalyst temp, bank 2", unit: "°C", bytes: 2, value: hot),
+            PID(id: 0x2C, name: "EGR valve", unit: "%", value: percent),
+            PID(id: 0x2D, name: "EGR error", unit: "%", value: trim),
+            PID(id: 0xA6, name: "Odometer", unit: "km", bytes: 4) { ($0[0] * 16_777_216 + $0[1] * 65536 + $0[2] * 256 + $0[3]) / 10 },
+            PID(id: 0x5B, name: "Hybrid battery", unit: "%", value: percent),
+            PID(id: 0x30, name: "Warm-ups since cleared", unit: "") { $0[0] },
+            PID(id: 0x4E, name: "Time since cleared", unit: "min", bytes: 2, value: word),
+            PID(id: 0x21, name: "Distance with warning light", unit: "km", bytes: 2, value: word),
+            PID(id: 0x4D, name: "Time with warning light", unit: "min", bytes: 2, value: word),
+        ]
+    }()
+
+    /// What Plugd can read of what the car supports. A car that gives a sensor twice (volts, current) shows it once.
+    static func known(_ ids: [UInt8]?) -> [PID] {
+        var names = Set<String>()
+        return (pids + more).filter { (ids?.contains($0.id) ?? true) && names.insert($0.name).inserted }
+    }
+
+    /// The readings on the page: the owner's choice, else the usual ones, else whatever this car has.
+    static func shown(_ ids: [UInt8]?, picked: Set<UInt8>?) -> [PID] {
+        let all = known(ids)
+        for want in [picked, Set(pids.map(\.id))] {
+            if let want, case let p = all.filter({ want.contains($0.id) }), !p.isEmpty { return p }
+        }
+        return all
+    }
+
     /// The data bytes of a "41 <pid> …" reply, or nil. The first module that answers wins.
     static func mode01Data(_ text: String, pid: UInt8) -> [UInt8]? { data(text, after: [0x41, pid]) }
 
@@ -615,7 +692,8 @@ extension ELM {
 
     func value(of pid: PID) -> Double? {
         guard let b = Self.mode01Data(send(String(format: "01%02X", pid.id)), pid: pid.id), b.count >= pid.bytes else { return nil }
-        return pid.value(b.map(Double.init))
+        let v = pid.value(b.map(Double.init))
+        return v.isNaN ? nil : v
     }
 
     static func liveSelfTest() -> [String] {
@@ -627,6 +705,16 @@ extension ELM {
         if joinedMask("NO DATA", pid: 0) != nil { fails.append("joinedMask NO DATA") }
         let rpm = pids.first { $0.id == 0x0C }!
         if let b = mode01Data("SEARCHING...\n41 0C 1A F8\n41 0C 00 00", pid: 0x0C), rpm.value(b.map(Double.init)) != 1726 { fails.append("rpm") }
+        let all = pids + more, value = { (id: UInt8, b: [Double]) in all.first { $0.id == id }!.value(b) }
+        if Set(all.map(\.id)).count != all.count || Set(known(nil).map { $0.name + $0.unit }).count != known(nil).count { fails.append("a reading is listed twice") }
+        for p in all where !p.value(Array(repeating: 1, count: p.bytes)).isFinite { fails.append("reading \(p.name) needs more bytes than it says") }
+        for (id, b, want) in [(0x0E, [148], 10), (0x3C, [0x11, 0x94], 410), (0x32, [0xFF, 0xFC], -1), (0x44, [0x80, 0], 1), (0x62, [165], 40), (0x23, [0x0D, 0xAC], 35000),
+                              (0xA6, [0, 0x12, 0xD6, 0x87], 123456.7), (0x67, [1, 130], 90), (0x14, [90], 0.45)] as [(UInt8, [Double], Double)] where abs(value(id, b) - want) > 0.001 { fails.append("reading \(id): \(value(id, b))") }
+        if !value(0x67, [2, 130]).isNaN { fails.append("a sensor the car does not have") }
+        if shown(nil, picked: nil).count != 17 || shown([0x0C, 0x0E], picked: [0x0E]).map(\.id) != [0x0E] || shown([0x0C, 0x0E], picked: [0x44]).map(\.id) != [0x0C] || shown([0x0E], picked: nil).map(\.id) != [0x0E]
+            || known([0x34, 0x24]).map(\.id) != [0x24] { fails.append("shown readings") }
+        let grouped = PIDGroup.all.flatMap { g in all.filter { g.ids.contains($0.id) } }
+        if grouped.count != all.count { fails.append("reading groups: \(all.filter { p in !grouped.contains { $0.id == p.id } }.map(\.name))") }
         if mode01Data("NO DATA", pid: 0x0C) != nil { fails.append("NO DATA parsed") }
         if let b = data("42 0C 00 1A F8", after: [0x42, 0x0C, 0x00]), rpm.value(b.map(Double.init)) != 1726 { fails.append("freeze rpm") }
         if data("42 0C 00 1A F8", after: [0x42, 0x0C, 0x00]) == nil { fails.append("freeze rpm missing") }

@@ -17,10 +17,10 @@ extension Engine {
                 if Task.isCancelled { return nil }
                 guard let ids = e.supported() else { return Task.isCancelled ? nil : ELM.noCar }
                 if Task.isCancelled { return nil }
-                let pids = ELM.pids.filter { ids.contains($0.id) }
-                guard !pids.isEmpty else { return "No supported readings found" }
+                let known = ELM.known(ids)
+                guard !known.isEmpty else { return "No supported readings found" }
                 await MainActor.run {
-                    self.liveSupported = pids.map(\.id)
+                    self.liveSupported = known.map(\.id)
                     if self.codes == .failed(ELM.noCar) { self.codes = nil }   // it answers now
                 }
                 let vin = e.vin()
@@ -28,6 +28,7 @@ extension Engine {
                 var misses = 0
                 while !Task.isCancelled {
                     var got = false
+                    let pids = await MainActor.run { self.nextPass() }   // the owner can change the choice at any time
                     // The whole window updates with every change, so readings go to the screen at most 10 times a second.
                     var fresh: [UInt8: Double] = [:]
                     var shown = Date()
@@ -59,6 +60,16 @@ extension Engine {
         }
     }
 
+    /// The readings to ask for now. One that was taken off the page keeps no old value.
+    private func nextPass() -> [ELM.PID] {
+        let pids = livePIDs, ids = Set(pids.map(\.id))
+        if !ids.isSuperset(of: readings.live.keys) {
+            readings.history = readings.history.filter { ids.contains($0.key) }
+            readings.live = readings.live.filter { ids.contains($0.key) }
+        }
+        return pids
+    }
+
     func stopLive() async {
         guard let task = liveTask else { return }
         task.cancel()
@@ -74,24 +85,26 @@ extension Engine {
 
     func startRecording() {
         recordRows = []
+        recordPIDs = livePIDs
         recordingSince = Date()
     }
 
     /// One CSV row after each pass over the readings.
     func recordRow() {
-        guard let since = recordingSince, let ids = liveSupported else { return }
-        recordRows.append(Self.csvRow(Date().timeIntervalSince(since), ids.map { readings.live[$0] }))
+        guard let since = recordingSince else { return }
+        recordRows.append(Self.csvRow(Date().timeIntervalSince(since), recordPIDs.map { readings.live[$0.id] }, digits: recordPIDs.map(\.digits)))
     }
 
     /// Saves the recording into the files folder and shows it in Finder.
     func stopRecording(reveal: Bool = true) {
         guard let since = recordingSince else { return }
         recordingSince = nil
-        guard let ids = liveSupported, !recordRows.isEmpty else { return }
+        guard !recordRows.isEmpty else { return }
         let url = filesDir.appendingPathComponent("Dashboard \(Self.isoFormatter("yyyy-MM-dd HH.mm.ss").string(from: since)).csv")
         do {
             try FileManager.default.createDirectory(at: filesDir, withIntermediateDirectories: true)
-            try Self.csv(ids, recordRows).write(to: url, atomically: true, encoding: .utf8)
+            try Self.csv(recordPIDs.map(\.id), recordRows).write(to: url, atomically: true, encoding: .utf8)
+            if !car.id.isEmpty { backupCars[url.lastPathComponent] = car.id }
             say("Saved \(recordRows.count) readings to \(url.lastPathComponent)")
             refreshFiles()
             if reveal { tell(L("Recording saved"), action: (L("Show in Finder"), { [weak self] in self?.reveal(url) })) }
@@ -105,18 +118,19 @@ extension Engine {
 
     /// A byte order mark first, so Excel reads °C right.
     nonisolated static func csv(_ ids: [UInt8], _ rows: [String]) -> String {
-        let names = ids.compactMap { id in ELM.pids.first { $0.id == id }.map { "\($0.name) (\($0.unit))" } }
+        let names = ids.compactMap { id in (ELM.pids + ELM.more).first { $0.id == id }.map { "\($0.name) (\($0.unit))" } }
         return "\u{FEFF}" + ([(["Seconds"] + names).joined(separator: ",")] + rows).joined(separator: "\n") + "\n"
     }
 
-    nonisolated static func csvRow(_ seconds: Double, _ values: [Double?]) -> String {
-        ([String(format: "%.1f", seconds)] + values.map { $0.map { String(format: "%.1f", $0) } ?? "" }).joined(separator: ",")
+    nonisolated static func csvRow(_ seconds: Double, _ values: [Double?], digits: [Int] = []) -> String {
+        ([String(format: "%.1f", seconds)] + values.enumerated().map { i, v in v.map { String(format: "%.\(i < digits.count ? max(1, digits[i]) : 1)f", $0) } ?? "" }).joined(separator: ",")
     }
 }
 
 struct DashboardPage: View {
     @EnvironmentObject var engine: Engine
     @State private var stopped = false
+    @State private var choosing = false
 
     var body: some View {
         PageFrame(.dashboard, most: 1680) { actions } content: {
@@ -129,9 +143,16 @@ struct DashboardPage: View {
                     Text("Finding the car… up to 15 seconds").foregroundStyle(Theme.soft)
                 }
             }
-            Traces(readings: engine.readings, ids: engine.liveSupported ?? [])
+            HStack(alignment: .firstTextBaseline, spacing: 16) {
+                Text(String(format: L("%lld of %lld readings"), engine.livePIDs.count, ELM.known(engine.liveSupported).count)).foregroundStyle(Theme.dim).lineLimit(1)
+                Button("Choose readings") { choosing = true }.buttonStyle(TextButtonStyle())
+                    .disabled(engine.recordingSince != nil).help("Fewer readings update faster")
+                    .popover(isPresented: $choosing, arrowEdge: .bottom) { ReadingPicker().environmentObject(engine) }
+            }
+            .padding(.bottom, -8)
+            Traces(readings: engine.readings, pids: engine.livePIDs)
             if engine.liveSupported != nil {
-                Text("Only the readings your car reports are shown. Oil life and the odometer need Ford-only requests; they come later")
+                Text("Only the readings your car reports are shown")
                     .font(.ui(13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -151,13 +172,13 @@ struct DashboardPage: View {
                         Text(since, style: .timer).font(.ui(15).monospacedDigit()).environment(\.locale, OS.westernDigits)
                     }
                     .fixedSize()
-                    Button("Stop Recording") { engine.stopRecording() }
+                    Button { engine.stopRecording() } label: { BarLabel("Stop Recording", icon: "stop.fill", color: Theme.bad) }
                 } else {
-                    Button("Record") { engine.startRecording() }
+                    Button { engine.startRecording() } label: { BarLabel("Record", icon: "circle.fill", color: Theme.bad) }
                         .help("Saves every reading to a CSV file you can open in Numbers or Excel")
                 }
             }
-            Button("Stop") { stopped = true; Task { await engine.stopLive() } }
+            Button { stopped = true; Task { await engine.stopLive() } } label: { BarLabel("Stop", icon: "stop.fill") }
         } else {
             Button("Start") { stopped = false; engine.startLive() }
                 .buttonStyle(BrandButtonStyle())
@@ -174,15 +195,73 @@ struct DashboardPage: View {
     }
 }
 
+/// The parts of the list to choose from.
+struct PIDGroup {
+    let title: String
+    let ids: Set<UInt8>
+    static let all = [
+        PIDGroup(title: "Engine", ids: [0x0C, 0x05, 0x04, 0x5C, 0x1F, 0x43, 0x0E, 0x5D, 0x62, 0x61, 0x8E, 0x63, 0x67]),
+        PIDGroup(title: "Fuel", ids: [0x2F, 0x5E, 0x06, 0x07, 0x0A, 0x23, 0x22, 0x59, 0x08, 0x09, 0x44, 0x52, 0x2E, 0x32, 0x53, 0x54]),
+        PIDGroup(title: "Air", ids: [0x11, 0x0F, 0x0B, 0x10, 0x33, 0x66, 0x68, 0x49, 0x4A, 0x4B, 0x5A, 0x4C, 0x45, 0x47, 0x48]),
+        PIDGroup(title: "Exhaust", ids: Set(0x14...0x1B).union(0x24...0x2B).union(0x34...0x3F).union(0x55...0x58).union([0x2C, 0x2D])),
+        PIDGroup(title: "Car", ids: [0x0D, 0x42, 0x46, 0x31, 0xA6, 0x5B, 0x30, 0x4E, 0x21, 0x4D]),
+    ]
+}
+
+/// Which readings are on the page. Once the car has answered, only what it reports is listed.
+private struct ReadingPicker: View {
+    @EnvironmentObject var engine: Engine
+
+    var body: some View {
+        let all = ELM.known(engine.liveSupported), shown = Set(engine.livePIDs.map(\.id))
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Fewer readings update faster").foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 16) {
+                    Button("Show all") { engine.livePicked = Set(all.map(\.id)) }.disabled(shown.count == all.count)
+                    Button("Show the usual ones") { engine.livePicked = nil }.disabled(engine.livePicked == nil)
+                }
+                .buttonStyle(TextButtonStyle())
+            }
+            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 12)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(PIDGroup.all, id: \.title) { group in
+                        let mine = all.filter { group.ids.contains($0.id) }
+                        if !mine.isEmpty {
+                            Text(LocalizedStringKey(group.title)).font(.ui(12)).foregroundStyle(Theme.dim).padding(.horizontal, 8).padding(.top, 12).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
+                            ForEach(mine, id: \.id) { row($0, on: shown.contains($0.id), only: shown.count == 1) }
+                        }
+                    }
+                }
+                .padding(.horizontal, 8).padding(.bottom, 12)
+            }
+        }
+        .frame(width: 320, height: 440).themed(sheet: true)
+    }
+
+    private func row(_ pid: ELM.PID, on: Bool, only: Bool) -> some View {
+        Button { engine.livePicked = Set(engine.livePIDs.map(\.id)).union(engine.livePicked ?? []).symmetricDifference([pid.id]) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).frame(width: 14).opacity(on ? 1 : 0)
+                Text(verbatim: pid.title).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 8)
+                Text(L(pid.unit)).foregroundStyle(Theme.dim)
+            }
+            .padding(.horizontal, 8).frame(height: 30)
+        }
+        .buttonStyle(RowButtonStyle(quiet: on ? Theme.ink : Theme.soft)).disabled(on && only).accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
 /// One line per reading: the number now, and how it moved in the last minute.
 private struct Traces: View {
     @ObservedObject var readings: Readings
-    let ids: [UInt8]
+    let pids: [ELM.PID]
     @Environment(\.room) private var room
 
     var body: some View {
-        // Before the car answers, every reading Plugd knows waits with a dash.
-        let all = ids.isEmpty ? ELM.pids : ELM.pids.filter { ids.contains($0.id) }
+        let all = pids   // before the car answers, they wait with a dash
         if all.count > 5 {   // two columns, so most cars' readings fit on one screen
             let half = (all.count + 1) / 2
             HStack(alignment: .top, spacing: room.double ? 48 : 28) { column(all.prefix(half)); column(all.dropFirst(half)) }
@@ -220,11 +299,12 @@ private struct TraceRow: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(LocalizedStringKey(pid.name)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(verbatim: pid.title).foregroundStyle(Theme.soft).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text(verbatim: value.map { "\u{2066}\(pid.format($0))\u{2069}" } ?? "–").font(.system(size: 24, weight: .semibold).monospacedDigit())
-                        Text(L(pid.unit)).foregroundStyle(Theme.dim)
+                        if !pid.unit.isEmpty { Text(L(pid.unit)).foregroundStyle(Theme.dim) }
                     }
+                    .lineLimit(1).minimumScaleFactor(0.6)
                     .environment(\.layoutDirection, .leftToRight)
                     if !room.short { Text(verbatim: range).font(.ui(13).monospacedDigit()).foregroundStyle(Theme.dim) }
                 }
@@ -234,7 +314,7 @@ private struct TraceRow: View {
             .padding(.vertical, room.short ? 7 : 6)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(LocalizedStringKey(pid.name)))
+        .accessibilityLabel(Text(verbatim: pid.title))
         .accessibilityValue(Text(verbatim: value.map { "\(pid.format($0)) \(L(pid.unit))" } ?? "–"))
     }
 
@@ -257,6 +337,8 @@ enum Trace {
         switch unit {
         case "rpm": 1000
         case "V": 1
+        case "λ": 0.2
+        case "Pa": 200
         case "g/s", "L/h": 4
         case "°C": 10
         default: 20
@@ -392,7 +474,12 @@ enum DashboardTests {
 }
 
 extension ELM.PID {
-    func format(_ v: Double) -> String {
-        unit == "V" ? String(format: "%.1f", v) : String(format: "%.0f", v)
+    var digits: Int { unit == "λ" || name.hasPrefix("Oxygen") ? 2 : unit == "V" ? 1 : 0 }
+    func format(_ v: Double) -> String { String(format: "%.\(digits)f", v) }
+
+    /// The name in the owner's language. A number at the end is left out of the text to translate.
+    var title: String {
+        guard let gap = name.lastIndex(of: " "), let n = Int(name[name.index(after: gap)...]) else { return L(name) }
+        return String(format: L(name[..<gap] + " %lld"), n)
     }
 }
