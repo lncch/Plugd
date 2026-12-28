@@ -775,6 +775,10 @@ extension Engine {
         // Edges are "not a letter or digit" rather than \b, so "1FA…456_PCM.abt" is caught too.
         t = t.replacingOccurrences(of: #"(?<![A-Za-z0-9])(?=[A-HJ-NPR-Z0-9]*[A-HJ-NPR-Z])(?=[A-HJ-NPR-Z0-9]*[0-9])[A-HJ-NPR-Z0-9]{17}(?![A-Za-z0-9])"#,
                                    with: "[VIN]", options: [.regularExpression, .caseInsensitive])
+        // A VIN stuck to other letters, as in a file named "mustang1fa….ab": the whole word goes. It ends in 4 digits and has a
+        // letter after F, so the long hex lines in FORScan's log stay. Backup lines ("726G1G1…") stay too.
+        t = t.replacingOccurrences(of: #"(?<![A-Za-z0-9])(?![0-9A-F]{3}G[0-9]+G[0-9]+)[A-Za-z0-9]{0,40}?(?=[A-HJ-NPR-Z0-9]{0,12}[GHJ-NPR-Z])[A-HJ-NPR-Z0-9]{13}[0-9]{4}[A-Za-z0-9]*"#,
+                                   with: "[VIN]", options: [.regularExpression, .caseInsensitive])
         // FORScan's own masked form, "1FA*********23456": the last digits still point at one car.
         t = t.replacingOccurrences(of: #"(?<![A-Za-z0-9])[A-HJ-NPR-Z0-9]{3}\*{6,}[A-HJ-NPR-Z0-9]{3,8}(?![A-Za-z0-9])"#, with: "[VIN]",
                                    options: [.regularExpression, .caseInsensitive])
@@ -816,6 +820,8 @@ extension Engine {
         if out.contains("23456") || !out.contains("Ford Focus") { fails.append("masked VIN left in report") }
         if out.contains("654321") || out.contains("777777") || !out.contains("_PCM.abt") { fails.append("VIN in a file name or in lower case left in report") }
         if !out.contains("module 7E0") || !out.contains("/Users/[user]/Documents") { fails.append("normal text removed") }
+        let hex = "7E8 62F19031464148503245383944473132333435", glued = redact("Added O:\\mustang1fadp3k2xjl654321.ab, O:\\1FADP3K2XJL654321copy.abt\n\(hex)", secrets: [], user: "jdoe")
+        if glued != "Added O:\\[VIN].ab, O:\\[VIN].abt\n\(hex)" { fails.append("VIN stuck to other letters: \(glued)") }
         // FORScan's log uses CRLF: lines after a key line must stay, and only the last lines are kept.
         let crlf = redact("12:00 [GUI] Started\r\n12:01 [GUI] Registry Key: \(key)\r\n12:02 [GUI] Connected ok\r\nlast", secrets: [], user: "jdoe")
         if crlf.contains("Ab3+") { fails.append("key left in a CRLF log") }
