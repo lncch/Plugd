@@ -485,7 +485,9 @@
 "Don't Ask Again" = "Ne plus demander";
 "Don't Remind Me Again" = "Ne plus me le rappeler";
 "Remind me to back up" = "Me rappeler de sauvegarder";
-"Before FORScan opens, until your car has a backup" = "Avant l’ouverture de FORScan, tant que la voiture n’a pas de sauvegarde";
+"Before FORScan opens for a car with no backup, and after it closes" = "Avant l’ouverture de FORScan si la voiture n’a pas de sauvegarde, et après sa fermeture";
+"Did you change any settings?" = "Avez-vous modifié des réglages ?";
+"Save a backup in FORScan, and Plugd will show what is different" = "Enregistrez une sauvegarde dans FORScan, et Plugd montrera ce qui est différent";
 "No" = "Non";
 "Yes, It Worked" = "Oui, ça a marché";
 "FORScan did not connect to my %@" = "FORScan ne s’est pas connecté à ma voiture (%@)";

@@ -130,7 +130,7 @@ struct SettingsPage: View {
                 }
             }
             group("Reminders and updates") {
-                row("externaldrive", "Remind me to back up", "Before FORScan opens, until your car has a backup", isOn: $remindBackup)
+                row("externaldrive", "Remind me to back up", "Before FORScan opens for a car with no backup, and after it closes", isOn: $remindBackup)
                 row("checkmark.bubble", "Ask if FORScan worked", "Asks once. Nothing is sent unless you answer Yes", isOn: $askWorked)
                 row("arrow.clockwise", "Check for updates", "Looks at forscan.org and GitHub when Plugd starts", isOn: $checkUpdates)
             }

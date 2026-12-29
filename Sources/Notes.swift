@@ -6,6 +6,8 @@ struct Note: Identifiable {
     let title: String
     var detail: String?
     var warn = false
+    /// A question, not something that is done: no green tick.
+    var asks = false
     /// Stays until it is closed: an error, or steps to follow.
     var stays = false
     var action: (label: String, run: () -> Void)?
@@ -65,8 +67,8 @@ private struct NoteCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: note.warn ? "exclamationmark.triangle" : "checkmark").font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(note.warn ? Theme.warn : Theme.good).frame(width: 20, height: 18).accessibilityHidden(true)
+            Image(systemName: note.warn ? "exclamationmark.triangle" : note.asks ? "questionmark.circle" : "checkmark").font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(note.warn ? Theme.warn : note.asks ? Theme.soft : Theme.good).frame(width: 20, height: 18).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: note.title).font(.ui(13, .medium)).fixedSize(horizontal: false, vertical: true)
                 if let detail = note.detail { Text(verbatim: detail).font(.ui(12)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true) }

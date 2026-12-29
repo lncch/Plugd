@@ -69,7 +69,7 @@ LANGUAGES = (("en", "English"), ("de", "Deutsch"), ("es", "Español"), ("fr", "F
 SETTINGS = (
     ("General", (("Open at login", "Starts in the menu bar, without a window", False),
                  ("Show in menu bar", "Plugd stays there when you close the window", True))),
-    ("Reminders and updates", (("Remind me to back up", "Before FORScan opens, until your car has a backup", True),
+    ("Reminders and updates", (("Remind me to back up", "Before FORScan opens for a car with no backup, and after it closes", True),
                                ("Ask if FORScan worked", "Asks once. Nothing is sent unless you answer Yes", True),
                                ("Check for updates", "Looks at forscan.org and GitHub when Plugd starts", True))),
 )

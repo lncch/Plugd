@@ -485,7 +485,9 @@
 "Don't Ask Again" = "Bir daha sorma";
 "Don't Remind Me Again" = "Bir daha hatırlatma";
 "Remind me to back up" = "Yedek almamı hatırlat";
-"Before FORScan opens, until your car has a backup" = "FORScan açılmadan önce, aracında yedek olana kadar";
+"Before FORScan opens for a car with no backup, and after it closes" = "Aracının yedeği yoksa FORScan açılmadan önce ve kapandıktan sonra";
+"Did you change any settings?" = "Herhangi bir ayarı değiştirdin mi?";
+"Save a backup in FORScan, and Plugd will show what is different" = "FORScan'da bir yedek kaydet, Plugd neyin farklı olduğunu göstersin";
 "No" = "Hayır";
 "Yes, It Worked" = "Evet, çalıştı";
 "FORScan did not connect to my %@" = "FORScan %@ aracıma bağlanmadı";

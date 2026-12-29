@@ -52,7 +52,8 @@ extension Engine {
         }
         if wasRunning && !running {
             readLicense()
-            showIfCarSilent()   // before askIfItWorked(), which clears where this session's log starts
+            remindToCompare()
+            showIfCarSilent()   // both before askIfItWorked(), which clears where this session's log starts
             askIfItWorked()
             checkConnected()
             Task { await probeAdapter(waitForRelease: true) }
@@ -482,6 +483,25 @@ extension Engine {
 
     /// The backup reminder is due: no backup of this car yet, not turned off, not shown since Plugd started.
     nonisolated static func remindBackup(backups: Int, on: Bool, reminded: Bool) -> Bool { backups == 0 && on && !reminded }
+
+    /// After FORScan closed: a new backup would show what was changed. Not without an older backup to compare with, not when this
+    /// session's changes were already found, and not together with "Did it work?". A backup saved in the session doesn't count:
+    /// people save one before they change something.
+    nonisolated static func remindCompare(backups: Int, on: Bool, found: Bool, asking: Bool) -> Bool { backups > 0 && on && !found && !asking }
+
+    func remindToCompare() {
+        let asking = Settings.on("askWorked") && !UserDefaults.standard.bool(forKey: "askedWorked")
+        guard let start = forscanLogStart, let url = forscanLog() else { return }
+        Task {
+            guard await Task.detached(operation: { Self.sessionCar(url, from: start) }).value != nil, !running,
+                  Self.remindCompare(backups: carBackups, on: Settings.on("remindBackup"), found: changesFound, asking: asking) else { return }
+            tell(Note(title: L("Did you change any settings?"), detail: L("Save a backup in FORScan, and Plugd will show what is different"), asks: true, stays: true,
+                      action: (L("Open FORScan"), { [weak self] in Task { await self?.openForscan() } })))
+        }
+    }
+
+    /// The answer came, or FORScan is open again.
+    func dropCompareReminder() { notes.removeAll { $0.title == L("Did you change any settings?") } }
 
     /// Open FORScan from the window: the backup reminder first when it is due. It never stops FORScan from opening.
     func openForscanOrRemind() {

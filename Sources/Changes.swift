@@ -112,6 +112,8 @@ extension Engine {
             return []
         }.value
         guard !changes.isEmpty else { return }
+        changesFound = true
+        dropCompareReminder()
         let mod = Mod(car: car, done: Date(), lines: Mod.lines(changes))
         tell(Note(title: L("Settings changed since your last backup"), detail: L("Write down what you changed, so you can find it later"), stays: true,
                   action: (L("Write It Down"), { [weak self] in self?.prompt = .change(mod) })))

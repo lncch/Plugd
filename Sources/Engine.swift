@@ -170,6 +170,8 @@ final class Engine: ObservableObject {
     var reportDraft = (text: "", email: "")
     /// FORScan's log size when FORScan opened, so "Did it work?" reads only this session's part.
     var forscanLogStart: UInt64?
+    /// A backup of this FORScan session differed from the one before it.
+    var changesFound = false
     /// FORScan was installed again after it crashed at the start: the next crash asks for a report instead.
     private var reinstalled = false
     /// The backup reminder showed since Plugd started: once per launch is enough.
@@ -893,6 +895,8 @@ final class Engine: ObservableObject {
         }
         linkFilesDrive()
         forscanLogStart = fileSize(forscanLog())
+        changesFound = false
+        dropCompareReminder()
         let p = Process()
         p.executableURL = wineBin.appendingPathComponent("wine")
         p.arguments = ["FORScan.exe"]
