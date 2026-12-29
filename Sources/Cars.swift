@@ -64,6 +64,7 @@ extension Engine {
         }
         if events.contains(where: { $0.car == old }) { events = events.map { var e = $0; if e.car == old { e.car = new }; return e } }
         if backupCars.values.contains(old) { backupCars = backupCars.mapValues { $0 == old ? new : $0 } }
+        if mods.contains(where: { $0.car == old }) { mods = mods.map { var m = $0; if m.car == old { m.car = new }; return m } }
         if codes != nil, (codesCar ?? "") == old { codesCar = new }
     }
 
@@ -91,11 +92,11 @@ extension Engine {
         askCar = nil
         prompt = nil
         guard let hand else { return }
-        let before = (cars, carID, codeHistory, events, backupCars, codesCar)
+        let before = (cars, carID, codeHistory, events, backupCars, codesCar, mods)
         join(hand, to: id)
         tell(Note(title: String(format: L("Saved as one car: %@"), hand.title), action: (L("Undo"), { [weak self] in
             guard let self else { return }
-            (self.cars, self.carID, self.codeHistory, self.events, self.backupCars, self.codesCar) = before
+            (self.cars, self.carID, self.codeHistory, self.events, self.backupCars, self.codesCar, self.mods) = before
         })))
     }
 

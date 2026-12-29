@@ -152,6 +152,7 @@ enum Prompt: Identifiable {
     case report(String)        // the text to start with
     case worked(CarInfo, Date) // asked at that time; dropped after 24 hours
     case backup                // no As-Built backup yet, at Open FORScan
+    case change(Mod)           // a line of My changes to add or edit
     case whichCar(String)      // the car FORScan found; the owner added one that can be the same
     var id: String {
         switch self {
@@ -159,6 +160,7 @@ enum Prompt: Identifiable {
         case .worked: "worked"
         case .backup: "backup"
         case .whichCar: "whichCar"
+        case .change: "change"
         }
     }
 }
@@ -168,12 +170,12 @@ extension Engine {
     func askIfItWorked() {
         guard let start = forscanLogStart else { return }
         forscanLogStart = nil
-        switch prompt { case .report, .whichCar: return; default: break }   // never replace a report being written, or the question which car it was
+        switch prompt { case .report, .whichCar, .change: return; default: break }   // never replace a report being written, or the question which car it was
         guard Settings.on("askWorked"), !UserDefaults.standard.bool(forKey: "askedWorked"),
               let url = forscanLog() else { return }
         Task {
             guard let car = await Task.detached(operation: { Self.sessionCar(url, from: start) }).value else { return }
-            switch prompt { case .report, .whichCar: return; default: break }   // started while the log was read
+            switch prompt { case .report, .whichCar, .change: return; default: break }   // started while the log was read
             prompt = .worked(car, Date())
         }
     }
@@ -276,6 +278,7 @@ struct PromptSheet: View {
         case .report(let text): ReportSheet(text: text)
         case .worked(let car, _): WorkedSheet(car: car)
         case .backup: BackupSheet()
+        case .change(let mod): ChangeSheet(mod: mod)
         case .whichCar(let id): WhichCarSheet(id: id)
         }
     }

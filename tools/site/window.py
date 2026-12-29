@@ -18,10 +18,19 @@ ICONS = {
     "check": "M5 12l5 5l10 -10",
     "choose": "M8 9l4 -4l4 4M16 15l-4 4l-4 -4",
     "plug": "M9.785 6l8.215 8.215l-2.054 2.054a5.81 5.81 0 1 1 -8.215 -8.215l2.054 -2.054M4 20l3.5 -3.5M15 4l-3.5 3.5M20 9l-3.5 3.5",
+    "changes": "M3.5 5.5l1.5 1.5l2.5 -2.5M3.5 11.5l1.5 1.5l2.5 -2.5M3.5 17.5l1.5 1.5l2.5 -2.5M11 6l9 0M11 12l9 0M11 18l9 0",
     "report": "M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12M12 8v3M12 14v.01",
 }
+# What the owner of the demo car wrote down. The addresses and values are examples only: nobody should copy them into a car
+MODS = {"en": ("No honk when locking", "Speed in numbers", "Fog lights with high beams"), "de": ("Kein Hupen beim Abschließen", "Tempo als Zahl", "Nebelscheinwerfer mit Fernlicht"),
+        "es": ("Sin bocina al cerrar", "Velocidad en números", "Antiniebla con las largas"), "fr": ("Pas de klaxon au verrouillage", "Vitesse en chiffres", "Antibrouillards avec feux de route"),
+        "it": ("Niente clacson alla chiusura", "Velocità in cifre", "Fendinebbia con gli abbaglianti"), "nl": ("Niet toeteren bij vergrendelen", "Snelheid in cijfers", "Mistlampen met grootlicht"),
+        "pl": ("Bez klaksonu przy zamykaniu", "Prędkość w cyfrach", "Przeciwmgłowe z drogowymi"), "tr": ("Kilitlerken korna yok", "Rakamla hız", "Uzun farla sis farı"),
+        "uk": ("Без гудка під час замикання", "Швидкість цифрами", "Протитуманні з дальнім світлом"), "zh-Hans": ("锁车时不鸣笛", "数字车速", "远光灯亮时开雾灯"),
+        "pt": ("Sem buzina ao trancar", "Velocidade em números", "Neblina com farol alto"), "ru": ("Без гудка при закрытии", "Скорость цифрами", "Противотуманки с дальним светом"),
+        "ar": ("بدون بوري عند القفل", "السرعة بالأرقام", "كشافات الضباب مع النور العالي")}
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "drawings.json")) as f: DRAWINGS = json.load(f)
-PAGES = (("home", "My car"), ("codes", "Engine codes"), ("live", "Live readings"), ("history", "History"), ("files", "Files & backups"), ("guide", "How to use"), ("settings", "Settings"))
+PAGES = (("home", "My car"), ("codes", "Engine codes"), ("live", "Live readings"), ("history", "History"), ("files", "Files & backups"), ("changes", "My changes"), ("guide", "How to use"), ("settings", "Settings"))
 # On the page at first, in this order; the rest waits in the list beside it
 READINGS = (("rpm", "Engine speed", "rpm"), ("speed", "Speed", "km/h"), ("coolant", "Coolant", "°C"), ("battery", "Battery", "V"), ("load", "Engine load", "%"),
             ("throttle", "Throttle", "%"), ("fuel", "Fuel level", "%"), ("air", "Intake air", "°C"))
@@ -167,6 +176,13 @@ def window(lang, alt):
         f'<div><div class="topic saves"><button type="button" aria-expanded="false" aria-controls="sb"><span>{w("Save an As-Built backup")}</span>{icon("down")}</button>'
         f'<div class="steps" id="sb"><ul class="path todo">{"".join(f"""<li><i class="dot"></i><span>{w(s)}</span></li>""" for s in steps)}</ul></div></div></div></div>')
 
+    def mod(i, name, place, day):
+        said = f'<i class="on">{day}</i><i class="off">{w("Not yet")}</i>'
+        return (f'<li><input type="checkbox" class="tick" aria-label="{w("Changed in the car")}: {name}"{" checked" if i else ""}><div class="topic{"" if i else " open"}"><button type="button" aria-expanded="{str(not i).lower()}" aria-controls="m{i}">'
+                f'<span><b>{name}</b><span>{said} · <bdi>{place}</bdi></span></span>{icon("down")}</button><div class="steps" id="m{i}"><p dir="ltr"><code>{place}</code><code>xxxA</code><span>→</span><code>xxxB</code></p></div></div></li>')
+    mods = (f'<div class="body"><h3>{w("Your car")}</h3><p>{w("Your own list of settings to turn on or off in FORScan")}</p><ul class="mods">'
+            + "".join(mod(i, n, p, d) for i, (n, p, d) in enumerate(zip(MODS[lang], ("BCM 726-01-01", "IPC 720-01-01", "BCM 726-02-01"), (today, yesterday, before)))) + "</ul></div>")
+
     guide = '<div class="body picks">' + "".join(
         f'<div class="topic{"" if i else " open"}"><button type="button" aria-expanded="{str(not i).lower()}" aria-controls="t{i}">{drawing(k)}<span>{w(t)}</span></button>'
         f'<div class="steps" id="t{i}">{drawing(k)}<div><b>{w(t)}</b><ol>{"".join(f"<li>{w(s)}</li>" for s in steps)}</ol></div></div></div>' for i, (t, k, steps) in enumerate(GUIDE)) + "</div>"
@@ -200,6 +216,7 @@ def window(lang, alt):
   {page("live", live, record)}
   {page("history", history)}
   {page("files", files)}
+  {page("changes", mods)}
   {page("guide", guide)}
   {page("settings", settings)}
   {floats}

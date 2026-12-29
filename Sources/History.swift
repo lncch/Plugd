@@ -238,7 +238,7 @@ private struct MomentRow: View {
     @ViewBuilder private func words(_ title: String, _ detail: String?) -> some View {
         Text(LocalizedStringKey(title)).font(.ui(17, .semibold)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         HStack(spacing: 6) {
-            Text(verbatim: day)
+            Text(verbatim: moment.date.shownDay)
             if let detail { Text(verbatim: "·").accessibilityHidden(true); Text(verbatim: "\u{2068}\(detail)\u{2069}").lineLimit(1).truncationMode(.middle) }
         }
         .font(.ui(13)).foregroundStyle(Theme.dim)
@@ -276,12 +276,17 @@ private struct MomentRow: View {
             Button("Show in Finder") { engine.reveal(url) }.buttonStyle(TextButtonStyle())
         }
     }
+}
 
+extension Date {
     /// "Today", "Yesterday" or the date.
-    private var day: String {
+    var shownDay: String { text(relative: true) }
+    var shownDate: String { text(relative: false) }
+
+    private func text(relative: Bool) -> String {
         let f = DateFormatter()
-        f.locale = OS.westernDigits; f.dateStyle = .medium; f.timeStyle = .none; f.doesRelativeDateFormatting = true
-        let day = f.string(from: moment.date)
+        f.locale = OS.westernDigits; f.dateStyle = .medium; f.timeStyle = .none; f.doesRelativeDateFormatting = relative
+        let day = f.string(from: self)
         return day.prefix(1).capitalized + day.dropFirst()   // "oggi" and "hoy" start a line here
     }
 }

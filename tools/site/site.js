@@ -290,7 +290,7 @@
     nameBox.addEventListener('input', function () {
       var n = this.value.trim() || unnamed;
       names[shownCar] = this.value.trim(); if (names.length > 1) $('[data-car="' + shownCar + '"]', garage).textContent = n;
-      $('.car span', app).textContent = $('.p-history h3', app).textContent = n; $('.car', app).dataset.first = Array.from(n)[0];
+      $('.car span', app).textContent = $('.p-history h3', app).textContent = $('.p-changes h3', app).textContent = n; $('.car', app).dataset.first = Array.from(n)[0];
     });
     var title = $('.p-codes h3', app), checking, recording, rec = $('.rec', app), label = function (b, on) { b.textContent = b.dataset[on ? 'on' : 'off']; };
     var found = function (state) { app.classList.toggle('busy', state === 'wait'); app.classList.toggle('cleared', state === 'none'); title.textContent = title.dataset[state]; };

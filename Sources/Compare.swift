@@ -210,11 +210,13 @@ private final class ABReader: NSObject, XMLParserDelegate {
 
 /// Two pickers and what differs between the chosen backups. Reads the files only.
 struct CompareSheet: View {
+    @EnvironmentObject var engine: Engine
     let backups: [URL]
     let cars: [String: String]
     @State var before: URL?
     @State var after: URL?
     @State private var outcome = Outcome.working
+    @State private var name = ""
     @Environment(\.dismiss) private var dismiss
 
     private enum Outcome: Equatable { case working, unreadable, done(AsBuilt.Result) }
@@ -222,9 +224,9 @@ struct CompareSheet: View {
     init(backups: [URL], cars: [String: String], first: URL?) {
         self.backups = backups
         self.cars = cars
-        let a = first ?? backups.first
-        _before = State(initialValue: a)
-        _after = State(initialValue: backups.first { $0 != a })
+        let pair = Self.pair(backups, first: first)
+        _before = State(initialValue: pair.before)
+        _after = State(initialValue: pair.after)
     }
 
     var body: some View {
@@ -233,8 +235,12 @@ struct CompareSheet: View {
             HStack(spacing: 12) { side("Before", $before); side("After", $after) }.padding(.bottom, 8)
             result
             Spacer(minLength: 0)
-            HStack {
-                Spacer()
+            HStack(spacing: 8) {
+                if case .done(.blocks(let changes, _)) = outcome, before != after {
+                    TextField("What did you change?", text: $name).field().frame(maxWidth: 260).accessibilityLabel("What did you change?")
+                    Button("Add to My Changes") { add(changes) }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                Spacer(minLength: 0)
                 Button("Done") { dismiss() }.buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
             }
         }
@@ -250,6 +256,20 @@ struct CompareSheet: View {
             }.value
             if !Task.isCancelled { outcome = r }
         }
+    }
+
+    /// `first`, or the newest backup, and the newest other one. The older of the two is "Before": My changes saves its values as the old ones.
+    static func pair<T: Equatable>(_ newestFirst: [T], first: T?) -> (before: T?, after: T?) {
+        let a = first ?? newestFirst.first, two = newestFirst.filter { $0 == a } + newestFirst.filter { $0 != a }.prefix(1)
+        let inOrder = newestFirst.filter(two.contains)
+        return (inOrder.last, inOrder.count > 1 ? inOrder.first : nil)
+    }
+
+    private func add(_ changes: [AsBuilt.Change]) {
+        let date = after.flatMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate } ?? Date()
+        engine.save(Mod(car: after.flatMap { engine.backupCars[$0.lastPathComponent] } ?? engine.car.id, name: name, done: date, lines: Mod.lines(changes)))
+        engine.tell(L("Added to My changes"))
+        dismiss()
     }
 
     private func side(_ title: LocalizedStringKey, _ choice: Binding<URL?>) -> some View {

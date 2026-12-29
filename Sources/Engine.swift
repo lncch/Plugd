@@ -102,6 +102,10 @@ final class Engine: ObservableObject {
         .flatMap { try? JSONDecoder().decode([String: [String: CodeSeen]].self, from: $0) } ?? [:] {
         didSet { UserDefaults.standard.set(try? JSONEncoder().encode(codeHistory), forKey: "codeHistory") }
     }
+    /// The owner's own list of changed settings.
+    @Published var mods = UserDefaults.standard.data(forKey: "mods").flatMap { try? JSONDecoder().decode([Mod].self, from: $0) } ?? [] {
+        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(mods), forKey: "mods") }
+    }
     /// What the History page shows beside the backups and recordings.
     @Published var events = Engine.savedEvents(UserDefaults.standard.data(forKey: "events")) {
         didSet { UserDefaults.standard.set(try? JSONEncoder().encode(events), forKey: "events") }
@@ -441,6 +445,7 @@ final class Engine: ObservableObject {
                 guard let car else { return }
                 for name in saved { backupCars[name] = car }
                 checkConnected()
+                for name in saved { await offerToNote(name, car: car) }
             }
         }
         filesLoaded = true

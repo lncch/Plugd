@@ -70,7 +70,7 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Units.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sendingSelfTest() + Engine.lastCrashSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Trail.selfTest() + FloatPlace.selfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.eventsSelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest() + Engine.carsSelfTest()
+            var fails = DTC.selfTest() + Mod.selfTest() + Units.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sendingSelfTest() + Engine.lastCrashSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Trail.selfTest() + FloatPlace.selfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.eventsSelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest() + Engine.carsSelfTest()
             if !Engine.remindBackup(backups: 0, on: true, reminded: false) || Engine.remindBackup(backups: 1, on: true, reminded: false)
                 || Engine.remindBackup(backups: 0, on: false, reminded: false) || Engine.remindBackup(backups: 0, on: true, reminded: true) { fails.append("remindBackup") }
             if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400, 2_000_000, 500_000] { fails.append("baudOrder default") }
@@ -606,7 +606,7 @@ struct ContentView: View {
                     .frame(width: (slim ? Self.sideSlim : Self.sideOpen) - 44, alignment: .leading).clipped().padding(12).boxed()
             }
             .buttonStyle(BoxButtonStyle()).padding(.bottom, 12)
-            ForEach([Page.home, .codes, .dashboard, .history, .files]) { item($0) }
+            ForEach([Page.home, .codes, .dashboard, .history, .files, .changes]) { item($0) }
             Spacer(minLength: 12)
             ForEach([Page.guide, .settings]) { item($0) }
             HStack(spacing: 2) {
@@ -722,6 +722,7 @@ struct ContentView: View {
                     case .dashboard: DashboardPage()
                     case .codes: CodesCard()
                     case .history: HistoryPage()
+                    case .changes: ChangesPage()
                     case .files: FilesCard()
                     case .guide: PageFrame(.guide, most: 920) { GuidePage() }
                     case .settings: PageFrame(.settings, narrow: true) { SettingsPage() }
@@ -756,7 +757,7 @@ struct ContentView: View {
 }
 
 enum Page: String, CaseIterable, Identifiable {
-    case home, codes, dashboard, history, files, guide, settings   // also the order of ⌘1 to ⌘7
+    case home, codes, dashboard, history, files, changes, guide, settings   // also the order of ⌘1 to ⌘8
     var id: Self { self }
 
     var title: String {
@@ -766,6 +767,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .codes: "Engine codes"
         case .history: "History"
         case .files: "Files & backups"
+        case .changes: "My changes"
         case .guide: "How to use"
         case .settings: "Settings"
         }
@@ -778,6 +780,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .codes: OS.engineSymbol
         case .history: "clock.arrow.circlepath"
         case .files: "folder"
+        case .changes: "checklist"
         case .guide: "book"
         case .settings: "slider.horizontal.3"
         }
@@ -1760,7 +1763,7 @@ struct FilesCard: View {
             if !engine.backups.isEmpty { Fold(title: "Save an As-Built backup") { how }.padding(.top, 8) }
             Text("Drop files anywhere on this window, or use Add Files").font(.ui(13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
         }
-        .sheet(isPresented: $comparing) { CompareSheet(backups: engine.backups, cars: engine.backupCars.mapValues(engine.shownLabel), first: compareFirst).themed(sheet: true) }
+        .sheet(isPresented: $comparing) { CompareSheet(backups: engine.backups, cars: engine.backupCars.mapValues(engine.shownLabel), first: compareFirst).environmentObject(engine).themed(sheet: true) }
     }
 
     private var how: some View {
