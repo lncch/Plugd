@@ -17,7 +17,6 @@ ICONS = {
     "sidebar": "M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12M9 4l0 16",
     "check": "M5 12l5 5l10 -10",
     "choose": "M8 9l4 -4l4 4M16 15l-4 4l-4 -4",
-    "help": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 17v.01M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4",
     "plug": "M9.785 6l8.215 8.215l-2.054 2.054a5.81 5.81 0 1 1 -8.215 -8.215l2.054 -2.054M4 20l3.5 -3.5M15 4l-3.5 3.5M20 9l-3.5 3.5",
     "report": "M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12M12 8v3M12 14v.01",
 }
@@ -182,11 +181,7 @@ def window(lang, alt):
     lists += (("units", "Units", units),)
     drop = lambda k, title, detail, now: (f'<li><div class="set"><span><b>{w(title)}</b>{w(detail) if detail else ""}</span>'
                                           + opens(k, f'<span><bdi>{now}</bdi></span>{icon("choose")}', "b", "listbox", f' aria-label="{w(title)}"') + "</div></li>")
-    helps = "".join(f'<{tag} role="menuitem" tabindex="-1"{more}>{icon(i)}<span>{w(n)}</span></{tag.split()[0]}>' for tag, i, n, more in (
-        ("a", "plug", "Which adapter do I need?", f' href="{"" if lang == "ar" else up}guides/forscan-mac-adapter.html"'),
-        ("a", "report", "Report a Problem…", ' href="https://github.com/lncch/Plugd/issues"')))
     floats = ("".join(f'<div class="float big" id="o-{k}" role="listbox" tabindex="-1" aria-label="{w(n)}" hidden>{body}</div>' for k, n, body in lists)
-              + f'<div class="float" id="o-help" role="menu" tabindex="-1" aria-label="{w("Help")}" hidden>{helps}</div>'
               + f'<div class="float name" id="o-car" role="dialog" tabindex="-1" aria-label="{w("Your car")}" hidden><span>{w("Name")}</span><input type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="{w("Your car")}" aria-label="{w("Name")}"></div>')
     warn = w("This turns the check engine light off and erases the saved readings. It does not fix the fault: the code comes back if the problem is still there. The car's emission self-checks start over, which can take a few days of driving. Stop the engine and leave the ignition on first")
     ask = (f'<div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask" hidden><div><b id="ask">{w("Clear the engine's codes?")}</b>{"".join(f"<p>{x}</p>" for x in warn.split(". "))}'
@@ -199,7 +194,7 @@ def window(lang, alt):
   <div class="sidebar"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>{opens("car", f"<span>{w('Your car')}</span>{icon('choose')}", "car", "dialog", f' data-first="{w("Your car")[0]}"')}<ul class="stops">{stops}</ul>
     <button type="button" class="fold" data-do="fold" aria-label="{w("Hide Sidebar")}" data-off="{w("Hide Sidebar")}" data-on="{w("Show Sidebar")}">{icon("sidebar")}</button>
     <div class="menu-list" role="tablist" aria-orientation="vertical" aria-label="Plugd">{"".join(tab(*p) for p in PAGES)}</div>
-    <div class="foot"><span>Plugd</span>{opens("help", icon("help"), "q", "menu", f' aria-label="{w("Help")}"')}</div></div>
+    <div class="foot"><span>Plugd</span><a class="q" href="https://github.com/lncch/Plugd/issues" aria-label="{w("Report a Problem…")}" title="{w("Report a Problem…")}">{icon("report")}</a></div></div>
   {page("home", home)}
   {page("codes", codes, button("Check Again", "check", " white"))}
   {page("live", live, record)}

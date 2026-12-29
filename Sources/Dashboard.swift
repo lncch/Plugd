@@ -181,7 +181,7 @@ struct DashboardPage: View {
                     .font(.ui(13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .beside(choosing ? AnyView(ReadingPicker(board: board).transition(.move(edge: .trailing).combined(with: .opacity))) : nil)
+        .beside(choosing ? AnyView(ReadingPicker(board: board).background(ClickOutside { withAnimation(.plugd) { choosing = false } }).transition(.move(edge: .trailing).combined(with: .opacity))) : nil)
         .background(GeometryReader { g in Color.clear.onAppear { board.area = g.size }.onChange(of: g.size) { board.area = $0 } })
         .overlay(alignment: .topLeading) { Lifted(lift: board.lift, readings: engine.readings) }
         .coordinateSpace(name: Board.space)
@@ -306,6 +306,35 @@ private struct Lifted: View {
             .environment(\.layoutDirection, .leftToRight).allowsHitTesting(false).accessibilityHidden(true)
         }
     }
+}
+
+/// Calls back after a click anywhere in the window but on this view. A drag is not a click: readings are dragged from the page to the list.
+private struct ClickOutside: NSViewRepresentable {
+    let act: () -> Void
+
+    final class Spot: NSView {
+        var act: () -> Void = {}
+        private var monitor: Any?, down: NSPoint?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            monitor.map(NSEvent.removeMonitor); monitor = nil
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] e in
+                guard let self, let window = self.window, e.window === window else { return e }
+                let at = e.locationInWindow
+                if e.type == .leftMouseDown { self.down = at; return e }
+                guard let down = self.down else { return e }
+                self.down = nil
+                // After the click itself, so that Done does not open the list again.
+                if hypot(at.x - down.x, at.y - down.y) < 4, !self.bounds.contains(self.convert(at, from: nil)) { DispatchQueue.main.async { self.act() } }
+                return e
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> Spot { Spot() }
+    func updateNSView(_ view: Spot, context: Context) { view.act = act }
 }
 
 /// Which readings are on the page, beside it: drag one onto the page, or click it. Once the car has answered, only what it reports is listed.

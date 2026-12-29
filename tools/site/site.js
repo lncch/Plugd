@@ -201,7 +201,9 @@
       change(function () { x.hidden = !on; if (on) board.insertBefore(x, before || null); });
     };
     var within = function (r, e) { return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+    var dropped;
     app.addEventListener('pointerdown', function (e) {
+      dropped = false;
       var from = e.target.closest('.traces [data-row], .picker [data-pick]');
       if (!from || e.button || e.pointerType === 'touch' || recording && from.dataset.pick) return;   // a finger scrolls and taps
       var x = byKey(from.dataset.row || from.dataset.pick), was = !x.hidden, listed = !!from.dataset.pick, start = from.getBoundingClientRect(), copy;
@@ -224,7 +226,7 @@
       var up = function () {
         document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
         if (!copy) return;
-        app.classList.remove('dragging');
+        dropped = true; app.classList.remove('dragging');
         var to = (x.hidden ? $('[data-pick=' + x.dataset.row + ']', picker) : x), end = spots.filter(function (s) { return s.x === x; })[0], r = end && !x.hidden ? end.r : to.getBoundingClientRect();
         copy.style.transition = still.matches ? 'none' : 'transform .22s cubic-bezier(.22, 1, .36, 1)';
         copy.style.transform = 'translate(' + (r.left - start.left) + 'px,' + (r.top - start.top) + 'px)';
@@ -234,7 +236,7 @@
     });
     var choose = function (on) { app.classList.toggle('choosing', on); label($('[data-do=choose]', app), on); };
     // A list or a small panel beside the button that opened it: under it, or above where there is more room.
-    var float, opener, choices = function () { return all('[role=option], [role=menuitem]', float); };
+    var float, opener, choices = function () { return all('[role=option]', float); };
     var shut = function (back) {
       if (!float) return;
       var b = opener; float.hidden = true; b.setAttribute('aria-expanded', false); float = opener = null;
@@ -257,7 +259,7 @@
     addEventListener('resize', function () { shut(); });
     app.addEventListener('scroll', function (e) { if (float && e.target !== float) shut(); }, true);
     app.addEventListener('pointermove', function (e) {   // one line is marked at a time, by the pointer or the arrow keys
-      var x = float && e.pointerType === 'mouse' && e.target.closest('[role=option], [role=menuitem]');
+      var x = float && e.pointerType === 'mouse' && e.target.closest('[role=option]');
       if (x && x !== document.activeElement) x.focus({ preventScroll: true });
     });
     app.addEventListener('keydown', function (e) {
@@ -329,6 +331,8 @@
         if (on && x.closest('.picks')) x.parentNode.scrollTop = 0;   // on a phone the steps are above the pictures
       });
     });
+    // A click outside the list closes it. The end of a drag is not a click.
+    app.addEventListener('click', function (e) { if (!dropped && !picker.contains(e.target) && !e.target.closest('[data-do=choose]')) choose(false); });
     choose(innerWidth > 700);
     if (location.hash === '#demo') visit('settings');   // came here from the window's own language list
     var last = 0, frame = function (now) {

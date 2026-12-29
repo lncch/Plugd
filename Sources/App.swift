@@ -738,15 +738,20 @@ struct ContentView: View {
         .navigationTitle(LocalizedStringKey(current.title))
     }
 
-    private var helpMenu: some View {
-        Button { helping = true } label: { small("questionmark.circle") }
-            .buttonStyle(RowButtonStyle(quiet: helping ? Theme.ink : Theme.dim))
-            // Before Set Up there is no How to use page in the sidebar yet, so the welcome is the help.
-            .list($helping, trailing: !engine.usable || !seenWelcome, (engine.usable ? [] : [Choice(text: L("Show Welcome"), icon: Page.guide.icon) { seenWelcome = false }]) + [
-                Choice(text: L("Which adapter do I need?"), icon: "cable.connector") { NSWorkspace.shared.open(Links.adapters) },
-                Choice(text: L("Report a Problem…"), icon: "exclamationmark.bubble") { engine.prompt = .report("") },
-            ])
-            .help("Help").accessibilityLabel("Help")
+    @ViewBuilder private var helpMenu: some View {
+        if engine.usable || !seenWelcome {   // How to use is in the sidebar, and the page itself says which adapter to get
+            Button { engine.prompt = .report("") } label: { small("exclamationmark.bubble") }
+                .buttonStyle(RowButtonStyle(quiet: Theme.dim)).help("Report a Problem…").accessibilityLabel("Report a Problem…")
+        } else {
+            Button { helping = true } label: { small("questionmark.circle") }
+                .buttonStyle(RowButtonStyle(quiet: helping ? Theme.ink : Theme.dim))
+                .list($helping, trailing: true, [
+                    Choice(text: L("Show Welcome"), icon: Page.guide.icon) { seenWelcome = false },
+                    Choice(text: L("Which adapter do I need?"), icon: "cable.connector") { NSWorkspace.shared.open(Links.adapters) },
+                    Choice(text: L("Report a Problem…"), icon: "exclamationmark.bubble") { engine.prompt = .report("") },
+                ])
+                .help("Help").accessibilityLabel("Help")
+        }
     }
 }
 

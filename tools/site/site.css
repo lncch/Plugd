@@ -186,7 +186,7 @@ figcaption { color: var(--dim); font-size: 14px; margin-top: 14px; }
 .w .car span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .w .car svg { flex: none; width: calc(var(--u) * 14); height: calc(var(--u) * 14); color: #8E8E8E; stroke-width: 1.6; }
 .w .foot { display: flex; align-items: center; justify-content: space-between; margin-top: calc(var(--u) * 8); padding-inline-start: calc(var(--u) * 10); font-size: calc(var(--u) * 12); color: #8E8E8E; white-space: nowrap; }
-.w .foot button { display: grid; place-items: center; width: calc(var(--u) * 28); height: calc(var(--u) * 28); border-radius: calc(var(--u) * 7); }
+.w .foot a { display: grid; place-items: center; width: calc(var(--u) * 28); height: calc(var(--u) * 28); border-radius: calc(var(--u) * 7); }
 .w .foot svg { width: calc(var(--u) * 17); height: calc(var(--u) * 17); }
 .w .stops { background: #151515; border: var(--hair); border-radius: calc(var(--u) * 10); padding: calc(var(--u) * 11) calc(var(--u) * 13) calc(var(--u) * 2); }
 .w .stops li { position: relative; padding-inline-start: calc(var(--u) * 24); height: calc(var(--u) * 46); font-size: calc(var(--u) * 12); line-height: 1.25; }
