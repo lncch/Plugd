@@ -25,9 +25,9 @@ extension Engine {
                 }
                 let vin = e.vin()
                 await MainActor.run { self.recognize(vin: vin) }
-                var misses = 0, heard = Date()
+                var misses = 0, heard = Date(), quiet: [UInt8: Int] = [:]
                 while !Task.isCancelled {
-                    var got = false
+                    var got = false, answered = Set<UInt8>()
                     let pids = await MainActor.run { self.nextPass() }   // the owner can change the choice at any time
                     // The whole window updates with every change, so readings go to the screen at most 10 times a second.
                     var fresh: [UInt8: Double] = [:]
@@ -40,6 +40,7 @@ extension Engine {
                         }
                         heard = Date()
                         got = true
+                        answered.insert(pid.id)
                         fresh[pid.id] = v
                         if Date().timeIntervalSince(shown) >= 0.1 {
                             let new = fresh
@@ -49,10 +50,18 @@ extension Engine {
                         }
                     }
                     let rest = fresh
-                    if got { await MainActor.run { self.readings.live.merge(rest) { $1 }; self.noteHistory(); self.recordRow() } }
+                    // A sensor that went quiet must not look steady: no point on its line, nothing in the recording, and after three passes no number.
+                    for pid in pids { quiet[pid.id] = answered.contains(pid.id) ? 0 : quiet[pid.id, default: 0] + 1 }
+                    let gone = quiet.filter { $0.value >= 3 }.map(\.key), these = answered
+                    if got { await MainActor.run {
+                        self.readings.live.merge(rest) { $1 }
+                        gone.forEach { self.readings.live[$0] = nil }
+                        self.noteHistory(of: these); self.recordRow(of: these)
+                    } }
                     // Unplugged or ignition off: stop instead of spinning.
                     misses = got ? 0 : misses + 1
-                    if misses >= 3 { return Task.isCancelled ? nil : "The car stopped answering" }
+                    // With one or two readings, three empty passes take under a second, so it also has to stay quiet for a while.
+                    if misses >= 3, Date().timeIntervalSince(heard) > 5 { return Task.isCancelled ? nil : "The car stopped answering" }
                 }
                 return nil
             }
@@ -82,8 +91,8 @@ extension Engine {
     }
 
     /// Keeps the last minute of every reading, and a little more so the line reaches the edge.
-    func noteHistory(now: Double = CACurrentMediaTime()) {
-        for (id, v) in readings.live { readings.history[id] = Trace.pushed(.init(t: now, v: v), onto: readings.history[id] ?? []) }
+    func noteHistory(of ids: Set<UInt8>? = nil, now: Double = CACurrentMediaTime()) {
+        for (id, v) in readings.live where ids?.contains(id) ?? true { readings.history[id] = Trace.pushed(.init(t: now, v: v), onto: readings.history[id] ?? []) }
     }
 
     // MARK: - Recording
@@ -94,7 +103,7 @@ extension Engine {
     }
 
     /// One CSV row after each pass over the readings. It goes to the file at once: a crash or an empty battery loses nothing.
-    func recordRow() {
+    func recordRow(of ids: Set<UInt8>? = nil) {
         guard let since = recordingSince else { return }
         do {
             if recordFile == nil {
@@ -105,7 +114,7 @@ extension Engine {
                 try handle.seekToEnd()
                 recordFile = (url, handle)
             }
-            let row = Self.csvRow(Date().timeIntervalSince(since), recordPIDs.map { readings.live[$0.id] }, digits: recordPIDs.map(\.digits))
+            let row = Self.csvRow(Date().timeIntervalSince(since), recordPIDs.map { ids?.contains($0.id) ?? true ? readings.live[$0.id] : nil }, digits: recordPIDs.map(\.digits))
             try recordFile?.handle.write(contentsOf: Data((row + "\n").utf8))
         } catch {
             stopRecording(reveal: false)   // what was written so far stays
@@ -126,13 +135,18 @@ extension Engine {
     }
 
     /// A byte order mark first, so Excel reads °C right.
-    nonisolated static func csv(_ ids: [UInt8], _ rows: [String]) -> String {
-        let names = ids.compactMap { id in (ELM.pids + ELM.more).first { $0.id == id }.map { "\($0.name) (\($0.unit))" } }
-        return "\u{FEFF}" + ([(["Seconds"] + names).joined(separator: ",")] + rows).joined(separator: "\n") + "\n"
+    nonisolated static func csv(_ ids: [UInt8], _ rows: [String], commas: Bool = decimalComma) -> String {
+        // A name can have a comma in it ("Coolant, sensor 1"), so the names are in quotes.
+        let names = ids.compactMap { id in (ELM.pids + ELM.more).first { $0.id == id }.map { "\"\($0.name) (\($0.unit))\"" } }
+        return "\u{FEFF}" + ([(["Seconds"] + names).joined(separator: commas ? ";" : ",")] + rows).joined(separator: "\n") + "\n"
     }
 
-    nonisolated static func csvRow(_ seconds: Double, _ values: [Double?], digits: [Int] = []) -> String {
-        ([String(format: "%.1f", seconds)] + values.enumerated().map { i, v in v.map { String(format: "%.\(i < digits.count ? max(1, digits[i]) : 1)f", $0) } ?? "" }).joined(separator: ",")
+    /// Where 1.5 is written 1,5, Excel and Numbers expect ";" between the columns. The units stay the ones in the names.
+    nonisolated static let decimalComma = Locale.current.decimalSeparator == ","
+
+    nonisolated static func csvRow(_ seconds: Double, _ values: [Double?], digits: [Int] = [], commas: Bool = decimalComma) -> String {
+        let row = ([String(format: "%.1f", seconds)] + values.enumerated().map { i, v in v.map { String(format: "%.\(i < digits.count ? max(1, digits[i]) : 1)f", $0) } ?? "" })
+        return commas ? row.joined(separator: ";").replacingOccurrences(of: ".", with: ",") : row.joined(separator: ",")
     }
 }
 
@@ -287,6 +301,8 @@ private struct Lifted: View {
             .font(.ui(held.listed ? 13 : 15)).frame(width: held.from.width + (held.listed ? 0 : 20)).environment(\.layoutDirection, direction)
             .background(RoundedRectangle(cornerRadius: 10).fill(Theme.sheet).shadow(color: .black.opacity(0.28), radius: 14, y: 5))
             .offset(x: held.from.minX + held.by.width - (held.listed ? 0 : 10), y: held.from.minY + held.by.height)
+            // The places are measured from the left, so it starts at the left in Arabic too.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .environment(\.layoutDirection, .leftToRight).allowsHitTesting(false).accessibilityHidden(true)
         }
     }
@@ -349,7 +365,7 @@ private struct ReadingLine: View {
             Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).frame(width: 14).opacity(on ? 1 : 0)
             Text(verbatim: pid.title).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 8)
-            Text(L(pid.unit)).foregroundStyle(Theme.dim)
+            Text(L(pid.shownUnit())).foregroundStyle(Theme.dim)
         }
         .padding(.horizontal, 8).frame(height: 30)
     }
@@ -443,7 +459,7 @@ private struct TraceRow: View {
                     Text(verbatim: pid.title).foregroundStyle(Theme.soft).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Text(verbatim: value.map { "\u{2066}\(pid.format($0))\u{2069}" } ?? "–").font(.system(size: 24, weight: .semibold).monospacedDigit())
-                        if !pid.unit.isEmpty { Text(L(pid.unit)).foregroundStyle(Theme.dim) }
+                        if !pid.unit.isEmpty { Text(L(pid.shownUnit())).foregroundStyle(Theme.dim) }
                     }
                     .lineLimit(1).minimumScaleFactor(0.6)
                     .environment(\.layoutDirection, .leftToRight)
@@ -456,7 +472,7 @@ private struct TraceRow: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: pid.title))
-        .accessibilityValue(Text(verbatim: value.map { "\(pid.format($0)) \(L(pid.unit))" } ?? "–"))
+        .accessibilityValue(Text(verbatim: value.map { "\(pid.format($0)) \(L(pid.shownUnit()))" } ?? "–"))
     }
 
     /// The lowest and highest value on the line.
@@ -614,9 +630,50 @@ enum DashboardTests {
     }
 }
 
+/// Miles or kilometers, °F or °C. The car and the recordings always use the standard's own units; only what is shown changes.
+enum Units: String, CaseIterable {
+    case metric, us, uk
+
+    /// The owner's choice, else what their country uses. Asked for every number, so the country is looked up once.
+    static var now: Units { UserDefaults.standard.string(forKey: "units").flatMap(Units.init) ?? country }
+    static let country = of(region: Locale.current.regionCode)
+    static func of(region: String?) -> Units { ["US", "LR", "PR", "GU", "VI", "AS", "MP"].contains(region) ? .us : region == "GB" ? .uk : .metric }
+
+    var title: String { self == .metric ? "Kilometers and °C" : self == .us ? "Miles and °F" : "Miles and °C" }
+
+    func of(_ unit: String) -> (unit: String, times: Double, plus: Double, digits: Int)? {
+        switch (self, unit) {
+        case (.us, "km/h"), (.uk, "km/h"): ("mph", 0.621371, 0, 0)
+        case (.us, "km"), (.uk, "km"): ("mi", 0.621371, 0, 0)
+        case (.us, "°C"): ("°F", 1.8, 32, 0)
+        case (.us, "kPa"): ("psi", 0.145038, 0, 1)
+        case (.us, "L/h"): ("gal/h", 0.264172, 0, 1)
+        case (.us, "N·m"): ("lb·ft", 0.737562, 0, 0)
+        default: nil
+        }
+    }
+
+    static func selfTest() -> [String] {
+        var fails: [String] = []
+        let us = Locale(identifier: "en_US"), pid = { (id: UInt8) in ELM.known(nil).first { $0.id == id }! }
+        for (id, v, units, want) in [(0x0D, 100, Units.us, "62 mph"), (0x05, 90, .us, "194 °F"), (0x05, 90, .uk, "90 °C"), (0x0D, 80, .uk, "50 mph"), (0x0B, 101, .us, "14.6 psi"),
+                                     (0x31, 1000, .us, "621 mi"), (0x0D, 80, .metric, "80 km/h"), (0x5E, 10, .us, "2.6 gal/h"), (0x42, 12.6, .us, "12.6 V")] as [(UInt8, Double, Units, String)]
+            where pid(id).format(v, units, us) + " " + pid(id).shownUnit(units) != want { fails.append("units \(want): \(pid(id).format(v, units, us))") }
+        if pid(0x42).format(12.6, .metric, Locale(identifier: "de_DE")) != "12,6" { fails.append("units decimal comma") }
+        if of(region: "US") != .us || of(region: "GB") != .uk || of(region: "CA") != .metric || of(region: nil) != .metric { fails.append("units by country") }
+        return fails
+    }
+}
+
 extension ELM.PID {
     var digits: Int { unit == "λ" || name.hasPrefix("Oxygen") ? 2 : unit == "V" ? 1 : 0 }
-    func format(_ v: Double) -> String { String(format: "%.\(digits)f", v) }
+
+    /// A value as the owner reads it: in miles or °F when they use those, with the comma or point of their country.
+    func format(_ v: Double, _ units: Units = .now, _ locale: Locale = OS.westernDigits) -> String {
+        let own = units.of(unit)
+        return String(format: "%.\(own?.digits ?? digits)f", locale: locale, own.map { v * $0.times + $0.plus } ?? v)
+    }
+    func shownUnit(_ units: Units = .now) -> String { units.of(unit)?.unit ?? unit }
 
     /// The name in the owner's language. A number at the end is left out of the text to translate.
     var title: String {

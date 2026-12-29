@@ -10,9 +10,9 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 88px; background: #0B0B0B; interpolate-size: allow-keywords; }
 body { background: var(--bg); color: var(--fg); font: 17px/1.6 Archivo, -apple-system, system-ui, sans-serif; font-synthesis: none; -webkit-font-smoothing: antialiased; overflow-x: clip; }
-html:lang(ru) body { font-family: -apple-system, system-ui, "Helvetica Neue", Arial, sans-serif; }
+html:is(:lang(ru), :lang(uk), :lang(pl), :lang(tr), :lang(zh)) body { font-family: -apple-system, system-ui, "Helvetica Neue", Arial, sans-serif; }
 /* longer words than in English */
-:is(:lang(de), :lang(es), :lang(fr), :lang(pt), :lang(ru)) .side .huge { font-size: clamp(32px, 3.6vw, 46px); }
+html:not(:lang(en), :lang(ar), :lang(zh)) .side .huge { font-size: clamp(32px, 3.6vw, 46px); }
 [dir=rtl] body { font-family: "SF Arabic", -apple-system, system-ui, "Geeza Pro", Tahoma, sans-serif; line-height: 1.8; }
 ::selection { background: #141414; color: #fff; }
 .dark ::selection { background: #fff; color: #141414; }

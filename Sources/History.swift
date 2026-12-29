@@ -92,6 +92,10 @@ extension Engine {
         let list = { (car: String, cars: Int) in moments(car: car, cars: cars, events: [event(2, "codes", ["B"], "x"), event(6, "cleared", ["A"], "x"), event(7, "later", [], "x")], seen: seen, files: files, fileCars: ["BCM.abt": "x"], calendar: cal) }
         check("order", list("x", 1).map { m -> String in if case .event(let e) = m.what { return e.kind + e.codes.joined() }; return m.id } == ["clearedA", "Dashboard 1970-01-05 10.00.00.csv", "BCM.abt", "codesB", "codesA"])
         check("two cars", list("x", 2).count == 5 && list("y", 2).map(\.id) == ["Dashboard 1970-01-05 10.00.00.csv", list("y", 2).last!.id] && list("y", 2).last!.id.hasSuffix(" C"))
+        for commas in [false, true] {   // a name with a comma, in both ways of writing numbers
+            let d = Drive(csv: csv([0x67, 0x0C], [csvRow(0, [80, 800], commas: commas), csvRow(1.5, [80.5, nil], commas: commas)], commas: commas))
+            check("drive, name with a comma \(commas)", d?.seconds == 1.5 && d?.lines.map(\.pid.id) == [0x67, 0x0C] && d?.lines.first?.high == 80.5)
+        }
         let drive = Drive(csv: csv([0x0C, 0x05], [csvRow(0, [800, nil]), csvRow(1.5, [900.4, 80]), "broken", "2.0,nan,inf", "nan,1,2"]))
         check("drive", drive?.seconds == 2 && drive?.lines.map(\.pid.id) == [0x0C, 0x05] && drive?.lines.map(\.points.count) == [2, 1] && Drive(csv: "Seconds,Engine speed (rpm)\n") == nil && Drive(csv: "a,b\n1,2\n") == nil)
         check("long drive", Drive.thin((0..<5000).map { Trace.Point(t: Double($0), v: $0 == 777 ? 99 : 1) }).count < 900 && Drive.thin((0..<5000).map { Trace.Point(t: Double($0), v: $0 == 777 ? 99 : 1) }).contains { $0.v == 99 })
@@ -106,7 +110,7 @@ struct Drive {
     let lines: [Line]
 
     init?(csv: String) {
-        let rows = csv.replacingOccurrences(of: "\u{FEFF}", with: "").split(whereSeparator: \.isNewline).map { $0.split(separator: ",", omittingEmptySubsequences: false) }
+        let rows = csv.replacingOccurrences(of: "\u{FEFF}", with: "").split(whereSeparator: \.isNewline).map(Self.cells)
         guard let head = rows.first, head.first == "Seconds" else { return nil }
         let body = rows.dropFirst().filter { $0.count == head.count && Double($0[0])?.isFinite == true }
         guard let end = body.last.flatMap({ Double($0[0]) }) else { return nil }
@@ -118,6 +122,16 @@ struct Drive {
             return Line(pid: pid, low: low, high: high, points: Self.thin(p))
         }
         if lines.isEmpty { return nil }
+    }
+
+    /// The columns of one line. With ";" between them the numbers have a decimal comma. A comma inside quotes belongs to the name.
+    static func cells(_ line: Substring) -> [String] {
+        if line.contains(";") { return line.split(separator: ";", omittingEmptySubsequences: false).map { $0.hasPrefix("\"") ? $0.filter { $0 != "\"" } : $0.replacingOccurrences(of: ",", with: ".") } }
+        var quoted = false, cells = [""]
+        for c in line {
+            if c == "\"" { quoted.toggle() } else if c == ",", !quoted { cells.append("") } else { cells[cells.count - 1].append(c) }
+        }
+        return cells
     }
 
     /// Fewer points than the screen has, keeping every top and bottom.
@@ -233,8 +247,8 @@ private struct MomentRow: View {
     @ViewBuilder private func event(_ e: Event) -> some View {
         switch e.kind {
         case Event.cleared: words("Codes cleared", e.codes.isEmpty ? nil : e.codes.joined(separator: ", "))
-        case Event.clean: words("No codes", e.volts)
-        case Event.battery: words("Battery is low", e.volts)
+        case Event.clean: words("No codes", e.volts.map(OS.volts))
+        case Event.battery: words("Battery is low", e.volts.map(OS.volts))
         default:
             words(e.codes.count == 1 ? CodeRow.meaning(e.codes[0], car: e.car) : String(format: L("Codes found: %lld"), e.codes.count), e.codes.count == 1 ? e.codes[0] : nil)
             if e.codes.count > 1 {
@@ -267,7 +281,8 @@ private struct MomentRow: View {
     private var day: String {
         let f = DateFormatter()
         f.locale = OS.westernDigits; f.dateStyle = .medium; f.timeStyle = .none; f.doesRelativeDateFormatting = true
-        return f.string(from: moment.date)
+        let day = f.string(from: moment.date)
+        return day.prefix(1).capitalized + day.dropFirst()   // "oggi" and "hoy" start a line here
     }
 }
 
@@ -281,7 +296,7 @@ private struct DriveLine: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(verbatim: line.pid.title).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 4)
-                Text(verbatim: "\u{2066}\(line.pid.format(line.low)) – \(line.pid.format(line.high)) \(L(line.pid.unit))\u{2069}").font(.ui(13, .medium).monospacedDigit()).fixedSize()
+                Text(verbatim: "\u{2066}\(line.pid.format(line.low)) – \(line.pid.format(line.high)) \(L(line.pid.shownUnit()))\u{2069}").font(.ui(13, .medium).monospacedDigit()).fixedSize()
             }
             GeometryReader { g in
                 let scale = Trace.scale([line.low, line.high], least: Trace.least(line.pid.unit), old: nil), span = scale.upperBound - scale.lowerBound

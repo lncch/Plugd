@@ -12,7 +12,9 @@ DOCS = os.path.join(ROOT, "docs")
 DMG = "https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg"
 REPO = "https://github.com/lncch/Plugd"
 SITE = "https://plugd.almoayyad.dev/"
-NAMES = {"en": "English", "de": "Deutsch", "es": "Español", "fr": "Français", "pt": "Português", "ru": "Русский", "ar": "العربية"}
+NAMES = {"en": "English", "de": "Deutsch", "es": "Español", "fr": "Français", "it": "Italiano", "nl": "Nederlands", "pl": "Polski", "pt": "Português",
+         "tr": "Türkçe", "ru": "Русский", "uk": "Українська", "ar": "العربية", "zh-Hans": "简体中文"}
+OWN_FONT = "ar", "ru", "uk", "pl", "tr", "zh-Hans"   # letters the site's font lacks: the system's font (also in site.css)
 code = lambda l: "pt-BR" if l == "pt" else l
 folder = lambda l: "" if l == "en" else l + "/"
 read = lambda *p: open(os.path.join(*p), encoding="utf-8").read()
@@ -172,7 +174,7 @@ def pages():
 
 def no_stops(page):
     """The site's style: no full stop at the end of a headline, a line or a paragraph. Between two sentences it stays."""
-    return re.sub(r"(?<!\.)\.(?=(?:\s*</(?:a|b|strong|em|i|span|code|small)>)*\s*(?:</(?:h\d|p|li|dt|dd|td|th|div|label|summary|button|figcaption)>|<input))", "", page)
+    return re.sub(r"(?<!\.)[.。](?=(?:\s*</(?:a|b|strong|em|i|span|code|small)>)*\s*(?:</(?:h\d|p|li|dt|dd|td|th|div|label|summary|button|figcaption)>|<input))", "", page)
 
 def build():
     css, js = read(HERE, "site.css"), read(HERE, "site.js")
@@ -188,7 +190,7 @@ def build():
             top += "".join(f'<link rel="alternate" hreflang="{code(l)}" href="{SITE}{folder(l)}">\n' for l in NAMES) + f'<link rel="alternate" hreflang="x-default" href="{SITE}">\n'
         kind = "home" if path == "index.html" else "guide" if path.startswith("guides/") else "legal"
         if kind == "legal": body = f'<div class="wrap prose">\n{body}</div>\n'
-        fonts = "" if lang in ("ar", "ru") else f'<link rel="preload" href="{up}font/archivo.woff2" as="font" type="font/woff2" crossorigin>\n'
+        fonts = "" if lang in OWN_FONT else f'<link rel="preload" href="{up}font/archivo.woff2" as="font" type="font/woff2" crossorigin>\n'
         page = f'''<!doctype html>
 <html lang="{code(lang)}"{' dir="rtl"' if lang == "ar" else ""}>
 <head>

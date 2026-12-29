@@ -6,7 +6,8 @@ import json
 import os
 import re
 import sys
-LANGUAGES = {"es": "Spanish", "de": "German", "fr": "French", "pt": "Portuguese (Brazil)", "ru": "Russian"}
+LANGUAGES = {"es": "Spanish", "de": "German", "fr": "French", "pt": "Portuguese (Brazil)", "ru": "Russian",
+             "it": "Italian", "nl": "Dutch", "pl": "Polish", "tr": "Turkish", "uk": "Ukrainian", "zh-Hans": "Simplified Chinese"}
 AR = {
 # menus and window
 "About Plugd": "عن Plugd",
@@ -589,6 +590,22 @@ AR = {
 "Exhaust gas sensor": "حساس غاز العادم",
 "Particulate filter": "مرشّح الجسيمات",
 "Language": "اللغة",
+"Downloading… %lld%% of %lld MB": "جارٍ التنزيل… %lld%% من %lld ميغابايت",
+"Downloading… %lld MB": "جارٍ التنزيل… %lld ميغابايت",
+"Engine codes, read by Plugd": "أعطال المحرك، قرأها Plugd",
+"Permanent": "دائم",
+"Engine codes and live readings work now. For everything else, set up FORScan": "أعطال المحرك والقراءات المباشرة تعمل الآن. ولكل ما عداها جهّز FORScan",
+"FORScan and engine codes on your Mac": "FORScan وأعطال المحرك على الماك",
+"Open source, GPL-3.0 license": "مفتوح المصدر، برخصة GPL-3.0",
+"Set Up FORScan": "تجهيز FORScan",
+"Not now, only read engine codes": "ليس الآن، أريد قراءة أعطال المحرك فقط",
+"The car still remembers": "ما زالت السيارة تتذكر",
+"Clearing does not remove these. They go by themselves when the car sees the fault is gone, after a few days of driving. An inspection can fail until then": "المسح لا يزيل هذه الأعطال. تزول من نفسها بعد أن تتأكد السيارة من زوال العطل خلال أيام من القيادة. وقد لا تجتاز السيارة الفحص حتى ذلك الحين",
+"Units": "الوحدات",
+"For speed, distance, temperature and pressure": "للسرعة والمسافة والحرارة والضغط",
+"Kilometers and °C": "كيلومتر و°C",
+"Miles and °F": "ميل و°F",
+"Miles and °C": "ميل و°C",
 "Automatic follows your Mac": "التلقائي يتبع لغة الماك",
 "Reopen Plugd to change the language": "أعد فتح Plugd لتطبيق اللغة",
 "Automatic (%@)": "تلقائي (%@)",
@@ -828,7 +845,7 @@ def write(code, comment, table):
         for k, v in table.items(): f.write('"%s" = "%s";\n' % (esc(k), esc(v.replace(" > ", "\u00a0> "))))   # no line starts with ">"
 
 interface = list(AR)   # every text except the code meanings
-UNITS = ["rpm", "km/h", "kPa", "g/s", "L/h", "min", "km", "N·m", "Pa"]   # only where a language writes them differently
+UNITS = ["rpm", "km/h", "kPa", "g/s", "L/h", "min", "km", "N·m", "Pa", "mph", "mi", "gal/h", "psi", "lb·ft"]   # only where a language writes them differently
 add_codes("Arabic", AR, WHOLE, PARTS, STATES, NUMBERED, (" (الصف %s)", " (الصف %s، الحساس %s)"))
 write("ar", "Arabic. Made by tools/strings.py: change the table there, not this file.", {k: rtl(v) for k, v in AR.items()})
 write("en", "English is the text in the code itself; this file only tells macOS that English is offered.", {})

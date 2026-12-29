@@ -37,7 +37,7 @@ If you like it, give it a ⭐. It helps other Ford owners find it.
 - Reads engine codes without opening FORScan: what each code means, what the engine was doing when it was set, and which self-checks are done before an inspection
 - Copies the codes as text for your mechanic, and clears them after a warning
 - Shows a live dashboard (RPM, speed, temperatures, fuel and more) while FORScan is closed, with a small graph per reading, and records it to a CSV file
-- Speaks English or Arabic, right to left, and you pick the language in Settings
+- Speaks 13 languages, with Arabic right to left, and shows miles and °F or kilometers and °C. You pick both in Settings
 - Removes Wine and FORScan for you before you delete Plugd
 - Lives in the menu bar if you want, and can start at login (macOS 13 or later)
 - Tells you when a new FORScan version is out, and when your license runs out

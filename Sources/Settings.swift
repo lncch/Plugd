@@ -15,13 +15,14 @@ enum Settings {
     static var wifiAddress: String { UserDefaults.standard.string(forKey: "wifiAddress") ?? wifiDefault }
 
     /// The languages Plugd has, each by its own name. "pt" is Brazilian. Also in build.sh (CFBundleLocalizations).
-    static let languages = [("en", "English"), ("de", "Deutsch"), ("es", "Español"), ("fr", "Français"), ("pt", "Português (Brasil)"), ("ru", "Русский"), ("ar", "العربية")]
+    static let languages = [("en", "English"), ("de", "Deutsch"), ("es", "Español"), ("fr", "Français"), ("it", "Italiano"), ("nl", "Nederlands"), ("pl", "Polski"), ("pt", "Português (Brasil)"), ("tr", "Türkçe"),
+                            ("ru", "Русский"), ("uk", "Українська"), ("ar", "العربية"), ("zh-Hans", "简体中文")]
 
     /// The language picked for Plugd alone (a code from `languages`), or "" to follow the Mac. macOS reads it when the app starts.
     static var language: String {
         get {
             let own = Bundle.main.bundleIdentifier.flatMap { UserDefaults.standard.persistentDomain(forName: $0) }
-            return (own?["AppleLanguages"] as? [String])?.first.map { String($0.prefix(2)) } ?? ""
+            return (own?["AppleLanguages"] as? [String])?.first.map { own in languages.first { own.hasPrefix($0.0) }?.0 ?? String(own.prefix(2)) } ?? ""
         }
         set {
             if newValue.isEmpty { UserDefaults.standard.removeObject(forKey: "AppleLanguages") }
@@ -82,6 +83,7 @@ struct SettingsPage: View {
     @AppStorage("askWorked") private var askWorked = true
     @AppStorage("remindBackup") private var remindBackup = true
     @AppStorage("seenWelcome") private var seenWelcome = false
+    @AppStorage("units") private var units = ""
     @AppStorage("adapterPort") private var adapterPort = ""
     @AppStorage("wifiAddress") private var wifiAddress = Settings.wifiDefault
     @State private var openAtLogin = Settings.openAtLoginKnown
@@ -101,15 +103,18 @@ struct SettingsPage: View {
                         ? "That is not an address. It looks like 192.168.0.10:35000"
                         : "Join the adapter's Wi-Fi network first. Most adapters use 192.168.0.10:35000. In FORScan, set the connection type to WiFi yourself") {
                         TextField(Settings.wifiDefault, text: $wifiAddress)
-                            .field(bad: ELM.tcpAddress(wifiAddress) == nil).frame(width: 190)
+                            .field(bad: ELM.tcpAddress(wifiAddress) == nil).frame(width: 190).environment(\.layoutDirection, .leftToRight)
                     }
                 }
             }
             group("General") {
-                row("globe", "Language", language == languageAtStart ? "Automatic follows your Mac" : "Reopen Plugd to change the language") {
-                    if language != languageAtStart { Button("Reopen Plugd") { Settings.reopen() } }
+                row("globe", "Language", language == languageAtStart ? "Automatic follows your Mac" : engine.running || engine.busy ? "Quit FORScan first" : "Reopen Plugd to change the language") {
+                    if language != languageAtStart { Button("Reopen Plugd") { Settings.reopen() }.disabled(engine.running || engine.busy) }
                     let automatic = String(format: L("Automatic (%@)"), Settings.languages.first { $0.0 == Settings.automaticLanguage }?.1 ?? "English")
                     Dropdown(title: "Language", choice: $language, options: [.init(id: "", text: automatic)] + Settings.languages.map { .init(id: $0.0, text: $0.1) })
+                }
+                row("ruler", "Units", "For speed, distance, temperature and pressure") {
+                    Dropdown(title: "Units", choice: $units, options: [.init(id: "", text: String(format: L("Automatic (%@)"), L(Units.country.title)))] + Units.allCases.map { .init(id: $0.rawValue, text: L($0.title)) })
                 }
                 // The menu bar item and Open at login need macOS 13.
                 if OS.modern {

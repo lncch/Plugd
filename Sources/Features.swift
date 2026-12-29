@@ -37,6 +37,7 @@ extension Engine {
                 codesCheckedAt = nil
                 freeze = nil
                 readiness = nil
+                permanent = []
             }
             chip = nil
             liveError = nil   // live readings start again by themselves with the next adapter
@@ -100,20 +101,22 @@ extension Engine {
         codes = .checking
         freeze = nil
         readiness = nil
+        permanent = []
         let log = forscanLog()
         let known = cars
-        let (result, frame, ready, car, vin) = await Task.detached {
+        let (result, frame, ready, kept, car, vin) = await Task.detached {
             let r = ELM.readCodes(port)
             var car = log.flatMap { try? Data(contentsOf: $0) }.flatMap { Engine.carLabel(log: String(decoding: $0, as: UTF8.self)) }
             // The car's own VIN beats FORScan's last car: this may be another one.
             if let vin = r.vin { car = Engine.known(vin: vin, in: known)?.id }
-            return (r.codes, r.freeze, r.readiness, car, r.vin)
+            return (r.codes, r.freeze, r.readiness, r.permanent, car, r.vin)
         }.value
         // The adapter was unplugged or changed meanwhile: drop the answer, and don't leave "checking" up.
         guard self.port == port else { if codes == .checking { codes = nil }; return }
         codes = result
         freeze = frame
         readiness = ready
+        permanent = kept
         codesCar = car
         recognize(vin: vin)
         codesCheckedAt = Date()
@@ -129,33 +132,34 @@ extension Engine {
         }
     }
 
-    /// The last check as plain text, to paste to a mechanic. English, like the codes themselves.
-    nonisolated static func codesReport(stored: [String], pending: [String], freeze: ELM.Freeze?, readiness: ELM.Readiness?, volts: String?, car: String? = nil) -> String {
-        var lines = ["Engine codes, read by Plugd"]
-        let line = { (code: String, kind: String) in
-            "\(code) (\(kind)): \(DTC.meaning(code) ?? DTC.fordMeaning(code, car: car).map { "Ford: \($0)" } ?? DTC.system(code))"
-        }
-        lines += stored.map { line($0, "stored") } + pending.filter { !stored.contains($0) }.map { line($0, "pending") }
-        if stored.isEmpty && pending.isEmpty { lines.append("No codes") }
+    /// The last check as plain text, to send to a garage, in the owner's language.
+    nonisolated static func codesReport(stored: [String], pending: [String], freeze: ELM.Freeze?, readiness: ELM.Readiness?, volts: String?, car: String? = nil, units: Units = .now, permanent: [String] = [], at: Date? = nil) -> String {
+        var lines = [L("Engine codes, read by Plugd")]
+        // The model without the end of the VIN: this text goes to other people.
+        let about = [car?.components(separatedBy: " · ").first, at?.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: OS.westernDigits))].compactMap { $0 }
+        if !about.isEmpty { lines += [about.joined(separator: ", "), ""] }
+        let line = { (code: String, kind: String) in "\(code) (\(L(kind))): \(CodeRow.meaning(code, car: car))" }
+        lines += stored.map { line($0, "Stored") } + pending.filter { !stored.contains($0) }.map { line($0, "Pending") } + permanent.map { line($0, "Permanent") }
+        if stored.isEmpty && pending.isEmpty && permanent.isEmpty { lines.append(L("No codes")) }
         if let freeze {
             lines.append("")
-            lines.append("When \(freeze.code) was set:")
-            lines += ELM.pids.compactMap { pid in freeze.values[pid.id].map { "  \(pid.name): \(pid.format($0)) \(pid.unit)" } }
+            lines.append(String(format: L("What the engine was doing when %@ was set"), freeze.code) + ":")
+            lines += ELM.pids.compactMap { pid in freeze.values[pid.id].map { "  \(pid.title): \(pid.format($0, units)) \(L(pid.shownUnit(units)))" } }
         }
         if let readiness {
             lines.append("")
-            lines.append("Check engine light: \(readiness.light ? "on" : "off")")
-            lines.append("Self-checks finished: \(readiness.done.count) of \(readiness.done.count + readiness.waiting.count)")
-            if !readiness.waiting.isEmpty { lines.append("Still waiting: \(readiness.waiting.joined(separator: ", "))") }
+            lines.append(L(readiness.light ? "Check engine light is on" : "Check engine light is off"))
+            lines.append(String(format: L("Self-checks: %lld of %lld finished"), readiness.done.count, readiness.done.count + readiness.waiting.count))
+            if !readiness.waiting.isEmpty { lines.append(L("Waiting") + ": " + readiness.waiting.map { L($0) }.joined(separator: ", ")) }
         }
-        if let volts { lines += ["", "Battery: \(volts)"] }
+        if let volts { lines += ["", L("Battery") + ": " + OS.volts(volts)] }
         return lines.joined(separator: "\n")
     }
 
     /// The text for the Copy button, once a check has worked.
     var codesText: String? {
         guard case .ok(let s, let p) = codes else { return nil }
-        return Self.codesReport(stored: s, pending: p, freeze: freeze, readiness: readiness, volts: adapter?.volts, car: codesCar)
+        return Self.codesReport(stored: s, pending: p, freeze: freeze, readiness: readiness, volts: adapter?.volts, car: codesCar, permanent: permanent, at: codesCheckedAt)
     }
 
     /// Adds one check's codes to one car's history. A code counts once per day, so pressing Check again adds nothing.
@@ -174,7 +178,7 @@ extension Engine {
     /// The text is picked by count (1, 2, more), like "file"/"files", so English and Arabic both read right.
     nonisolated static func seenText(_ seen: CodeSeen, now: Date, calendar: Calendar = .current) -> String {
         if calendar.isDate(seen.first, inSameDayAs: now) { return L("New") }
-        let since = seen.first.formatted(.dateTime.day().month())
+        let since = seen.first.formatted(.dateTime.day().month().locale(OS.westernDigits))
         switch seen.count {
         case ...1: return String(format: L("First seen %@"), since)
         case 2: return String(format: L("Seen on 2 days since %@"), since)
@@ -198,14 +202,14 @@ extension Engine {
         if mergeHistory(h, codes: [], now: day2, calendar: cal) != h { fails.append("history with no codes") }
         let back = try? JSONDecoder().decode([String: [String: CodeSeen]].self, from: JSONEncoder().encode(["Ford Focus · VIN …12345": h]))
         if back?["Ford Focus · VIN …12345"] != h { fails.append("history JSON round trip") }
-        if !codesReport(stored: ["P1450"], pending: [], freeze: nil, readiness: nil, volts: nil, car: "Ford Focus · VIN …12345").contains("P1450 (stored): Ford: Fuel vapour") {
+        if !codesReport(stored: ["P1450"], pending: [], freeze: nil, readiness: nil, volts: nil, car: "Ford Focus · VIN …12345").contains(L("Fuel vapour (EVAP) system cannot release the fuel tank vacuum")) {
             fails.append("report lacks the Ford meaning")
         }
-        if !codesReport(stored: ["P1450"], pending: [], freeze: nil, readiness: nil, volts: nil, car: "Mazda 3 · VIN …12345").contains("P1450 (stored): Engine and transmission") {
+        if !codesReport(stored: ["P1450"], pending: [], freeze: nil, readiness: nil, volts: nil, car: "Mazda 3 · VIN …12345").contains("P1450 (\(L("Stored"))): " + L(DTC.system("P1450"))) {
             fails.append("report shows a Ford meaning on a Mazda")
         }
         // The seen text: compared with L(), so the test passes in Arabic too.
-        let since = day1.formatted(.dateTime.day().month())
+        let since = day1.formatted(.dateTime.day().month().locale(OS.westernDigits))
         if seenText(CodeSeen(first: day1, last: later, count: 1), now: later, calendar: cal) != L("New") { fails.append("seenText new") }
         if seenText(CodeSeen(first: day1, last: day1, count: 1), now: day2, calendar: cal) != String(format: L("First seen %@"), since) { fails.append("seenText 1 day") }
         if seenText(CodeSeen(first: day1, last: day2, count: 2), now: day2, calendar: cal) != String(format: L("Seen on 2 days since %@"), since) { fails.append("seenText 2 days") }
@@ -221,12 +225,13 @@ extension Engine {
 
     static func reportSelfTest() -> [String] {
         let text = codesReport(stored: ["P0133"], pending: ["P0133", "P0300"], freeze: ELM.Freeze(code: "P0133", values: [0x0D: 80]),
-                               readiness: ELM.Readiness([0x81, 0x07, 0x65, 0x04]), volts: "12.6 V")
-        let want = ["P0133 (stored): ", "P0300 (pending): ", "When P0133 was set:", "Speed: 80 km/h", "Check engine light: on",
-                    "Self-checks finished: 6 of 7", "Still waiting: Evaporative system", "Battery: 12.6 V"]
+                               readiness: ELM.Readiness([0x81, 0x07, 0x65, 0x04]), volts: "12.6 V", car: "Ford Focus · VIN …12345", units: .metric, permanent: ["P0420"])
+        let want = ["P0133 (\(L("Stored"))): ", "P0300 (\(L("Pending"))): ", "P0420 (\(L("Permanent"))): ", L("Speed") + ": 80 " + L("km/h"), L("Check engine light is on"),
+                    String(format: L("Self-checks: %lld of %lld finished"), 6, 7), L("Waiting") + ": " + L("Evaporative system"), L("Battery") + ": " + OS.volts("12.6 V"), "\nFord Focus"]
         var fails = want.filter { !text.contains($0) }.map { "report lacks \($0.debugDescription)" }
+        if text.contains("12345") { fails.append("report shows the end of the VIN") }
         if text.components(separatedBy: "P0133 (").count != 2 { fails.append("report lists P0133 twice") }
-        if !codesReport(stored: [], pending: [], freeze: nil, readiness: nil, volts: nil).contains("No codes") { fails.append("empty report") }
+        if !codesReport(stored: [], pending: [], freeze: nil, readiness: nil, volts: nil).contains(L("No codes")) { fails.append("empty report") }
         return fails
     }
 
@@ -784,6 +789,8 @@ extension Engine {
         // letter after F, so the long hex lines in FORScan's log stay. Backup lines ("726G1G1…") stay too.
         t = t.replacingOccurrences(of: #"(?<![A-Za-z0-9])(?![0-9A-F]{3}G[0-9]+G[0-9]+)[A-Za-z0-9]{0,40}?(?=[A-HJ-NPR-Z0-9]{0,12}[GHJ-NPR-Z])[A-HJ-NPR-Z0-9]{13}[0-9]{4}[A-Za-z0-9]*"#,
                                    with: "[VIN]", options: [.regularExpression, .caseInsensitive])
+        // The car's answer with its VIN, as hex bytes: "62F190" or "490201" and 17 times two digits.
+        t = t.replacingOccurrences(of: #"(62\s*F1\s*90|49\s*02\s*01)(?:\s*[0-9A-F]{2}){8,17}"#, with: "$1[VIN]", options: [.regularExpression, .caseInsensitive])
         // FORScan's own masked form, "1FA*********23456": the last digits still point at one car.
         t = t.replacingOccurrences(of: #"(?<![A-Za-z0-9])[A-HJ-NPR-Z0-9]{3}\*{6,}[A-HJ-NPR-Z0-9]{3,8}(?![A-Za-z0-9])"#, with: "[VIN]",
                                    options: [.regularExpression, .caseInsensitive])
@@ -826,7 +833,7 @@ extension Engine {
         if out.contains("654321") || out.contains("777777") || !out.contains("_PCM.abt") { fails.append("VIN in a file name or in lower case left in report") }
         if !out.contains("module 7E0") || !out.contains("/Users/[user]/Documents") { fails.append("normal text removed") }
         let hex = "7E8 62F19031464148503245383944473132333435", glued = redact("Added O:\\mustang1fadp3k2xjl654321.ab, O:\\1FADP3K2XJL654321copy.abt\n\(hex)", secrets: [], user: "jdoe")
-        if glued != "Added O:\\[VIN].ab, O:\\[VIN].abt\n\(hex)" { fails.append("VIN stuck to other letters: \(glued)") }
+        if glued != "Added O:\\[VIN].ab, O:\\[VIN].abt\n7E8 62F190[VIN]" { fails.append("VIN stuck to other letters: \(glued)") }
         // FORScan's log uses CRLF: lines after a key line must stay, and only the last lines are kept.
         let crlf = redact("12:00 [GUI] Started\r\n12:01 [GUI] Registry Key: \(key)\r\n12:02 [GUI] Connected ok\r\nlast", secrets: [], user: "jdoe")
         if crlf.contains("Ab3+") { fails.append("key left in a CRLF log") }

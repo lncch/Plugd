@@ -30,6 +30,8 @@ MORE = (("oil", "Oil temp", "°C"), ("run", "Engine running", "min"), ("rate", "
         ("pressure", "Intake pressure", "kPa"), ("flow", "Air flow", "g/s"), ("outside", "Outside air", "°C"))
 GROUPS = (("Engine", ("rpm", "coolant", "load", "oil", "run")), ("Fuel", ("fuel", "rate", "trim", "long")), ("Air", ("throttle", "air", "pressure", "flow")), ("Car", ("speed", "battery", "outside")))
 DAYS = {"en": ("Today", "Yesterday", "Mar 14", "Mar 2"), "de": ("Heute", "Gestern", "14. März", "2. März"), "es": ("Hoy", "Ayer", "14 mar", "2 mar"), "fr": ("Aujourd’hui", "Hier", "14 mars", "2 mars"),
+        "it": ("Oggi", "Ieri", "14 mar", "2 mar"), "nl": ("Vandaag", "Gisteren", "14 mrt", "2 mrt"), "pl": ("Dzisiaj", "Wczoraj", "14 mar", "2 mar"), "tr": ("Bugün", "Dün", "14 Mar", "2 Mar"),
+        "uk": ("Сьогодні", "Вчора", "14 бер.", "2 бер."), "zh-Hans": ("今天", "昨天", "3月14日", "3月2日"),
         "pt": ("Hoje", "Ontem", "14 de mar.", "2 de mar."), "ru": ("Сегодня", "Вчера", "14 мар.", "2 мар."), "ar": ("اليوم", "أمس", "14 مارس", "2 مارس")}
 CODES = (("P0171", "Fuel mixture too lean (bank 1)", "Stored"), ("P0420", "Catalytic converter efficiency below limit (bank 1)", "Stored"), ("P0302", "Misfire on cylinder 2", "Pending"))
 GUIDE = (
@@ -54,7 +56,8 @@ GUIDE = (
     ("Undo a change", "undo", ("Open the same module's As-Built format", "Click Load, pick your backup on drive O:, then Write")),
     ("Stay safe while writing", "safe", ("Connect a battery charger before you write settings", "Do not turn the car off or unplug the adapter during a write")),
 )
-LANGUAGES = (("en", "English"), ("de", "Deutsch"), ("es", "Español"), ("fr", "Français"), ("pt", "Português (Brasil)"), ("ru", "Русский"), ("ar", "العربية"))
+LANGUAGES = (("en", "English"), ("de", "Deutsch"), ("es", "Español"), ("fr", "Français"), ("it", "Italiano"), ("nl", "Nederlands"),
+             ("pl", "Polski"), ("pt", "Português (Brasil)"), ("tr", "Türkçe"), ("ru", "Русский"), ("uk", "Українська"), ("ar", "العربية"), ("zh-Hans", "简体中文"))
 SETTINGS = (
     ("General", (("Open at login", "Starts in the menu bar, without a window", False),
                  ("Show in menu bar", "Plugd stays there when you close the window", True))),
@@ -175,12 +178,13 @@ def window(lang, alt):
     up = "" if lang == "en" else "../"
     lists = (("port", "Adapter", choice(w("Automatic"), True) + choice("usbserial-1420", False) + choice(w("Wi-Fi adapter"), False, ' class="apart"')),
              ("lang", "Language", "".join(choice(n, l == lang, f' lang="{l}" href="{(up + ("" if l == "en" else l + "/")) or "./"}#demo"', "a") for l, n in LANGUAGES)))
+    units = choice(w("Automatic"), True) + "".join(choice(w(n), False) for n in ("Kilometers and °C", "Miles and °F", "Miles and °C"))
+    lists += (("units", "Units", units),)
     drop = lambda k, title, detail, now: (f'<li><div class="set"><span><b>{w(title)}</b>{w(detail) if detail else ""}</span>'
                                           + opens(k, f'<span><bdi>{now}</bdi></span>{icon("choose")}', "b", "listbox", f' aria-label="{w(title)}"') + "</div></li>")
     helps = "".join(f'<{tag} role="menuitem" tabindex="-1"{more}>{icon(i)}<span>{w(n)}</span></{tag.split()[0]}>' for tag, i, n, more in (
-        ("button type=button", "guide", "How to Use Plugd", ' data-go="guide"'),
         ("a", "plug", "Which adapter do I need?", f' href="{"" if lang == "ar" else up}guides/forscan-mac-adapter.html"'),
-        ("a", "report", "Report a Problem…", ' class="apart" href="https://github.com/lncch/Plugd/issues"')))
+        ("a", "report", "Report a Problem…", ' href="https://github.com/lncch/Plugd/issues"')))
     floats = ("".join(f'<div class="float big" id="o-{k}" role="listbox" tabindex="-1" aria-label="{w(n)}" hidden>{body}</div>' for k, n, body in lists)
               + f'<div class="float" id="o-help" role="menu" tabindex="-1" aria-label="{w("Help")}" hidden>{helps}</div>'
               + f'<div class="float name" id="o-car" role="dialog" tabindex="-1" aria-label="{w("Your car")}" hidden><span>{w("Name")}</span><input type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="{w("Your car")}" aria-label="{w("Name")}"></div>')
@@ -189,7 +193,7 @@ def window(lang, alt):
            f'<div>{button("Cancel", "keep")}{button("Clear Codes", "erase", " danger")}</div></div></div>')
 
     settings = ('<div class="body narrow">' + f'<b>{w("Adapter")}</b><ul class="sets">{drop("port", "Adapter to use", "Pick yours if Plugd misses it", w("Automatic"))}</ul>' + "".join(
-        f'<b>{w(g)}</b><ul class="sets">{drop("lang", "Language", "", dict(LANGUAGES)[lang]) if g == "General" else ""}{"".join(f"""<li><label><span><b>{w(n)}</b>{w(d)}</span><input type="checkbox" role="switch"{" checked" if on else ""}></label></li>""" for n, d, on in rows)}</ul>' for g, rows in SETTINGS) + "</div>")
+        f'<b>{w(g)}</b><ul class="sets">{drop("lang", "Language", "", dict(LANGUAGES)[lang]) + drop("units", "Units", "For speed, distance, temperature and pressure", w("Automatic")) if g == "General" else ""}{"".join(f"""<li><label><span><b>{w(n)}</b>{w(d)}</span><input type="checkbox" role="switch"{" checked" if on else ""}></label></li>""" for n, d, on in rows)}</ul>' for g, rows in SETTINGS) + "</div>")
 
     return f'''<div class="live win" id="demo" role="group" aria-label="{alt}"><div class="w">
   <div class="sidebar"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>{opens("car", f"<span>{w('Your car')}</span>{icon('choose')}", "car", "dialog", f' data-first="{w("Your car")[0]}"')}<ul class="stops">{stops}</ul>
@@ -208,7 +212,7 @@ def window(lang, alt):
 </div></div>'''
 
 
-UNTIL = {"en": "Mar 14", "de": "14. März", "es": "14 mar", "fr": "14 mars", "pt": "14 de mar.", "ru": "14 мар.", "ar": "14 مارس"}
+UNTIL = {"en": "Mar 14", "de": "14. März", "es": "14 mar", "fr": "14 mars", "it": "14 mar", "nl": "14 mrt", "pl": "14 mar", "tr": "14 Mar", "uk": "14 бер.", "zh-Hans": "3月14日", "pt": "14 de mar.", "ru": "14 мар.", "ar": "14 مارس"}
 
 
 def pieces(lang):

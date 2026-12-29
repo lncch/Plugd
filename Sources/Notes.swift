@@ -145,7 +145,19 @@ enum Go {
     case page(Page), back, forward, sidebar
 
     static let name = Notification.Name("plugdGo")
-    func send() { NotificationCenter.default.post(name: Self.name, object: self) }
+    /// Chosen while the window was closed. The window goes there when it opens.
+    @MainActor static var waiting: Go?
+    /// SwiftUI only gives this to a view, so the Settings… menu item hands it over (macOS 13; before that the window never closes alone).
+    @MainActor static var openWindow: () -> Void = {}
+
+    @MainActor func send() {
+        if case .page = self, !NSApp.windows.contains(where: { ($0.isVisible || $0.isMiniaturized) && $0.frame.width > 300 }) {
+            Self.waiting = self
+            Self.openWindow()
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        NotificationCenter.default.post(name: Self.name, object: self)
+    }
 }
 
 /// The pages someone went through, for Back and Forward.

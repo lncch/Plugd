@@ -66,7 +66,7 @@ struct HomePage: View {
                 VStack(alignment: .leading, spacing: 6) { help }.foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
             facts
-            if engine.stage == .ready, !engine.hasConnected, !hideHowTo { firstTime }
+            if engine.ready, engine.stage == .ready, !engine.hasConnected, !hideHowTo { firstTime }
             if !nothingChecked { codes }
             if !engine.running, engine.stage != .busy, noCodes { next }
         }
@@ -93,6 +93,8 @@ struct HomePage: View {
         default:
             if engine.adapter?.lowBattery == true {
                 Text("Car battery is low. Put a charger on before you change any settings").foregroundStyle(Theme.warn)
+            } else if !engine.ready {
+                Text("Engine codes and live readings work now. For everything else, set up FORScan")
             } else if engine.carBackups == 0 {
                 Text("No backup of your car's settings yet. Save one before you change anything")
             } else {
@@ -197,7 +199,7 @@ struct HomePage: View {
     private var facts: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 118), spacing: 16, alignment: .topLeading)], alignment: .leading, spacing: 14) {
             if let volts = engine.adapter?.volts, engine.adapter?.inCar == true {
-                Fact(title: "Battery", value: "\u{2066}\(volts)\u{2069}", warn: engine.adapter?.lowBattery == true,
+                Fact(title: "Battery", value: "\u{2066}\(OS.volts(volts))\u{2069}", warn: engine.adapter?.lowBattery == true,
                      help: "Voltage at the OBD port. Click to read it again") { Task { await engine.probeAdapter() } }
                     .disabled(!engine.canUseAdapter)
             }
@@ -212,7 +214,7 @@ extension Engine {
     var licenseText: (text: String, warn: Bool)? {
         guard let l = license else { return nil }
         guard let date = l.expires, let days = l.daysLeft else { return (L("Standard"), false) }
-        return days < 0 ? (L("Expired"), true) : (String(format: L("Until %@"), date.formatted(.dateTime.day().month())), days <= 14)
+        return days < 0 ? (L("Expired"), true) : (String(format: L("Until %@"), date.formatted(.dateTime.day().month().locale(OS.westernDigits))), days <= 14)
     }
 }
 

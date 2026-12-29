@@ -171,7 +171,8 @@ struct ELM {
 
     /// "192.168.0.10:35000", with or without "tcp:" in front. No port means 35000, what Wi-Fi ELM327 adapters use.
     static func tcpAddress(_ text: String) -> (host: String, port: UInt16)? {
-        let t = text.trimmingCharacters(in: .whitespaces)
+        // A Chinese or Japanese keyboard types "：" and "。" and wide digits.
+        let t = (text.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? text).replacingOccurrences(of: "｡", with: ".").trimmingCharacters(in: .whitespaces)
         let parts = (t.hasPrefix("tcp:") ? String(t.dropFirst(4)) : t).split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count == 1 || parts.count == 2, let port = parts.count == 2 ? UInt16(parts[1]) : 35000, port > 0 else { return nil }
         var a = in_addr()
@@ -376,26 +377,29 @@ struct ELM {
 
     /// Reads stored (mode 03) and pending (mode 07) OBD-II codes. Only emission-related modules answer these.
     /// With a stored code, also reads its freeze frame. Always reads the self-checks.
-    static func readCodes(_ path: String) -> (codes: Codes, freeze: Freeze?, readiness: Readiness?, vin: String?) {
-        guard let e = open(path) else { return (.failed("The adapter did not answer. Unplug it and plug it back in"), nil, nil, nil) }
+    static func readCodes(_ path: String) -> (codes: Codes, freeze: Freeze?, readiness: Readiness?, permanent: [String], vin: String?) {
+        guard let e = open(path) else { return (.failed("The adapter did not answer. Unplug it and plug it back in"), nil, nil, [], nil) }
         defer { e.close() }
-        guard e.connect() != nil else { return (.failed(noCar), nil, nil, nil) }
+        guard e.connect() != nil else { return (.failed(noCar), nil, nil, [], nil) }
         let proto = e.ask("ATDPN") { $0.range(of: "^A?[0-9A-C]$", options: .regularExpression) != nil }.elmLines.first ?? ""
         let can = "6789ABC".contains(proto.uppercased().last ?? "0")
         _ = e.send(can ? "ATH1" : "ATH0")
         let storedRaw = e.ask("03", timeout: 5) { DTC.whole($0, mode: 0x43, can: can) || $0.elmLines.allSatisfy(DTC.rejected) && !$0.isEmpty }
         let pendingRaw = e.ask("07", timeout: 5) { DTC.whole($0, mode: 0x47, can: can) || $0.elmLines.allSatisfy(DTC.rejected) && !$0.isEmpty }
+        // Cars since about 2010 also keep codes that clearing does not remove. Older ones don't know the question.
+        let keptRaw = can ? e.ask("0A", timeout: 3) { DTC.whole($0, mode: 0x4A, can: can) || $0.elmLines.allSatisfy(DTC.rejected) && !$0.isEmpty } : ""
         _ = e.send("ATH0")
-        if let err = DTC.errorMessage(storedRaw) { return (.failed(err), nil, nil, nil) }
+        if let err = DTC.errorMessage(storedRaw) { return (.failed(err), nil, nil, [], nil) }
         // Part of a long reply never arrived: showing the codes that did would hide the others.
-        if can, DTC.cutShort(storedRaw) { return (.failed("The adapter cut the reply short. Try again"), nil, nil, nil) }
+        if can, DTC.cutShort(storedRaw) { return (.failed("The adapter cut the reply short. Try again"), nil, nil, [], nil) }
         let stored = DTC.parse(storedRaw, mode: 0x43, can: can)
         // "No codes" needs a reply that says so. Damaged three times over is not one.
-        if stored.isEmpty, !DTC.answered(storedRaw, mode: 0x43, can: can) { return (.failed("The adapter cut the reply short. Try again"), nil, nil, nil) }
+        if stored.isEmpty, !DTC.answered(storedRaw, mode: 0x43, can: can) { return (.failed("The adapter cut the reply short. Try again"), nil, nil, [], nil) }
         // A car that rejects the pending request still has its stored codes: show those, with no pending ones.
         let pending = DTC.errorMessage(pendingRaw) == nil && !(can && DTC.cutShort(pendingRaw)) ? DTC.parse(pendingRaw, mode: 0x47, can: can) : []
+        let kept = can && DTC.errorMessage(keptRaw) == nil && !DTC.cutShort(keptRaw) ? DTC.parse(keptRaw, mode: 0x4A, can: can).filter { !(stored + pending).contains($0) } : []
         let ready = e.ask("0101", timeout: 3) { Readiness.best($0) != nil || $0.contains("NO DATA") || $0.contains("7F") || Self.mode01Data($0, pid: 1)?.count == 4 }
-        return (.ok(stored: stored, pending: pending), stored.isEmpty ? nil : e.freezeFrame(), Readiness.best(ready), e.vin())
+        return (.ok(stored: stored, pending: pending), stored.isEmpty ? nil : e.freezeFrame(), Readiness.best(ready), kept, e.vin())
     }
 
     /// Clears the engine's stored codes and freeze frame (mode 04). Returns what went wrong, or nil.
@@ -441,17 +445,28 @@ enum DTC {
     }
 
     /// True when a CAN first frame ("7E8 10 0A …") promised more bytes than its "21", "22" … frames brought.
-    /// 11-bit headers only, which is what every car with OBD on CAN since 2008 uses for these replies.
+    /// Also when one module's line is damaged: the others may say "no codes" while this one had some.
     static func cutShort(_ text: String) -> Bool {
         var want: [String: Int] = [:], have: [String: Int] = [:]
         for line in text.elmLines {
-            let t = line.split(separator: " ")
-            guard t.count > 2, t[0].count == 3, let pci = UInt8(t[1], radix: 16), let low = UInt8(t[2], radix: 16) else { continue }
-            let module = String(t[0])
-            if pci >> 4 == 1 { want[module] = Int(pci & 0x0F) << 8 | Int(low); have[module] = t.count - 3 }
-            else if pci >> 4 == 2 { have[module, default: 0] += t.count - 2 }
+            guard let (module, body) = frame(line) else { continue }
+            guard let b = ELM.hex(body.joined(separator: " ")), b.count > 1 else { return true }
+            switch b[0] >> 4 {
+            case 0: if b.count <= Int(b[0]) { return true }
+            case 1: want[module] = Int(b[0] & 0x0F) << 8 | Int(b[1]); have[module] = b.count - 2
+            case 2: have[module, default: 0] += b.count - 1
+            default: break
+            }
         }
         return want.contains { have[$0.key, default: 0] < $0.value }
+    }
+
+    /// Which module sent a CAN line, and the rest of it: "7E8 …" (11-bit id) or "18 DA F1 10 …" (29-bit id, many Hondas and Volvos).
+    static func frame(_ line: String) -> (module: String, body: ArraySlice<Substring>)? {
+        let t = line.split(separator: " ")
+        if t.count > 1, t[0].count == 3, UInt16(t[0], radix: 16) != nil { return (String(t[0]), t.dropFirst()) }
+        if t.count > 4, t[0].count == 2, t[0].hasPrefix("1"), t[..<4].allSatisfy({ UInt8($0, radix: 16) != nil }) { return (t[..<4].joined(), t.dropFirst(4)) }
+        return nil
     }
 
     /// Every module's part of the reply arrived in full. An adapter's plain "NO DATA" counts: older cars say it when there are no codes.
@@ -461,8 +476,7 @@ enum DTC {
         if can {
             // The count byte says how many codes there are; three at most fit in one frame.
             return !cutShort(text) && text.elmLines.allSatisfy { line in
-                let t = line.split(separator: " ")
-                guard t.first?.count == 3, let b = ELM.hex(t.dropFirst().joined(separator: " ")), b.count > 2, b[0] >> 4 == 0, b[1] == mode else { return true }
+                guard let body = frame(line)?.body, let b = ELM.hex(body.joined(separator: " ")), b.count > 2, b[0] >> 4 == 0, b[1] == mode else { return true }
                 return b.count > Int(b[0]) && Int(b[0]) >= 2 + 2 * Int(b[2])
             }
         }
@@ -484,8 +498,8 @@ enum DTC {
     /// A code that ends in 7F (P207F is "43 01 20 7F") is not a rejection: there "43" or "47" comes first.
     static func rejected(_ line: String) -> Bool {
         let t = line.split(separator: " ")
-        guard let i = t.firstIndex(of: "7F"), i + 1 < t.count, ["03", "07"].contains(t[i + 1]) else { return false }
-        return !t[..<i].contains { $0 == "43" || $0 == "47" }
+        guard let i = t.firstIndex(of: "7F"), i + 1 < t.count, ["03", "07", "0A"].contains(t[i + 1]) else { return false }
+        return !t[..<i].contains { ["43", "47", "4A"].contains($0) }
     }
 
     /// Turns an ELM327 reply into codes like "P0133".
@@ -570,6 +584,7 @@ enum DTC {
             ("7E8 04 43 01 01 71 00 00 00", true, true, true), ("7E8 02 43 00", true, true, true), ("7E8 02 43 0", true, false, false), ("7E8 04 43 01 01 7", true, false, false),
             ("7E8 04 43 01 01", true, false, false), ("7E8 04 43 02 01 71", true, false, true), ("7E8 10 0A 43 04 01 33 02 34", true, false, true), ("18 DA F1 10 02 43 00", true, true, true),
             ("NO DATA", true, true, true), ("x\u{1}", true, false, false), ("7E8 02 43 00\nBUFFER FULL", true, false, true),
+            ("7E8 02 43 00\n7E9 04 43 01 07 0", true, false, true), ("18 DA F1 10 04 43 01 07", true, false, false), ("18 DA F1 10 02 43 00\n18 DA F1 18 10 0A 43 04 01 33 02 34", true, false, true),
             ("43 00 00 00 00 00 00", false, true, true), ("43 01 71 00 00", false, false, true), ("43 01 7", false, false, false), ("43 00 00 00 00 00 00\n4", false, false, true)] as [(String, Bool, Bool, Bool)]
             where whole(text, mode: 0x43, can: can) != isWhole || answered(text, mode: 0x43, can: can) != isAnswer { fails.append("damaged reply \(text.debugDescription)") }
         if !parse("7E8 04 43 01 01 7", mode: 0x43, can: true).isEmpty { fails.append("a cut reply became a code") }
@@ -582,6 +597,8 @@ enum DTC {
         if ELM.Info(version: "ELM327", volts: "0.4V").inCar { fails.append("inCar took 0.4 V for a car") }
         if !ELM.Info(version: "ELM327", volts: "9.8V").inCar { fails.append("inCar missed a weak battery") }
         if !ELM.Info(version: "ELM327", volts: nil).inCar { fails.append("inCar without a reading") }
+        if ELM.tcpAddress("１９２。168.0.10：35000 ")?.host != "192.168.0.10" { fails.append("address from a Chinese keyboard") }
+        if parse("7E8 04 4A 01 04 20", mode: 0x4A, can: true) != ["P0420"] || !rejected("7E8 03 7F 0A 11") { fails.append("permanent codes") }
         if !ELM.Info(version: "ELM327", volts: "12.39 V").lowBattery { fails.append("lowBattery missed just under 12.4 V") }
         return fails
     }

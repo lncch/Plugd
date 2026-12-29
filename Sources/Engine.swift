@@ -93,6 +93,8 @@ final class Engine: ObservableObject {
     @Published var codesCheckedAt: Date?
     @Published var freeze: ELM.Freeze?
     @Published var readiness: ELM.Readiness?
+    /// Codes the car keeps after clearing, until its own checks pass (mode 0A), without those already in `codes`.
+    @Published var permanent: [String] = []
     /// The last car in FORScan's log at the last code check (`carLabel`), or nil when FORScan never connected.
     @Published var codesCar: String?
     /// Car label ("" when unknown) → code → when Plugd read it. Kept on this Mac only, never sent.
@@ -170,6 +172,11 @@ final class Engine: ObservableObject {
     private var sleepLock: NSObjectProtocol?
 
     var ready: Bool { rosetta == .done && wine == .done && forscan == .done }
+    /// Engine codes and live readings need only the adapter, so someone can go on without FORScan.
+    @Published var withoutForscan = UserDefaults.standard.bool(forKey: "withoutForscan") {
+        didSet { UserDefaults.standard.set(withoutForscan, forKey: "withoutForscan") }
+    }
+    var usable: Bool { ready || withoutForscan }
 
     /// `window`: started by the app, so Rosetta is checked after the window shows. The test hooks need the answer on the next line.
     init(window: Bool = false) {
@@ -727,7 +734,8 @@ final class Engine: ObservableObject {
 
     /// FORScan is open on another adapter than the one plugged in now.
     var adapterChanged: Bool {
-        mappedPort == comLink.path ? relayPort != nil && relayPort != port : mappedPort != port
+        if let port, Self.isWiFi(port) { return false }   // FORScan talks to it without a COM port
+        return mappedPort == comLink.path ? relayPort != nil && relayPort != port : mappedPort != port
     }
 
     /// Stops any relay we started and waits briefly for it to release the serial port and link.
@@ -844,6 +852,8 @@ final class Engine: ObservableObject {
         await stopLive()   // FORScan needs the adapter to itself
         busy = true
         defer { busy = false }
+        // A check of the adapter that is still under way has the port, and finds out whether it needs the relay. It ends by itself.
+        for _ in 0..<250 where serialBusy { try? await Task.sleep(nanoseconds: 100_000_000) }
         await warmTask?.value   // a warm-up in flight finishes first, so two Wine starts never overlap
         if await launchForscan() { return }
         await pollNow()
@@ -1082,7 +1092,7 @@ final class Engine: ObservableObject {
             if attempt < 3 { try await Task.sleep(nanoseconds: wait) }
         }
         try Task.checkCancellation()
-        let r = await run("/usr/bin/curl", ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-time", "30", url.absoluteString], timeout: 40)
+        let r = await run("/usr/bin/curl", ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--max-time", "30", url.absoluteString] + proxyArgs(url), timeout: 40)
         if r.code == 0, !r.out.isEmpty { return Data(r.out.utf8) }
         let e = last as NSError
         throw Fail("\(last.localizedDescription) (\(e.domain) \(e.code), curl \(r.code))")
@@ -1194,9 +1204,9 @@ final class Engine: ObservableObject {
             while !Task.isCancelled {
                 let size = (try? FileManager.default.attributesOfItem(atPath: tmp.path)[.size] as? Int64) ?? 0
                 if total > 0 {
-                    progress("\(label)… \(min(99, Int(Double(size) / Double(total) * 100)))% of \(total / 1_000_000) MB")
+                    progress(String(format: L("Downloading… %lld%% of %lld MB"), min(99, Int(Double(size) / Double(total) * 100)), Int(total / 1_000_000)))
                 } else {
-                    progress("\(label)… \(size / 1_000_000) MB")
+                    progress(String(format: L("Downloading… %lld MB"), Int(size / 1_000_000)))
                 }
                 try? await Task.sleep(nanoseconds: 500_000_000)
             }
@@ -1209,6 +1219,7 @@ final class Engine: ObservableObject {
             var args = ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "30",
                         "--speed-limit", "1024", "--speed-time", "30", "-o", tmp.path, url.absoluteString]
             if resuming { args += ["-C", "-"] }
+            args += Self.proxyArgs(url)
             r = await Self.run("/usr/bin/curl", args, timeout: 3600)
             if r.code == 0 { break }
             let next = Self.retryDownload(code: r.code, resuming: resuming)
@@ -1224,6 +1235,15 @@ final class Engine: ObservableObject {
         try Blocked.check(tmp)
         try? FileManager.default.removeItem(at: file)
         try FileManager.default.moveItem(at: tmp, to: file)
+    }
+
+    /// The proxy from System Settings, which curl does not look at by itself.
+    /// shortcut: a proxy script (PAC) is not run, only a fixed HTTP or SOCKS proxy works; use URLSession for the download if someone needs it.
+    nonisolated static func proxyArgs(_ url: URL, settings: CFDictionary? = CFNetworkCopySystemProxySettings()?.takeRetainedValue()) -> [String] {
+        guard let settings, let list = CFNetworkCopyProxiesForURL(url as CFURL, settings).takeRetainedValue() as? [[String: Any]], let p = list.first,
+              let type = p[kCFProxyTypeKey as String] as? String, let host = p[kCFProxyHostNameKey as String] as? String,
+              let port = p[kCFProxyPortNumberKey as String] as? Int else { return [] }
+        return ["--proxy", (type == kCFProxyTypeSOCKS as String ? "socks5h" : "http") + "://\(host):\(port)"]
     }
 
     /// Whether to try curl again after exit `code`, and whether to delete the partial file first.
@@ -1243,6 +1263,10 @@ final class Engine: ObservableObject {
             let d = retryDownload(code: c.code, resuming: c.resuming)
             if d.retry != c.retry || d.restart != c.restart { fails.append("retryDownload(\(c.code), resuming \(c.resuming)) \(d)") }
         }
+        let web = URL(string: "https://forscan.org")!
+        if proxyArgs(web, settings: ["HTTPSEnable": 1, "HTTPSProxy": "10.0.0.1", "HTTPSPort": 7890] as CFDictionary) != ["--proxy", "http://10.0.0.1:7890"] { fails.append("https proxy") }
+        if proxyArgs(web, settings: ["SOCKSEnable": 1, "SOCKSProxy": "127.0.0.1", "SOCKSPort": 1080] as CFDictionary) != ["--proxy", "socks5h://127.0.0.1:1080"] { fails.append("socks proxy") }
+        if !proxyArgs(web, settings: [:] as CFDictionary).isEmpty { fails.append("proxy without one") }
         return fails
     }
 

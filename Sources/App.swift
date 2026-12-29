@@ -16,12 +16,18 @@ enum OS {
     static func symbol(_ name: String, or old: String) -> String {
         NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil ? name : old
     }
-    /// The Mac's own language and region with 0-9 digits, like every other number in Plugd.
+    /// The language and region with 0-9 digits, like every other number in Plugd.
     static let westernDigits: Locale = {
+        // Plugd's own language, which may not be the Mac's, with the Mac's region.
         var parts = Locale.components(fromIdentifier: Locale.current.identifier)
+        let own = Locale.components(fromIdentifier: Bundle.main.preferredLocalizations.first ?? "en")
+        for k in [NSLocale.Key.languageCode, .scriptCode] { parts[k.rawValue] = own[k.rawValue] }
         parts["numbers"] = "latn"
         return Locale(identifier: Locale.identifier(fromComponents: parts))
     }()
+    static let english = Locale(identifier: "en_US_POSIX")
+    /// "12.6 V" from the adapter, with the comma or point of the owner's country.
+    static func volts(_ v: String) -> String { v.replacingOccurrences(of: ".", with: westernDigits.decimalSeparator ?? ".") }
     static let engineSymbol = symbol("engine.combustion", or: "wrench.and.screwdriver")
     static let gaugeSymbol = symbol("gauge.open.with.lines.needle.33percent", or: "speedometer")
 }
@@ -64,7 +70,7 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sendingSelfTest() + Engine.lastCrashSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Trail.selfTest() + FloatPlace.selfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.eventsSelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest() + Engine.carsSelfTest()
+            var fails = DTC.selfTest() + Units.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sendingSelfTest() + Engine.lastCrashSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Trail.selfTest() + FloatPlace.selfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.eventsSelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest() + Engine.carsSelfTest()
             if !Engine.remindBackup(backups: 0, on: true, reminded: false) || Engine.remindBackup(backups: 1, on: true, reminded: false)
                 || Engine.remindBackup(backups: 0, on: false, reminded: false) || Engine.remindBackup(backups: 0, on: true, reminded: true) { fails.append("remindBackup") }
             if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400, 2_000_000, 500_000] { fails.append("baudOrder default") }
@@ -77,7 +83,7 @@ enum Launcher {
                 + "2026-10-22 12:42:21.000 [GUI Main Window] Connected\r\n"
             if Engine.carLabel(log: log) != "Ford Mondeo · VIN …23456" { fails.append("carLabel \(Engine.carLabel(log: log) ?? "nil")") }
             if Engine.carLabel(log: "no car here\n") != nil { fails.append("carLabel without a car") }
-            if Engine.csv([0x0C, 0x05], [Engine.csvRow(1.5, [1726, nil])]) != "\u{FEFF}Seconds,Engine speed (rpm),Coolant (°C)\n1.5,1726.0,\n" { fails.append("csv") }
+            if Engine.csv([0x0C, 0x05], [Engine.csvRow(1.5, [1726, nil], commas: false)], commas: false) != "\u{FEFF}Seconds,\"Engine speed (rpm)\",\"Coolant (°C)\"\n1.5,1726.0,\n" { fails.append("csv") }
             let low = { (v: String?) in ELM.Info(version: "", volts: v).lowBattery }
             if !low("12.1 V") || !low("11.9 V") || low("12.4 V") || low("14.2 V") || low(nil) || low("? V") { fails.append("lowBattery") }            // A child that leaves a background process holding the pipe must not hang shell() (Wine installer on Intel).
             let start = Date()
@@ -309,13 +315,7 @@ struct PlugdCommands: Commands {
     }
 
     static func showAbout() {
-        let text = """
-        Runs FORScan on Macs with Wine.
-        Open source under the GPL-3.0 license.
-        github.com/lncch/Plugd
-
-        Uses Wine (LGPL) and innoextract (zlib).
-        """
+        let text = [L("FORScan and engine codes on your Mac"), L("Open source, GPL-3.0 license"), "github.com/lncch/Plugd", "", "Wine (LGPL), innoextract (zlib)"].joined(separator: "\n")
         let para = NSMutableParagraphStyle()
         para.alignment = .center
         let credits = NSAttributedString(string: text, attributes: [
@@ -331,7 +331,7 @@ private struct CarMenu: View {
 
     var body: some View {
         Button("Check Engine Codes") { Go.page(.codes).send(); Task { await engine.checkCodes() } }
-            .keyboardShortcut("r").disabled(!engine.ready || !engine.canUseAdapter)
+            .keyboardShortcut("r").disabled(!engine.usable || !engine.canUseAdapter)
         Group {
             if engine.running { Button("Quit FORScan") { Task { await engine.quitForscan() } } } else { Button("Open FORScan") { engine.openForscanOrRemind() } }
         }
@@ -359,7 +359,10 @@ struct SettingsButton: View {
     @available(macOS 13, *)
     private struct Reopening: View {
         @Environment(\.openWindow) private var openWindow
-        var body: some View { SettingsButton.button { openWindow(id: "main") } }
+        var body: some View {
+            Go.openWindow = { openWindow(id: "main") }
+            return SettingsButton.button { openWindow(id: "main") }
+        }
     }
 
     static func button(showWindow: @escaping () -> Void) -> some View {
@@ -469,7 +472,7 @@ struct ContentView: View {
 
     private var window: some View {
         Group {
-            if page == .settings && !engine.ready {
+            if page == .settings && !engine.usable {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         SettingsPage()
@@ -481,7 +484,7 @@ struct ContentView: View {
             } else if !seenWelcome {
                 // Someone who just installed doesn't need What's New on top of the welcome.
                 WelcomeView { seenWelcome = true; whatsNewSeen = Updater.current }
-            } else if !engine.ready {
+            } else if !engine.usable {
                 SetupPanel()
             } else {
                 main
@@ -490,9 +493,9 @@ struct ContentView: View {
         .animation(.plugd, value: engine.look)
         .animation(.plugd, value: seenWelcome)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .topTrailing) { if !engine.ready || !seenWelcome { helpMenu.fixedSize().padding(12) } }
+        .overlay(alignment: .topTrailing) { if !engine.usable || !seenWelcome { helpMenu.fixedSize().padding(12) } }
         .overlay(alignment: .topTrailing) {
-            NoteStack(star: engine.ready && seenWelcome).padding(.top, Theme.bar + 12).padding(.trailing, 12)
+            NoteStack(star: engine.usable && seenWelcome).padding(.top, Theme.bar + 12).padding(.trailing, 12)
         }
         .themed()
         .background(WindowSetup())
@@ -504,7 +507,8 @@ struct ContentView: View {
             withAnimation(.plugd) { peeking = false }
             if new != .dashboard { Task { await engine.stopLive() } }
         }
-        .onReceive(NotificationCenter.default.publisher(for: Go.name)) { go($0.object as? Go) }
+        .onReceive(NotificationCenter.default.publisher(for: Go.name)) { Go.waiting = nil; go($0.object as? Go) }
+        .onAppear { if let to = Go.waiting { Go.waiting = nil; go(to) } }
         // Files can be dropped anywhere on the window once FORScan is set up.
         .onDrop(of: [.fileURL], isTargeted: Binding(get: { dropTargeted }, set: { dropTargeted = $0 && engine.ready })) { providers in
             guard engine.ready else { return false }
@@ -529,7 +533,7 @@ struct ContentView: View {
     }
 
     private func go(_ to: Go?) {
-        guard engine.ready, seenWelcome else { return }
+        guard engine.usable, seenWelcome else { return }
         switch to {
         case .page(let p): page = p
         case .back: page = trail.back()
@@ -700,6 +704,7 @@ struct ContentView: View {
         }
         .buttonStyle(RowButtonStyle(selected: selected, quiet: Theme.soft, glide: marked))
         .accessibilityLabel(LocalizedStringKey(p.title)).accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityValue(Text(verbatim: { if p == .codes, case .ok(let s, let c) = engine.codes, !CodeRow.found(s, c).isEmpty { return "\(CodeRow.found(s, c).count)" } else { return "" } }()))
     }
 
     private func small(_ icon: String) -> some View {
@@ -736,12 +741,10 @@ struct ContentView: View {
     private var helpMenu: some View {
         Button { helping = true } label: { small("questionmark.circle") }
             .buttonStyle(RowButtonStyle(quiet: helping ? Theme.ink : Theme.dim))
-            .list($helping, trailing: !engine.ready || !seenWelcome, [
-                // Before Set Up there is no Guide or Settings page yet, so the welcome is the help.
-                engine.ready ? Choice(text: L("How to Use Plugd"), icon: Page.guide.icon) { seenWelcome = true; page = .guide }
-                    : Choice(text: L("Show Welcome"), icon: Page.guide.icon) { seenWelcome = false },
+            // Before Set Up there is no How to use page in the sidebar yet, so the welcome is the help.
+            .list($helping, trailing: !engine.usable || !seenWelcome, (engine.usable ? [] : [Choice(text: L("Show Welcome"), icon: Page.guide.icon) { seenWelcome = false }]) + [
                 Choice(text: L("Which adapter do I need?"), icon: "cable.connector") { NSWorkspace.shared.open(Links.adapters) },
-                Choice(text: L("Report a Problem…"), icon: "exclamationmark.bubble", apart: true) { engine.prompt = .report("") },
+                Choice(text: L("Report a Problem…"), icon: "exclamationmark.bubble") { engine.prompt = .report("") },
             ])
             .help("Help").accessibilityLabel("Help")
     }
@@ -849,7 +852,8 @@ struct ForscanButton: View {
             Button { Task { await engine.quitForscan() } } label: { BarLabel("Quit FORScan", icon: "xmark") }.disabled(engine.busy)
         } else {
             Group {
-                if main { Button("Open FORScan") { open() }.buttonStyle(BrandButtonStyle()) }
+                if !engine.ready { Button { withAnimation(.plugd) { engine.withoutForscan = false } } label: { BarLabel("Set Up FORScan", icon: "arrow.down.circle") } }
+                else if main { Button("Open FORScan") { open() }.buttonStyle(BrandButtonStyle()) }
                 else { Button { open() } label: { BarLabel("Open FORScan", icon: "arrow.up.right") } }
             }
             .disabled(engine.busy || engine.serialBusy && engine.liveTask == nil)
@@ -963,7 +967,7 @@ struct WelcomeView: View {
             .transition(.page(forward: forward))
             Spacer(minLength: 8)
             HStack {
-                Button("Skip", action: done).buttonStyle(TextButtonStyle()).opacity(step < last ? 1 : 0)
+                Button("Skip", action: done).buttonStyle(TextButtonStyle()).opacity(step < last ? 1 : 0).disabled(step == last).accessibilityHidden(step == last)
                     .frame(width: 220, alignment: .leading)
                 Spacer()
                 HStack(spacing: 8) {
@@ -1227,6 +1231,9 @@ struct SetupPanel: View {
             }
             .buttonStyle(BrandButtonStyle(large: true))
             .disabled(engine.busy)
+            if !engine.busy {
+                Button("Not now, only read engine codes") { withAnimation(.plugd) { engine.withoutForscan = true } }.buttonStyle(TextButtonStyle())
+            }
         }
     }
 }
@@ -1328,6 +1335,16 @@ struct CodesCard: View {
             .padding(.top, 4)
         }
         if case .ok = engine.codes {
+            if !engine.permanent.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("The car still remembers").font(.ui(15, .semibold)).accessibilityAddTraits(.isHeader)
+                    ForEach(engine.permanent, id: \.self) { code in
+                        Text(verbatim: "\u{2066}\(code)\u{2069} · \(CodeRow.meaning(code, car: engine.codesCar))").fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text("Clearing does not remove these. They go by themselves when the car sees the fault is gone, after a few days of driving. An inspection can fail until then")
+                        .font(.ui(13)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+                }
+            }
             if let ready = engine.readiness { SelfChecks(ready: ready).padding(.top, 8) }
             VStack(alignment: .leading, spacing: 4) {
                 Text("Other modules (ABS, body, steering) need FORScan")
@@ -1407,7 +1424,7 @@ struct CodeRow: View {
     }
 
     /// The standard meaning, else Ford's own (marked, since other makers use the same code for other faults), else the system.
-    static func meaning(_ code: String, car: String?) -> String {
+    nonisolated static func meaning(_ code: String, car: String?) -> String {
         if let m = DTC.meaning(code) { return L(m) }
         if let f = DTC.fordMeaning(code, car: car) { return String(format: L("Ford: %@"), L(f)) }
         return L(DTC.system(code))
@@ -1439,7 +1456,7 @@ private extension View {
     func codeMenu(_ code: String, engine: Engine) -> some View {
         contextMenu {
             Button("Copy") { engine.copy("\(code): \(CodeRow.meaning(code, car: engine.codesCar))"); engine.tell(L("Copied") + ": " + code) }
-            Link("Look up", destination: CodeEntry.lookUp(code))
+            Link("Look up", destination: CodeEntry.lookUp(code, car: engine.codesCar))
         }
     }
 }
@@ -1454,7 +1471,12 @@ private struct CodeEntry: View {
     let toggle: () -> Void
     private static let dot: CGFloat = 9, gap: CGFloat = 14
 
-    static func lookUp(_ code: String) -> URL { URL(string: "https://www.google.com/search?q=\(code)+OBD2")! }
+    /// A web search with the car's model, never the end of its VIN. Google does not open in China, Bing does.
+    static func lookUp(_ code: String, car: String?) -> URL {
+        var url = URLComponents(string: Locale.current.regionCode == "CN" ? "https://www.bing.com/search" : "https://www.google.com/search")!
+        url.queryItems = [URLQueryItem(name: "q", value: [code, car?.components(separatedBy: " · ").first ?? "OBD2"].joined(separator: " "))]
+        return url.url!
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1490,7 +1512,7 @@ private struct CodeEntry: View {
                             FreezeView(freeze: freeze)
                         }
                     }
-                    Link("Look up", destination: Self.lookUp(code)).buttonStyle(SoftButtonStyle())
+                    Link("Look up", destination: Self.lookUp(code, car: engine.codesCar)).buttonStyle(SoftButtonStyle())
                 }
                 .padding(.leading, Self.dot + Self.gap).padding(.bottom, 20)
                 .overlay(alignment: .leading) {
@@ -1622,10 +1644,10 @@ private struct FreezeView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(verbatim: "\u{2066}\(pid.format(freeze.values[pid.id] ?? 0))\u{2069}").font(.system(size: 28, weight: .semibold).monospacedDigit())
-                        Text(L(pid.unit)).font(.ui(13)).foregroundStyle(Theme.dim)
+                        Text(L(pid.shownUnit())).font(.ui(13)).foregroundStyle(Theme.dim)
                     }
                     .environment(\.layoutDirection, .leftToRight)
-                    Text(verbatim: pid.title).font(.ui(13)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(verbatim: pid.title).font(.ui(13)).foregroundStyle(Theme.soft).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
             }

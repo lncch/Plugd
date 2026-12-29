@@ -12,14 +12,14 @@ struct MenuBarMenu: View {
             Button("Update Plugd to \(latest)…") { updater.checkNow() }
             Divider()
         }
-        if engine.ready {
+        if engine.usable {
             Text(status)
-            if let volts = engine.adapter?.volts { Text("Car battery \(volts)") }
+            if let volts = engine.adapter?.volts { Text("Car battery \(OS.volts(volts))") }
             if engine.adapter?.lowBattery == true { Text("Car battery is low. Put a charger on before you change any settings") }
             Divider()
             if engine.running {
                 Button("Quit FORScan") { Task { await engine.quitForscan() } }.disabled(engine.busy)
-            } else {
+            } else if engine.ready {
                 Button(L(engine.busy ? "Starting FORScan…" : "Open FORScan")) { Task { await engine.openForscan() } }
                     .disabled(engine.busy || engine.serialBusy)
             }
