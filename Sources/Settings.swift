@@ -93,35 +93,23 @@ struct SettingsPage: View {
         LazyVStack(alignment: .leading, spacing: 24) {
             group("Adapter") {
                 row("cable.connector", "Adapter to use", "Pick yours if Plugd misses it") {
-                    Dropdown(adapterPort.isEmpty ? L("Automatic") : adapterPort == Settings.wifiChoice ? L("Wi-Fi adapter") : String(adapterPort.dropFirst(3))) {
-                        Picker("Adapter", selection: $adapterPort) {
-                            Text("Automatic").tag("")
-                            ForEach(portChoices, id: \.self) { Text($0.dropFirst(3)).tag($0) }
-                            Divider()
-                            Text("Wi-Fi adapter").tag(Settings.wifiChoice)
-                        }
-                    }
+                    Dropdown(title: "Adapter", choice: $adapterPort, options: [.init(id: "", text: L("Automatic"))]
+                        + portChoices.map { .init(id: $0, text: String($0.dropFirst(3))) } + [.init(id: Settings.wifiChoice, text: L("Wi-Fi adapter"), apart: true)])
                 }
                 if adapterPort == Settings.wifiChoice {
                     row("wifi", "Wi-Fi adapter address", ELM.tcpAddress(wifiAddress) == nil
                         ? "That is not an address. It looks like 192.168.0.10:35000"
                         : "Join the adapter's Wi-Fi network first. Most adapters use 192.168.0.10:35000. In FORScan, set the connection type to WiFi yourself") {
                         TextField(Settings.wifiDefault, text: $wifiAddress)
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 190)
+                            .field(bad: ELM.tcpAddress(wifiAddress) == nil).frame(width: 190)
                     }
                 }
             }
             group("General") {
                 row("globe", "Language", language == languageAtStart ? "Automatic follows your Mac" : "Reopen Plugd to change the language") {
                     if language != languageAtStart { Button("Reopen Plugd") { Settings.reopen() } }
-                    let automatic = Text("Automatic (\(Settings.languages.first { $0.0 == Settings.automaticLanguage }?.1 ?? "English"))")
-                    Dropdown(Settings.languages.first { $0.0 == language }.map { Text(verbatim: $0.1) } ?? automatic) {
-                        Picker("Language", selection: $language) {
-                            automatic.tag("")
-                            ForEach(Settings.languages, id: \.0) { Text(verbatim: $0.1).tag($0.0) }
-                        }
-                    }
+                    let automatic = String(format: L("Automatic (%@)"), Settings.languages.first { $0.0 == Settings.automaticLanguage }?.1 ?? "English")
+                    Dropdown(title: "Language", choice: $language, options: [.init(id: "", text: automatic)] + Settings.languages.map { .init(id: $0.0, text: $0.1) })
                 }
                 // The menu bar item and Open at login need macOS 13.
                 if OS.modern {
@@ -175,12 +163,7 @@ struct SettingsPage: View {
                 .buttonStyle(TextButtonStyle())
             }
         }
-        .alert("Move Wine and FORScan to the Trash?", isPresented: $confirmRemove) {
-            Button("Move to Trash", role: .destructive) { Task { await engine.removeSetup() } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("FORScan's license, settings and saved car profiles go with it. Your files and backups in Documents/Plugd stay. Setting up again can need a new license key from forscan.org. To undo, put the Plugd folder back from the Trash")
-        }
+        .warning("Move Wine and FORScan to the Trash?", isPresented: $confirmRemove, message: "FORScan's license, settings and saved car profiles go with it. Your files and backups in Documents/Plugd stay. Setting up again can need a new license key from forscan.org. To undo, put the Plugd folder back from the Trash", action: "Move to Trash") { Task { await engine.removeSetup() } }
         .onChange(of: showMenuBar) { on in
             if !on { showDock = true }
             Settings.applyDock()

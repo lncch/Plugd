@@ -229,10 +229,8 @@ struct CompareSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Compare Backups").font(.ui(13, .semibold))
-            Picker("Before", selection: $before) { items }
-            Picker("After", selection: $after) { items }
-            Divider()
+            Text("Compare Backups").headline()
+            HStack(spacing: 12) { side("Before", $before); side("After", $after) }.padding(.bottom, 8)
             result
             Spacer(minLength: 0)
             HStack {
@@ -240,7 +238,7 @@ struct CompareSheet: View {
                 Button("Done") { dismiss() }.buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
             }
         }
-        .padding(20)
+        .padding(24)
         .frame(width: 580, height: 480)
         // Once per pick, off the main thread: a big line diff can take a while.
         .task(id: [before, after]) {
@@ -254,10 +252,14 @@ struct CompareSheet: View {
         }
     }
 
-    private var items: some View {
-        ForEach(backups, id: \.self) { url in
-            Text(verbatim: [url.lastPathComponent, cars[url.lastPathComponent]].compactMap { $0 }.joined(separator: " · ")).tag(Optional(url))
+    private func side(_ title: LocalizedStringKey, _ choice: Binding<URL?>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.ui(12)).foregroundStyle(Theme.soft).accessibilityHidden(true)
+            Dropdown(title: title, choice: choice, wide: true, options: backups.map { url in
+                .init(id: url, text: [url.lastPathComponent, cars[url.lastPathComponent]].compactMap { $0 }.joined(separator: " · "))
+            })
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var result: some View {

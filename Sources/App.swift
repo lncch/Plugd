@@ -64,7 +64,7 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sendingSelfTest() + Engine.lastCrashSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Trail.selfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.eventsSelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest() + Engine.carsSelfTest()
+            var fails = DTC.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sendingSelfTest() + Engine.lastCrashSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Trail.selfTest() + FloatPlace.selfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.eventsSelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest() + Engine.carsSelfTest()
             if !Engine.remindBackup(backups: 0, on: true, reminded: false) || Engine.remindBackup(backups: 1, on: true, reminded: false)
                 || Engine.remindBackup(backups: 0, on: false, reminded: false) || Engine.remindBackup(backups: 0, on: true, reminded: true) { fails.append("remindBackup") }
             if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400, 2_000_000, 500_000] { fails.append("baudOrder default") }
@@ -453,6 +453,7 @@ struct ContentView: View {
     @State private var hovered = false
     @State private var hovering: Task<Void, Never>?
     @State private var editingCar = ProcessInfo.processInfo.environment["PLUGD_EDITCAR"] != nil   // for screenshots
+    @State private var helping = false
     @State private var dropTargeted = false
     @Namespace private var marked
 
@@ -586,7 +587,7 @@ struct ContentView: View {
     private static let sideOpen: CGFloat = 236, sideSlim: CGFloat = 58
     /// The whole sidebar stands beside the page. Otherwise a strip of its icons does, and it opens over the page.
     private var pinned: Bool { !sidebarHidden && !tight }
-    private var slim: Bool { !pinned && !hovered && !peeking && !editingCar }
+    private var slim: Bool { !pinned && !hovered && !peeking && !editingCar && !helping }
 
     /// One view, wide or slim: the icons stay where they are and the words come out beside them.
     private var sidebar: some View {
@@ -732,25 +733,17 @@ struct ContentView: View {
         .navigationTitle(LocalizedStringKey(current.title))
     }
 
-    @ViewBuilder private var helpMenu: some View {
-        if #available(macOS 13, *) {
-            helpItems.menuStyle(.button).buttonStyle(RowButtonStyle(quiet: Theme.dim)).menuIndicator(.hidden)
-        } else {
-            helpItems.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().foregroundStyle(Theme.dim)
-        }
-    }
-
-    private var helpItems: some View {
-        Menu {
-            // Before Set Up there is no Guide or Settings page yet, so the welcome is the help.
-            if engine.ready { Button("How to Use Plugd") { seenWelcome = true; page = .guide } } else { Button("Show Welcome") { seenWelcome = false } }
-            Link("Which adapter do I need?", destination: Links.adapters)
-            Divider()
-            Button("Report a Problem…") { engine.prompt = .report("") }
-        } label: {
-            small("questionmark.circle")
-        }
-        .help("Help").accessibilityLabel("Help")
+    private var helpMenu: some View {
+        Button { helping = true } label: { small("questionmark.circle") }
+            .buttonStyle(RowButtonStyle(quiet: helping ? Theme.ink : Theme.dim))
+            .list($helping, trailing: !engine.ready || !seenWelcome, [
+                // Before Set Up there is no Guide or Settings page yet, so the welcome is the help.
+                engine.ready ? Choice(text: L("How to Use Plugd"), icon: Page.guide.icon) { seenWelcome = true; page = .guide }
+                    : Choice(text: L("Show Welcome"), icon: Page.guide.icon) { seenWelcome = false },
+                Choice(text: L("Which adapter do I need?"), icon: "cable.connector") { NSWorkspace.shared.open(Links.adapters) },
+                Choice(text: L("Report a Problem…"), icon: "exclamationmark.bubble", apart: true) { engine.prompt = .report("") },
+            ])
+            .help("Help").accessibilityLabel("Help")
     }
 }
 
@@ -882,7 +875,7 @@ struct CarRow: View {
             .padding(.horizontal, 10).frame(height: 32)
         }
         .buttonStyle(RowButtonStyle())
-        .popover(isPresented: $editing, arrowEdge: .bottom) { CarEditor().environmentObject(engine) }
+        .float($editing) { CarEditor { editing = false }.environmentObject(engine) }
         .help("Switch car").accessibilityLabel(Text("Switch car") + Text(verbatim: ": \(engine.car.title)"))
     }
 }
@@ -890,7 +883,7 @@ struct CarRow: View {
 /// The cars Plugd knows, and the name of the current one.
 struct CarEditor: View {
     @EnvironmentObject var engine: Engine
-    @Environment(\.dismiss) private var dismiss
+    let close: () -> Void
     @State private var name = ""
 
     var body: some View {
@@ -909,7 +902,7 @@ struct CarEditor: View {
                             .padding(.horizontal, 8).frame(height: 32)
                         }
                         .buttonStyle(RowButtonStyle())
-                        .contextMenu { Button("Remove This Car") { dismiss(); engine.remove(c) } }
+                        .contextMenu { Button("Remove This Car") { close(); engine.remove(c) } }
                         .accessibilityAddTraits(c.id == car.id ? .isSelected : [])
                     }
                 }
@@ -918,7 +911,7 @@ struct CarEditor: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Name").font(.ui(12)).foregroundStyle(Theme.soft)
                 TextField(car.model.isEmpty ? L("Name, for example Ford Focus") : car.model, text: $name)
-                    .textFieldStyle(.roundedBorder)
+                    .field().onSubmit(close)
                     .onChange(of: name) { new in
                         let n = new.trimmingCharacters(in: .whitespaces)
                         if n != (engine.car.name ?? "") { engine.edit { $0.name = n.isEmpty ? nil : n } }
@@ -928,11 +921,10 @@ struct CarEditor: View {
             if car.id.isEmpty {
                 Text("Plugd fills in the model after FORScan connects").font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             } else {
-                Button("Remove This Car") { dismiss(); engine.remove(car) }.buttonStyle(TextButtonStyle()).font(.ui(12))
+                Button("Remove This Car") { close(); engine.remove(car) }.buttonStyle(TextButtonStyle()).font(.ui(12))
             }
         }
         .padding(16).frame(width: 280)
-        .themed(sheet: true)
         .onAppear { name = car.name ?? "" }
         .onChange(of: engine.carID) { _ in name = engine.car.name ?? "" }
     }
@@ -1267,12 +1259,7 @@ struct CodesCard: View {
     var body: some View {
         PageFrame(.codes, most: 920) { check } content: { content }
         .onChange(of: engine.codes) { _ in open = nil }
-        .alert("Clear the engine's codes?", isPresented: $confirmClear) {
-            Button("Clear Codes", role: .destructive) { Task { await engine.clearCodes() } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This turns the check engine light off and erases the saved readings. It does not fix the fault: the code comes back if the problem is still there. The car's emission self-checks start over, which can take a few days of driving. Stop the engine and leave the ignition on first")
-        }
+        .warning("Clear the engine's codes?", isPresented: $confirmClear, message: "This turns the check engine light off and erases the saved readings. It does not fix the fault: the code comes back if the problem is still there. The car's emission self-checks start over, which can take a few days of driving. Stop the engine and leave the ignition on first", action: "Clear Codes") { Task { await engine.clearCodes() } }
         // PLUGD_AUTOCHECK presses Check once the adapter is free, for screenshots.
         .task(id: engine.canUseAdapter) {
             if ProcessInfo.processInfo.environment["PLUGD_AUTOCHECK"] != nil, engine.canUseAdapter, engine.codes == nil { await engine.checkCodes() }
@@ -1853,22 +1840,21 @@ struct EulaSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("FORScan License").font(.ui(13, .semibold))
+            Text("FORScan License").headline()
             Text("Read and accept FORScan's license to continue")
                 .foregroundStyle(Theme.soft)
             ScrollView {
                 Text(text).font(.ui(12)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(height: 260)
-            .padding(8)
-            .background(.background, in: RoundedRectangle(cornerRadius: 6))
+            .padding(12).boxed()
             HStack {
                 Spacer()
                 Button("Decline") { engine.answerEula(false) }
                 Button("I Accept") { engine.answerEula(true) }.buttonStyle(BrandButtonStyle())
             }
         }
-        .padding(20)
+        .padding(24)
         .frame(width: 460)
     }
 }

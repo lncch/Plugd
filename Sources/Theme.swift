@@ -20,6 +20,8 @@ enum Theme {
     static let good = color(0x26803F, 0x5FC27A)
     static let warn = color(0xA85A00, 0xF0A93A)
     static let bad = color(0xB3301F, 0xFF8674)
+    /// A red button, with white words on it.
+    static let danger = color(0xB3301F, 0xBF3A29), dangerOver = color(0x9E2818, 0xCF4735), dangerDown = color(0x872012, 0xA93020)
     /// The height of the top bar, with the window's three buttons in its middle.
     static let bar: CGFloat = 52
 
@@ -39,7 +41,7 @@ extension Font {
 extension View {
     /// Plugd's text color, buttons and background, for the window and every sheet.
     func themed(sheet: Bool = false) -> some View {
-        font(.ui(13)).foregroundStyle(Theme.ink).tint(Theme.ink).toggleStyle(SwitchStyle()).buttonStyle(SoftButtonStyle()).background((sheet ? Theme.sheet : Theme.canvas).ignoresSafeArea())
+        holdsFloats().font(.ui(13)).foregroundStyle(Theme.ink).tint(Theme.ink).toggleStyle(SwitchStyle()).buttonStyle(SoftButtonStyle()).background(sheet ? NoFirstRing() : nil).background((sheet ? Theme.sheet : Theme.canvas).ignoresSafeArea())
     }
 
     /// The box around things that belong together.
@@ -69,22 +71,25 @@ struct BrandButtonStyle: ButtonStyle {
 /// Every other button: an outline.
 struct SoftButtonStyle: ButtonStyle {
     var large = false
-    func makeBody(configuration: Configuration) -> some View { ButtonFace(configuration: configuration, main: false, large: large) }
+    /// Stays marked while the list it opened is there.
+    var held = false
+    func makeBody(configuration: Configuration) -> some View { ButtonFace(configuration: configuration, main: false, large: large, held: held) }
 }
 
 /// Its states are solid colors, never see-through, and nothing shrinks: that blurs the letters.
 private struct ButtonFace: View {
     let configuration: ButtonStyleConfiguration
     let main: Bool, large: Bool
+    var held = false
     @State private var over = false
     @Environment(\.isEnabled) private var enabled
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: large ? 8 : 7), down = configuration.isPressed && enabled, over = over && enabled
+        let shape = RoundedRectangle(cornerRadius: large ? 8 : 7), down = configuration.isPressed && enabled, over = (over || held) && enabled
         configuration.label.lineLimit(1)
             .font(.ui(13, .medium))
             .padding(.horizontal, large ? 16 : 12).frame(height: large ? 34 : 28)
-            .foregroundStyle(!enabled ? Theme.dim : main ? Theme.canvas : configuration.role == .destructive ? Theme.bad : Theme.ink)
+            .foregroundStyle(!enabled ? Theme.dim : main ? (configuration.role == .destructive ? .white : Theme.canvas) : configuration.role == .destructive ? Theme.bad : Theme.ink)
             .background(face(over, down), in: shape)
             .overlay(shape.strokeBorder(!enabled ? Theme.line : main ? .clear : over || down ? Theme.edgeOver : Theme.edge))
             .modifier(Raised(radius: large ? 8 : 7, filled: main, down: down || !enabled))
@@ -95,6 +100,7 @@ private struct ButtonFace: View {
 
     private func face(_ over: Bool, _ down: Bool) -> Color {
         if !enabled { return main ? Theme.marked : .clear }
+        if main, configuration.role == .destructive { return down ? Theme.dangerDown : over ? Theme.dangerOver : Theme.danger }
         if main { return down ? Theme.mainDown : over ? Theme.mainOver : Theme.ink }
         return down ? Theme.buttonDown : over ? Theme.buttonOver : Theme.button
     }
@@ -107,26 +113,6 @@ private struct Feel: ViewModifier {
 
     func body(content: Content) -> some View {
         content.animation(.press, value: over).animation(down ? nil : .release, value: down).onHover { over = $0 }
-    }
-}
-
-/// A choice from a list that looks like the other buttons. `choices` is a Picker.
-struct Dropdown<Choices: View>: View {
-    let now: Text
-    let choices: Choices
-
-    init(_ now: Text, @ViewBuilder choices: () -> Choices) { (self.now, self.choices) = (now, choices()) }
-    init(_ now: String, @ViewBuilder choices: () -> Choices) { self.init(Text(verbatim: now), choices: choices) }
-
-    var body: some View {
-        if #available(macOS 13, *) {
-            Menu { choices.pickerStyle(.inline).labelsHidden() } label: {
-                HStack(spacing: 8) { now; Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.dim) }
-            }
-            .menuStyle(.button).buttonStyle(SoftButtonStyle()).menuIndicator(.hidden).fixedSize()
-        } else {
-            choices.labelsHidden().frame(maxWidth: 200, alignment: .trailing)
-        }
     }
 }
 

@@ -312,13 +312,12 @@ struct ReportSheet: View {
             } else {
                 Text("What went wrong?").font(.ui(13, .semibold))
                 TextEditor(text: $text)
-                    .frame(height: 110)
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.soft.opacity(0.3)))
+                    .field(lines: 110)
                     .accessibilityLabel(Text("What went wrong?"))
                     .disabled(sending)
                 small("For example: what you clicked, what happened, and which car and adapter you have")
                 Text("Your email, if you want a reply").font(.ui(13, .semibold)).padding(.top, 4)
-                TextField("Optional", text: $email).textFieldStyle(.roundedBorder).focused($inEmail).disabled(sending)
+                TextField("Optional", text: $email).focused($inEmail).field(bad: checkEmail && !Engine.goodEmail(email)).disabled(sending)
                 if checkEmail, !Engine.goodEmail(email) { small("This email doesn't look right. Fix it, or leave it empty", Theme.warn) }
                 Toggle("Include logs", isOn: $includeLog).padding(.top, 4).disabled(sending)
                 small("The logs help me find the cause, and so do the details of a recent Plugd crash. The license key, hardware id, VIN, your Mac user name and your computer name are removed first")

@@ -260,6 +260,7 @@ struct CheckedAgo: View {
 /// While something is missing: the port in the car, and the steps that get the car connected.
 struct GuideStage: View {
     @EnvironmentObject var engine: Engine
+    @State private var portsOpen = false
     let stage: Engine.Stage
 
     var body: some View {
@@ -326,15 +327,14 @@ struct GuideStage: View {
             if engine.otherPorts.isEmpty {
                 Link("Which adapter do I need?", destination: Links.adapters).buttonStyle(TextButtonStyle())
             } else {
-                Menu("Is your adapter in this list?") {
-                    ForEach(engine.otherPorts, id: \.self) { name in
-                        Button(String(name.dropFirst(3))) {
+                Button { portsOpen = true } label: { OpensList(text: Text("Is your adapter in this list?")) }
+                    .buttonStyle(SoftButtonStyle(large: true, held: portsOpen)).fixedSize()
+                    .list($portsOpen, engine.otherPorts.map { name in
+                        Choice(text: String(name.dropFirst(3))) {
                             UserDefaults.standard.set(name, forKey: "adapterPort")
                             Task { await engine.pollNow() }
                         }
-                    }
-                }
-                .fixedSize()
+                    })
             }
         default: EmptyView()
         }
