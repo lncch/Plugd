@@ -159,6 +159,7 @@
     };
     // The window works like the app: its menu, its links between pages, and its buttons.
     var menu = all('[data-page]', app), visit = function (id, focus) {
+      shut();
       menu.forEach(function (x) {
         var on = x.dataset.page === id;
         x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $('#v-' + x.dataset.page).hidden = !on;
@@ -232,6 +233,55 @@
       document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
     });
     var choose = function (on) { app.classList.toggle('choosing', on); label($('[data-do=choose]', app), on); };
+    // A list or a small panel beside the button that opened it: under it, or above where there is more room.
+    var float, opener, choices = function () { return all('[role=option], [role=menuitem]', float); };
+    var shut = function (back) {
+      if (!float) return;
+      var b = opener; float.hidden = true; b.setAttribute('aria-expanded', false); float = opener = null;
+      if (!side.matches(':hover')) app.classList.remove('over');
+      if (back) b.focus({ preventScroll: true });
+    };
+    var unfold = function (b) {
+      shut(); opener = b; float = document.getElementById(b.dataset.open); b.setAttribute('aria-expanded', true);
+      float.style.cssText = ''; float.hidden = false;
+      var w = inner.getBoundingClientRect(), r = b.getBoundingClientRect(), below = w.bottom - r.bottom - 16, above = r.top - w.top - 16;
+      if (float.getAttribute('role') === 'listbox') float.style.minWidth = r.width + 'px';
+      var high = float.offsetHeight, up = high > below && above > below, right = (float.getAttribute('role') === 'listbox') !== (document.dir === 'rtl');
+      var x = right ? r.right - w.left - float.offsetWidth : r.left - w.left;
+      float.style.left = Math.max(10, Math.min(x, w.width - float.offsetWidth - 10)) + 'px';
+      float.style[up ? 'bottom' : 'top'] = (up ? w.bottom - r.top : r.bottom - w.top) + 6 + 'px';
+      float.style.maxHeight = (up ? above : below) + 'px'; float.style.transformOrigin = (right ? 'right ' : 'left ') + (up ? 'bottom' : 'top');
+      ($('input', float) || float).focus({ preventScroll: true });
+    };
+    document.addEventListener('pointerdown', function (e) { if (float && !float.contains(e.target) && !opener.contains(e.target)) shut(); });
+    addEventListener('resize', function () { shut(); });
+    app.addEventListener('scroll', function (e) { if (float && e.target !== float) shut(); }, true);
+    app.addEventListener('pointermove', function (e) {   // one line is marked at a time, by the pointer or the arrow keys
+      var x = float && e.pointerType === 'mouse' && e.target.closest('[role=option], [role=menuitem]');
+      if (x && x !== document.activeElement) x.focus({ preventScroll: true });
+    });
+    app.addEventListener('keydown', function (e) {
+      if (!ask.hidden) { if (e.key === 'Escape') { e.preventDefault(); warn(false); } return; }
+      if (!float) return;
+      if (e.key === 'Escape' || e.key === 'Enter' && e.target.type === 'text') { e.preventDefault(); shut(true); return; }
+      if (e.key === 'Tab') { shut(true); return; }
+      var x = choices(); if (!x.length) return;
+      var i = x.indexOf(document.activeElement), at = i < 0 ? x.findIndex(function (y) { return y.getAttribute('aria-selected') === 'true'; }) : i;
+      var to = { ArrowDown: Math.min(at + 1, x.length - 1), ArrowUp: at < 0 ? x.length - 1 : Math.max(at - 1, 0), Home: 0, End: x.length - 1 }[e.key];
+      if (to === undefined && e.key.length === 1 && e.key !== ' ' && !e.metaKey && !e.ctrlKey) {   // a letter goes to the next name that starts with it
+        for (var n = 1; n <= x.length && to === undefined; n++) { var j = (Math.max(i, -1) + n) % x.length; if (x[j].textContent.trim().toLowerCase().indexOf(e.key.toLowerCase()) === 0) to = j; }
+      }
+      if (to === undefined) return;
+      e.preventDefault(); x[to].focus();
+    });
+    var unnamed = $('.car', app).textContent, ask = $('.ask', app), warn = function (on) {
+      ask.hidden = !on; all('.sidebar, .page', app).forEach(function (x) { x.inert = on; });
+      (on ? $('[data-do=keep]', ask) : $('[data-do=clear]', app)).focus({ preventScroll: true });
+    };
+    $('.name input', app).addEventListener('input', function () {
+      var n = this.value.trim() || unnamed;
+      $('.car span', app).textContent = $('.p-history h3', app).textContent = n; $('.car', app).dataset.first = Array.from(n)[0];
+    });
     var title = $('.p-codes h3', app), checking, recording, rec = $('.rec', app), label = function (b, on) { b.textContent = b.dataset[on ? 'on' : 'off']; };
     var found = function (state) { app.classList.toggle('busy', state === 'wait'); app.classList.toggle('cleared', state === 'none'); title.textContent = title.dataset[state]; };
     var record = function (on) {
@@ -245,22 +295,31 @@
     side.addEventListener('pointerover', function (e) {
       if (folded && away && e.pointerType === 'mouse' && !e.target.closest('.fold, .dots') && e.target !== side) app.classList.add('over');
     });
-    side.addEventListener('pointerleave', function () { away = true; app.classList.remove('over'); });
+    side.addEventListener('pointerleave', function () { away = true; if (!float || !side.contains(opener)) app.classList.remove('over'); });
     var act = {
       fold: function (b) {
         folded = !folded; away = !folded || !side.matches(':hover');   // after a click on Hide the pointer must leave first
         app.classList.remove('over'); app.classList.toggle('slim', folded); b.setAttribute('aria-label', b.dataset[folded ? 'on' : 'off']);
       },
       check: function () { clearTimeout(checking); found('wait'); checking = setTimeout(function () { found('found'); }, 1300); },
-      clear: function () { found('none'); $('[data-do=check]', app).focus({ preventScroll: true }); },
+      clear: function () { warn(true); },
+      keep: function () { warn(false); },
+      erase: function () { warn(false); found('none'); $('[data-do=check]', app).focus({ preventScroll: true }); },
       choose: function () { choose(!app.classList.contains('choosing')); },
       record: function () { record(!recording); },
       stop: function (b) { stopped = !stopped; app.classList.toggle('stopped', stopped); label(b, stopped); $('[data-do=record]', app).hidden = stopped; if (stopped) record(false); }
     };
     app.addEventListener('click', function (e) {
-      var b = e.target.closest('button');
+      var b = e.target.closest('button, .float a');
       if (!b) return;
-      if (b.dataset.page) visit(b.dataset.page);
+      if (b.dataset.open) { if (opener === b) shut(); else unfold(b); }
+      else if (b.getAttribute('role') === 'option') {
+        if (b.tagName === 'A') { if (b.getAttribute('aria-selected') === 'true') e.preventDefault(); shut(true); return; }   // a language opens its page
+        choices().forEach(function (x) { x.setAttribute('aria-selected', x === b); });
+        $('bdi', opener).textContent = b.textContent; shut(true);
+      }
+      else if (b.tagName === 'A') shut();
+      else if (b.dataset.page) visit(b.dataset.page);
       else if (b.dataset.go) visit(b.dataset.go, true);
       else if (b.dataset.do) act[b.dataset.do](b);
       else if (b.dataset.pick) put(byKey(b.dataset.pick), byKey(b.dataset.pick).hidden);
@@ -271,6 +330,7 @@
       });
     });
     choose(innerWidth > 700);
+    if (location.hash === '#demo') visit('settings');   // came here from the window's own language list
     var last = 0, frame = function (now) {
       var dt = Math.min(.05, (now - last) / 1000); last = now;
       if ((seen.app || seen.engine) && (!still.matches || held)) { drive(dt); show(now); }

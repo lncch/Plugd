@@ -16,6 +16,10 @@ ICONS = {
     "down": "M6 9l6 6l6 -6",
     "sidebar": "M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12M9 4l0 16",
     "check": "M5 12l5 5l10 -10",
+    "choose": "M8 9l4 -4l4 4M16 15l-4 4l-4 -4",
+    "help": "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 17v.01M12 13.5a1.5 1.5 0 0 1 1 -1.5a2.6 2.6 0 1 0 -3 -4",
+    "plug": "M9.785 6l8.215 8.215l-2.054 2.054a5.81 5.81 0 1 1 -8.215 -8.215l2.054 -2.054M4 20l3.5 -3.5M15 4l-3.5 3.5M20 9l-3.5 3.5",
+    "report": "M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12M12 8v3M12 14v.01",
 }
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "drawings.json")) as f: DRAWINGS = json.load(f)
 PAGES = (("home", "My car"), ("codes", "Engine codes"), ("live", "Live readings"), ("history", "History"), ("files", "Files & backups"), ("guide", "How to use"), ("settings", "Settings"))
@@ -50,6 +54,7 @@ GUIDE = (
     ("Undo a change", "undo", ("Open the same module's As-Built format", "Click Load, pick your backup on drive O:, then Write")),
     ("Stay safe while writing", "safe", ("Connect a battery charger before you write settings", "Do not turn the car off or unplug the adapter during a write")),
 )
+LANGUAGES = (("en", "English"), ("de", "Deutsch"), ("es", "Español"), ("fr", "Français"), ("pt", "Português (Brasil)"), ("ru", "Русский"), ("ar", "العربية"))
 SETTINGS = (
     ("General", (("Open at login", "Starts in the menu bar, without a window", False),
                  ("Show in menu bar", "Plugd stays there when you close the window", True))),
@@ -164,13 +169,33 @@ def window(lang, alt):
         f'<div class="topic{"" if i else " open"}"><button type="button" aria-expanded="{str(not i).lower()}" aria-controls="t{i}">{drawing(k)}<span>{w(t)}</span></button>'
         f'<div class="steps" id="t{i}">{drawing(k)}<div><b>{w(t)}</b><ol>{"".join(f"<li>{w(s)}</li>" for s in steps)}</ol></div></div></div>' for i, (t, k, steps) in enumerate(GUIDE)) + "</div>"
 
-    settings = '<div class="body narrow">' + "".join(
-        f'<b>{w(g)}</b><ul class="sets">{"".join(f"""<li><label><span><b>{w(n)}</b>{w(d)}</span><input type="checkbox" role="switch"{" checked" if on else ""}></label></li>""" for n, d, on in rows)}</ul>' for g, rows in SETTINGS) + "</div>"
+    # A button that opens a panel over the window, and the panel (site.js puts it beside the button)
+    opens = lambda k, face, cls, kind, more="": f'<button type="button" class="{cls}" data-open="o-{k}" aria-haspopup="{kind}" aria-expanded="false" aria-controls="o-{k}"{more}>{face}</button>'
+    choice = lambda n, on, more="", tag="button": f'<{tag}{" type=button" if tag == "button" else ""} role="option" tabindex="-1" aria-selected="{str(on).lower()}"{more}><span><bdi>{n}</bdi></span>{icon("check")}</{tag}>'
+    up = "" if lang == "en" else "../"
+    lists = (("port", "Adapter", choice(w("Automatic"), True) + choice("usbserial-1420", False) + choice(w("Wi-Fi adapter"), False, ' class="apart"')),
+             ("lang", "Language", "".join(choice(n, l == lang, f' lang="{l}" href="{(up + ("" if l == "en" else l + "/")) or "./"}#demo"', "a") for l, n in LANGUAGES)))
+    drop = lambda k, title, detail, now: (f'<li><div class="set"><span><b>{w(title)}</b>{w(detail) if detail else ""}</span>'
+                                          + opens(k, f'<span><bdi>{now}</bdi></span>{icon("choose")}', "b", "listbox", f' aria-label="{w(title)}"') + "</div></li>")
+    helps = "".join(f'<{tag} role="menuitem" tabindex="-1"{more}>{icon(i)}<span>{w(n)}</span></{tag.split()[0]}>' for tag, i, n, more in (
+        ("button type=button", "guide", "How to Use Plugd", ' data-go="guide"'),
+        ("a", "plug", "Which adapter do I need?", f' href="{"" if lang == "ar" else up}guides/forscan-mac-adapter.html"'),
+        ("a", "report", "Report a Problem…", ' class="apart" href="https://github.com/lncch/Plugd/issues"')))
+    floats = ("".join(f'<div class="float big" id="o-{k}" role="listbox" tabindex="-1" aria-label="{w(n)}" hidden>{body}</div>' for k, n, body in lists)
+              + f'<div class="float" id="o-help" role="menu" tabindex="-1" aria-label="{w("Help")}" hidden>{helps}</div>'
+              + f'<div class="float name" id="o-car" role="dialog" tabindex="-1" aria-label="{w("Your car")}" hidden><span>{w("Name")}</span><input type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="{w("Your car")}" aria-label="{w("Name")}"></div>')
+    warn = w("This turns the check engine light off and erases the saved readings. It does not fix the fault: the code comes back if the problem is still there. The car's emission self-checks start over, which can take a few days of driving. Stop the engine and leave the ignition on first")
+    ask = (f'<div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask" hidden><div><b id="ask">{w("Clear the engine's codes?")}</b>{"".join(f"<p>{x}</p>" for x in warn.split(". "))}'
+           f'<div>{button("Cancel", "keep")}{button("Clear Codes", "erase", " danger")}</div></div></div>')
 
-    return f'''<div class="live win" role="group" aria-label="{alt}"><div class="w">
-  <div class="sidebar"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><b class="car" data-first="{w("Your car")[0]}"><span>{w("Your car")}</span></b><ul class="stops">{stops}</ul>
+    settings = ('<div class="body narrow">' + f'<b>{w("Adapter")}</b><ul class="sets">{drop("port", "Adapter to use", "Pick yours if Plugd misses it", w("Automatic"))}</ul>' + "".join(
+        f'<b>{w(g)}</b><ul class="sets">{drop("lang", "Language", "", dict(LANGUAGES)[lang]) if g == "General" else ""}{"".join(f"""<li><label><span><b>{w(n)}</b>{w(d)}</span><input type="checkbox" role="switch"{" checked" if on else ""}></label></li>""" for n, d, on in rows)}</ul>' for g, rows in SETTINGS) + "</div>")
+
+    return f'''<div class="live win" id="demo" role="group" aria-label="{alt}"><div class="w">
+  <div class="sidebar"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>{opens("car", f"<span>{w('Your car')}</span>{icon('choose')}", "car", "dialog", f' data-first="{w("Your car")[0]}"')}<ul class="stops">{stops}</ul>
     <button type="button" class="fold" data-do="fold" aria-label="{w("Hide Sidebar")}" data-off="{w("Hide Sidebar")}" data-on="{w("Show Sidebar")}">{icon("sidebar")}</button>
-    <div class="menu-list" role="tablist" aria-orientation="vertical" aria-label="Plugd">{"".join(tab(*p) for p in PAGES)}</div></div>
+    <div class="menu-list" role="tablist" aria-orientation="vertical" aria-label="Plugd">{"".join(tab(*p) for p in PAGES)}</div>
+    <div class="foot"><span>Plugd</span>{opens("help", icon("help"), "q", "menu", f' aria-label="{w("Help")}"')}</div></div>
   {page("home", home)}
   {page("codes", codes, button("Check Again", "check", " white"))}
   {page("live", live, record)}
@@ -178,6 +203,8 @@ def window(lang, alt):
   {page("files", files)}
   {page("guide", guide)}
   {page("settings", settings)}
+  {floats}
+  {ask}
 </div></div>'''
 
 
