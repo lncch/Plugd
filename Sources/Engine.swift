@@ -125,6 +125,10 @@ final class Engine: ObservableObject {
     var removedCars = Set(UserDefaults.standard.stringArray(forKey: "removedCars") ?? []) {
         didSet { UserDefaults.standard.set(removedCars.sorted(), forKey: "removedCars") }
     }
+    /// A car FORScan found that can be one the owner added: the question is still open.
+    var askCar = UserDefaults.standard.string(forKey: "askCar") {
+        didSet { UserDefaults.standard.set(askCar, forKey: "askCar") }
+    }
     /// How far findCars() has read FORScan's log.
     var carLogRead: UInt64 = 0
     var findingCars = false

@@ -17,6 +17,15 @@
 "Undo" = "Geri al";
 "Removed: %@" = "Kaldırıldı: %@";
 "Remove This Car" = "Bu aracı kaldır";
+"Add a Car" = "Araç ekle";
+"Add" = "Ekle";
+"Model" = "Model";
+"Year" = "Yıl";
+"Which car is this?" = "Bu hangi araç?";
+"FORScan connected to this car: %@. If you added it to Plugd before, pick it here, and its name and history stay together" = "FORScan şu araca bağlandı: %@. Bu aracı Plugd'a daha önce eklediysen buradan seç, adı ve geçmişi bir arada kalsın";
+"It's a New Car" = "Bu yeni bir araç";
+"Saved as one car: %@" = "Tek araç olarak kaydedildi: %@";
+"Plugd forgets its name and code history. Its backup files stay" = "Plugd aracın adını ve kod geçmişini unutur. Yedek dosyaları kalır";
 "Forget Code History" = "Kod geçmişini unut";
 "Code history forgotten" = "Kod geçmişi unutuldu";
 "Added: %@" = "Eklendi: %@";

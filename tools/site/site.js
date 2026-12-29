@@ -280,8 +280,16 @@
       ask.hidden = !on; all('.sidebar, .page', app).forEach(function (x) { x.inert = on; });
       (on ? $('[data-do=keep]', ask) : $('[data-do=clear]', app)).focus({ preventScroll: true });
     };
-    $('.name input', app).addEventListener('input', function () {
+    // The names of the cars, and which one is shown. The demo's readings and codes stay the same.
+    var names = [''], shownCar = 0, garage = $('.garage', app), nameBox = $('.name input', app), park = function () {
+      garage.hidden = names.length < 2; garage.textContent = '';
+      names.forEach(function (n, i) {
+        var b = document.createElement('button'); b.type = 'button'; b.dataset.car = i; b.setAttribute('aria-pressed', i === shownCar); b.textContent = n || unnamed; garage.appendChild(b);
+      });
+    }, switchTo = function (i) { shownCar = i; nameBox.value = names[i]; nameBox.dispatchEvent(new Event('input')); park(); };
+    nameBox.addEventListener('input', function () {
       var n = this.value.trim() || unnamed;
+      names[shownCar] = this.value.trim(); if (names.length > 1) $('[data-car="' + shownCar + '"]', garage).textContent = n;
       $('.car span', app).textContent = $('.p-history h3', app).textContent = n; $('.car', app).dataset.first = Array.from(n)[0];
     });
     var title = $('.p-codes h3', app), checking, recording, rec = $('.rec', app), label = function (b, on) { b.textContent = b.dataset[on ? 'on' : 'off']; };
@@ -307,6 +315,7 @@
       clear: function () { warn(true); },
       keep: function () { warn(false); },
       erase: function () { warn(false); found('none'); $('[data-do=check]', app).focus({ preventScroll: true }); },
+      add: function () { names.push(''); shownCar = names.length - 1; park(); switchTo(shownCar); nameBox.focus({ preventScroll: true }); },
       choose: function () { choose(!app.classList.contains('choosing')); },
       record: function () { record(!recording); },
       stop: function (b) { stopped = !stopped; app.classList.toggle('stopped', stopped); label(b, stopped); $('[data-do=record]', app).hidden = stopped; if (stopped) record(false); }
@@ -323,6 +332,7 @@
       else if (b.tagName === 'A') shut();
       else if (b.dataset.page) visit(b.dataset.page);
       else if (b.dataset.go) visit(b.dataset.go, true);
+      else if (b.dataset.car) switchTo(+b.dataset.car);
       else if (b.dataset.do) act[b.dataset.do](b);
       else if (b.dataset.pick) put(byKey(b.dataset.pick), byKey(b.dataset.pick).hidden);
       else if (b.hasAttribute('aria-expanded')) all('.topic', b.closest('.topic').parentNode).forEach(function (x) {   // one open at a time in its own list

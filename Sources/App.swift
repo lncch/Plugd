@@ -894,10 +894,15 @@ struct CarEditor: View {
     @EnvironmentObject var engine: Engine
     let close: () -> Void
     @State private var name = ""
+    @State private var adding = false
 
     var body: some View {
+        if adding { AddCar(close: close) { adding = false } } else { editor }
+    }
+
+    private var editor: some View {
         let car = engine.car
-        VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 12) {
             if engine.cars.count > 1 {
                 VStack(spacing: 2) {
                     ForEach(engine.cars) { c in
@@ -929,13 +934,61 @@ struct CarEditor: View {
             }
             if car.id.isEmpty {
                 Text("Plugd fills in the model after FORScan connects").font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
-            } else {
-                Button("Remove This Car") { close(); engine.remove(car) }.buttonStyle(TextButtonStyle()).font(.ui(12))
             }
+            HStack {
+                Button("Add a Car") { adding = true }
+                Spacer(minLength: 12)
+                if !car.id.isEmpty { Button("Remove This Car") { close(); engine.remove(car) } }
+            }
+            .buttonStyle(TextButtonStyle()).font(.ui(12))
         }
         .padding(16).frame(width: 280)
         .onAppear { name = car.name ?? "" }
         .onChange(of: engine.carID) { _ in name = engine.car.name ?? "" }
+    }
+}
+
+/// A car FORScan has not connected to.
+private struct AddCar: View {
+    @EnvironmentObject var engine: Engine
+    let close: () -> Void, back: () -> Void
+    @State private var name = ""
+    @State private var model = ""
+    @State private var year = ""
+    @FocusState private var inName: Bool
+
+    private func trimmed(_ s: String) -> String { s.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var ready: Bool { !trimmed(name).isEmpty || !trimmed(model).isEmpty }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            field("Name", "", $name).focused($inName)
+            field("Model", "Ford F-150", $model)
+            field("Year", "2018", $year).onChange(of: year) { new in
+                let digits = new.compactMap(\.wholeNumberValue).prefix(4).map(String.init).joined()   // Arabic digits too
+                if digits != new { year = digits }
+            }
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Cancel", action: back)
+                Button("Add", action: add).buttonStyle(BrandButtonStyle()).disabled(!ready)
+            }
+        }
+        .padding(16).frame(width: 280)
+        .onAppear { DispatchQueue.main.async { inName = true } }
+    }
+
+    private func field(_ title: LocalizedStringKey, _ example: String, _ text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.ui(12)).foregroundStyle(Theme.soft)
+            TextField(example, text: text).field().onSubmit(add).accessibilityLabel(title)
+        }
+    }
+
+    private func add() {
+        guard ready else { return }
+        engine.addCar(name: trimmed(name), model: trimmed(model), year: year.count == 4 ? year : nil)
+        close()
     }
 }
 
@@ -1354,7 +1407,7 @@ struct CodesCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Other modules (ABS, body, steering) need FORScan")
                 // A car that does not give its VIN is taken to be the last one FORScan connected to.
-                if hasCodes, let car = engine.codesCar { Text(String(format: L("History and Ford meanings are for %@"), car)) }
+                if hasCodes, let car = engine.codesCar { Text(String(format: L("History and Ford meanings are for %@"), engine.shownLabel(car))) }
                 if !engine.codeHistory.isEmpty { forget.padding(.top, 4) }
             }
             .font(.ui(13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
@@ -1707,7 +1760,7 @@ struct FilesCard: View {
             if !engine.backups.isEmpty { Fold(title: "Save an As-Built backup") { how }.padding(.top, 8) }
             Text("Drop files anywhere on this window, or use Add Files").font(.ui(13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
         }
-        .sheet(isPresented: $comparing) { CompareSheet(backups: engine.backups, cars: engine.backupCars, first: compareFirst).themed(sheet: true) }
+        .sheet(isPresented: $comparing) { CompareSheet(backups: engine.backups, cars: engine.backupCars.mapValues(engine.shownLabel), first: compareFirst).themed(sheet: true) }
     }
 
     private var how: some View {
@@ -1729,7 +1782,7 @@ struct FilesCard: View {
                             Text(verbatim: url.lastPathComponent).font(.ui(17, .semibold)).lineLimit(1).truncationMode(.middle)
                             HStack(spacing: 6) {
                                 Text(modified(url))
-                                if let car = engine.backupCars[url.lastPathComponent] { Text(verbatim: "·").accessibilityHidden(true); Text(verbatim: "\u{2066}\(car)\u{2069}").lineLimit(1) }
+                                if let car = engine.backupCars[url.lastPathComponent] { Text(verbatim: "·").accessibilityHidden(true); Text(verbatim: "\u{2066}\(engine.shownLabel(car))\u{2069}").lineLimit(1) }
                             }
                             .font(.ui(13)).foregroundStyle(Theme.dim)
                         }

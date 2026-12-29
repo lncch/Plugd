@@ -152,11 +152,13 @@ enum Prompt: Identifiable {
     case report(String)        // the text to start with
     case worked(CarInfo, Date) // asked at that time; dropped after 24 hours
     case backup                // no As-Built backup yet, at Open FORScan
+    case whichCar(String)      // the car FORScan found; the owner added one that can be the same
     var id: String {
         switch self {
         case .report: "report"
         case .worked: "worked"
         case .backup: "backup"
+        case .whichCar: "whichCar"
         }
     }
 }
@@ -166,12 +168,12 @@ extension Engine {
     func askIfItWorked() {
         guard let start = forscanLogStart else { return }
         forscanLogStart = nil
-        if case .report? = prompt { return }   // never replace a report being written
+        switch prompt { case .report, .whichCar: return; default: break }   // never replace a report being written, or the question which car it was
         guard Settings.on("askWorked"), !UserDefaults.standard.bool(forKey: "askedWorked"),
               let url = forscanLog() else { return }
         Task {
             guard let car = await Task.detached(operation: { Self.sessionCar(url, from: start) }).value else { return }
-            if case .report? = prompt { return }   // started while the log was read
+            switch prompt { case .report, .whichCar: return; default: break }   // started while the log was read
             prompt = .worked(car, Date())
         }
     }
@@ -274,6 +276,7 @@ struct PromptSheet: View {
         case .report(let text): ReportSheet(text: text)
         case .worked(let car, _): WorkedSheet(car: car)
         case .backup: BackupSheet()
+        case .whichCar(let id): WhichCarSheet(id: id)
         }
     }
 }
@@ -437,6 +440,32 @@ struct WorkedSheet: View {
         case nil:
             engine.prompt = nil
         }
+    }
+}
+
+/// FORScan found a car Plugd does not know, and the owner added one or more that it can be.
+struct WhichCarSheet: View {
+    @EnvironmentObject var engine: Engine
+    let id: String
+
+    var body: some View {
+        let found = engine.cars.first { $0.id == id } ?? Car(id: id)
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Which car is this?").headline()
+            Text(String(format: L("FORScan connected to this car: %@. If you added it to Plugd before, pick it here, and its name and history stay together"), [found.model, found.year].compactMap { $0 }.joined(separator: " ")))
+                .foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 8) {
+                ForEach(engine.unmatched) { c in
+                    Button { engine.answerWhichCar(c, for: id) } label: {
+                        Text(verbatim: [c.title, c.year].compactMap { $0 }.joined(separator: "  ")).lineLimit(1).frame(maxWidth: .infinity)
+                    }
+                }
+                Button { engine.answerWhichCar(nil, for: id) } label: { Text("It's a New Car").frame(maxWidth: .infinity) }
+            }
+            .padding(.top, 10)
+        }
+        .padding(24).frame(width: 440)
+        .interactiveDismissDisabled()   // the question needs one of the answers
     }
 }
 

@@ -17,6 +17,15 @@
 "Undo" = "Desfazer";
 "Removed: %@" = "Removido: %@";
 "Remove This Car" = "Remover este carro";
+"Add a Car" = "Adicionar um carro";
+"Add" = "Adicionar";
+"Model" = "Modelo";
+"Year" = "Ano";
+"Which car is this?" = "Que carro é este?";
+"FORScan connected to this car: %@. If you added it to Plugd before, pick it here, and its name and history stay together" = "O FORScan se conectou a este carro: %@. Se você já o adicionou ao Plugd, escolha-o aqui, e o nome e o histórico continuam juntos";
+"It's a New Car" = "É um carro novo";
+"Saved as one car: %@" = "Salvo como um só carro: %@";
+"Plugd forgets its name and code history. Its backup files stay" = "O Plugd esquece o nome e o histórico de códigos. Os backups continuam guardados";
 "Forget Code History" = "Esquecer o histórico de códigos";
 "Code history forgotten" = "Histórico de códigos esquecido";
 "Added: %@" = "Adicionado: %@";

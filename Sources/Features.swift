@@ -103,13 +103,10 @@ extension Engine {
         readiness = nil
         permanent = []
         let log = forscanLog()
-        let known = cars
-        let (result, frame, ready, kept, car, vin) = await Task.detached {
+        let (result, frame, ready, kept, last, vin) = await Task.detached {
             let r = ELM.readCodes(port)
-            var car = log.flatMap { try? Data(contentsOf: $0) }.flatMap { Engine.carLabel(log: String(decoding: $0, as: UTF8.self)) }
-            // The car's own VIN beats FORScan's last car: this may be another one.
-            if let vin = r.vin { car = Engine.known(vin: vin, in: known)?.id }
-            return (r.codes, r.freeze, r.readiness, r.permanent, car, r.vin)
+            let last = log.flatMap { try? Data(contentsOf: $0) }.flatMap { Engine.carLabel(log: String(decoding: $0, as: UTF8.self)) }
+            return (r.codes, r.freeze, r.readiness, r.permanent, last, r.vin)
         }.value
         // The adapter was unplugged or changed meanwhile: drop the answer, and don't leave "checking" up.
         guard self.port == port else { if codes == .checking { codes = nil }; return }
@@ -117,6 +114,7 @@ extension Engine {
         freeze = frame
         readiness = ready
         permanent = kept
+        let car = Self.carRead(vin: vin, chosen: self.car, last: last, in: cars)
         codesCar = car
         recognize(vin: vin)
         codesCheckedAt = Date()
@@ -136,7 +134,7 @@ extension Engine {
     nonisolated static func codesReport(stored: [String], pending: [String], freeze: ELM.Freeze?, readiness: ELM.Readiness?, volts: String?, car: String? = nil, units: Units = .now, permanent: [String] = [], at: Date? = nil) -> String {
         var lines = [L("Engine codes, read by Plugd")]
         // The model without the end of the VIN: this text goes to other people.
-        let about = [car?.components(separatedBy: " · ").first, at?.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: OS.westernDigits))].compactMap { $0 }
+        let about = [car?.components(separatedBy: " · ").first { !$0.isEmpty && !$0.hasPrefix("added ") }, at?.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: OS.westernDigits))].compactMap { $0 }
         if !about.isEmpty { lines += [about.joined(separator: ", "), ""] }
         let line = { (code: String, kind: String) in "\(code) (\(L(kind))): \(CodeRow.meaning(code, car: car))" }
         lines += stored.map { line($0, "Stored") } + pending.filter { !stored.contains($0) }.map { line($0, "Pending") } + permanent.map { line($0, "Permanent") }

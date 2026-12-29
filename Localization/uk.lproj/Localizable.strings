@@ -17,6 +17,15 @@
 "Undo" = "Скасувати";
 "Removed: %@" = "Видалено: %@";
 "Remove This Car" = "Видалити це авто";
+"Add a Car" = "Додати авто";
+"Add" = "Додати";
+"Model" = "Модель";
+"Year" = "Рік";
+"Which car is this?" = "Яке це авто?";
+"FORScan connected to this car: %@. If you added it to Plugd before, pick it here, and its name and history stay together" = "FORScan підключився до цього авто: %@. Якщо ви вже додали його в Plugd, виберіть його тут, і назва з історією залишаться разом";
+"It's a New Car" = "Це нове авто";
+"Saved as one car: %@" = "Збережено як одне авто: %@";
+"Plugd forgets its name and code history. Its backup files stay" = "Plugd забуде назву авто та історію кодів. Резервні копії залишаться";
 "Forget Code History" = "Забути історію кодів";
 "Code history forgotten" = "Історію кодів забуто";
 "Added: %@" = "Додано: %@";

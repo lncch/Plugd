@@ -182,7 +182,7 @@ def window(lang, alt):
     drop = lambda k, title, detail, now: (f'<li><div class="set"><span><b>{w(title)}</b>{w(detail) if detail else ""}</span>'
                                           + opens(k, f'<span><bdi>{now}</bdi></span>{icon("choose")}', "b", "listbox", f' aria-label="{w(title)}"') + "</div></li>")
     floats = ("".join(f'<div class="float big" id="o-{k}" role="listbox" tabindex="-1" aria-label="{w(n)}" hidden>{body}</div>' for k, n, body in lists)
-              + f'<div class="float name" id="o-car" role="dialog" tabindex="-1" aria-label="{w("Your car")}" hidden><span>{w("Name")}</span><input type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="{w("Your car")}" aria-label="{w("Name")}"></div>')
+              + f'<div class="float name" id="o-car" role="dialog" tabindex="-1" aria-label="{w("Your car")}" hidden><div class="garage" hidden></div><span>{w("Name")}</span><input type="text" maxlength="40" autocomplete="off" spellcheck="false" placeholder="{w("Your car")}" aria-label="{w("Name")}"><button type="button" class="link" data-do="add">{w("Add a Car")}</button></div>')
     warn = w("This turns the check engine light off and erases the saved readings. It does not fix the fault: the code comes back if the problem is still there. The car's emission self-checks start over, which can take a few days of driving. Stop the engine and leave the ignition on first")
     ask = (f'<div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask" hidden><div><b id="ask">{w("Clear the engine's codes?")}</b>{"".join(f"<p>{x}</p>" for x in warn.split(". "))}'
            f'<div>{button("Cancel", "keep")}{button("Clear Codes", "erase", " danger")}</div></div></div>')

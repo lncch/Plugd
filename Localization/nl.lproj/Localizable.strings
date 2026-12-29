@@ -17,6 +17,15 @@
 "Undo" = "Herstel";
 "Removed: %@" = "Verwijderd: %@";
 "Remove This Car" = "Deze auto verwijderen";
+"Add a Car" = "Auto toevoegen";
+"Add" = "Voeg toe";
+"Model" = "Model";
+"Year" = "Bouwjaar";
+"Which car is this?" = "Welke auto is dit?";
+"FORScan connected to this car: %@. If you added it to Plugd before, pick it here, and its name and history stay together" = "FORScan heeft verbinding gemaakt met deze auto: %@. Als je hem al aan Plugd hebt toegevoegd, kies hem dan hier. Naam en geschiedenis blijven dan bij elkaar";
+"It's a New Car" = "Het is een nieuwe auto";
+"Saved as one car: %@" = "Bewaard als één auto: %@";
+"Plugd forgets its name and code history. Its backup files stay" = "Plugd vergeet de naam en geschiedenis van foutcodes. Back-ups blijven bewaard";
 "Forget Code History" = "Geschiedenis van foutcodes vergeten";
 "Code history forgotten" = "Geschiedenis van foutcodes vergeten";
 "Added: %@" = "Toegevoegd: %@";
