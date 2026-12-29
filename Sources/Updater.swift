@@ -78,35 +78,30 @@ struct WhatsNewSheet: View {
         if pages.isEmpty { list } else { paged }
     }
 
-    /// One picture, a title and a line per page, with Back and Next.
+    /// A wide picture, a title and one line per page, with Back and Next.
     private var paged: some View {
         let last = pages.count - 1
         let page = pages[min(max(step, 0), last)]
         return VStack(spacing: 0) {
-            Text("What's New in Plugd \(Updater.current)").headline().padding(.top, 26)
-            WhatsNewPage(page: page)
-                .id(page)
-                .transition(.page(forward: forward))
-                .frame(height: 340)
-                .clipped()
-            HStack(spacing: 6) {
-                ForEach(pages, id: \.self) { p in
-                    Capsule().fill(p == page ? Theme.ink : Theme.soft.opacity(0.35))
-                        .frame(width: p == page ? 20 : 7, height: 7)
+            WhatsNewPage(page: page).id(page).transition(.page(forward: forward)).frame(height: 412, alignment: .top).clipped()
+            HStack(spacing: 10) {
+                HStack(spacing: 6) {
+                    ForEach(pages, id: \.self) { p in
+                        Capsule().fill(p == page ? Theme.accent : Theme.edgeOver).frame(width: p == page ? 20 : 7, height: 7)
+                    }
                 }
-            }
-            .padding(.bottom, 18)
-            .accessibilityHidden(true)
-            HStack {
-                if step < last { Button("Skip", action: done).buttonStyle(TextButtonStyle()).keyboardShortcut(.cancelAction) }
-                if step > 0 { Button("Back") { go(-1) } }
+                .accessibilityHidden(true)
                 Spacer()
+                if step < last { Button("Skip", action: done).buttonStyle(TextButtonStyle()).keyboardShortcut(.cancelAction).padding(.trailing, 6) }
+                if step > 0 { Button("Back") { go(-1) } }
                 Button(LocalizedStringKey(step < last ? "Next" : "Done")) { if step < last { go(1) } else { done() } }
                     .buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
             }
-            .padding([.horizontal, .bottom], 20)
+            .padding(.horizontal, 28).padding(.bottom, 24)
         }
-        .frame(width: 480)
+        // The sheet keeps a strip free at its top, as for a title bar: the picture's color fills it.
+        .background { VStack(spacing: 0) { Theme.canvas.frame(height: 200); Spacer(minLength: 0) }.ignoresSafeArea(edges: .top) }
+        .frame(width: 580)
     }
 
     private func go(_ by: Int) {
@@ -136,102 +131,197 @@ struct WhatsNewSheet: View {
 
 /// The What's New pages. Change `version` and the pages together with each update that has something to show.
 enum WhatsNew {
-    static let version = "0.4.4"
-    enum Page: CaseIterable { case fast, awake, antivirus, retry }
+    static let version = "0.5.0"
+    enum Page: CaseIterable { case look, live, history, changes, languages }
 }
 
 /// One page: a picture drawn by Plugd's own views, a title and one line.
 private struct WhatsNewPage: View {
     let page: WhatsNew.Page
+    /// Each picture moves once when its page opens, then rests.
+    @State private var shown = false
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(alignment: .leading, spacing: 0) {
             picture
-                .padding(16)
-                .frame(maxWidth: .infinity, minHeight: 170)
-                .background(Theme.canvas, in: RoundedRectangle(cornerRadius: 12))
-            VStack(spacing: 8) {
-                Text(LocalizedStringKey(title)).font(.ui(15, .semibold))
-                Text(LocalizedStringKey(detail)).foregroundStyle(Theme.soft)
-                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity).frame(height: 272).background(Theme.canvas).clipped()
+                .accessibilityHidden(true)   // the words below say the same
+            VStack(alignment: .leading, spacing: 6) {
+                Text("What's New in Plugd \(Updater.current)").font(.ui(12)).foregroundStyle(Theme.dim)
+                Text(LocalizedStringKey(title)).headline()
+                Text(LocalizedStringKey(detail)).font(.ui(14)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             }
+            .padding(.horizontal, 28).padding(.top, 22)
         }
-        .padding(.horizontal, 28)
-        .frame(maxHeight: .infinity)
+        .onAppear { withAnimation(Animation.still ? nil : .timingCurve(0.65, 0, 0.35, 1, duration: 0.9).delay(0.25)) { shown = true } }
     }
 
     private var title: String {
         switch page {
-        case .fast: "Fast adapters work now"
-        case .awake: "Bluetooth, ready before FORScan"
-        case .antivirus: "Antivirus help, step by step"
-        case .retry: "Set Up doesn't give up so soon"
+        case .look: "A whole new Plugd"
+        case .live: "Pick your live readings"
+        case .history: "Your car's history"
+        case .changes: "Remember what you changed"
+        case .languages: "Plugd speaks 13 languages"
         }
     }
 
     private var detail: String {
         switch page {
-        case .fast: "Some adapters talk faster than FORScan could use on a Mac. Plugd now finds them and passes everything on to FORScan"
-        case .awake: "Plugd wakes your Bluetooth adapter first. FORScan opens when the adapter is ready to answer"
-        case .antivirus: "If an antivirus app blocks the download, Set Up now shows how to allow it, with a button that copies the folder for you"
-        case .retry: "When forscan.org doesn't answer, Plugd tries again by itself. If your network blocks it, Plugd says what to do"
+        case .look: "See at a glance if your Mac, adapter and car are connected"
+        case .live: "Drag in the readings you want, and see each one as a line"
+        case .history: "Codes, backups and recorded drives, by date"
+        case .changes: "Your own list of FORScan settings, with the old and new values"
+        case .languages: "Pick yours in Settings. Miles and Fahrenheit work too"
         }
-    }
-
-    private func iconRow(_ text: String, _ icon: String, mark: String, _ color: Color) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon).frame(width: 22)
-            Text(LocalizedStringKey(text))
-            Spacer()
-            Image(systemName: mark).foregroundStyle(color)
-        }
-    }
-
-    private func stop(_ name: String, _ icon: String) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: OS.symbol(icon, or: "bolt.horizontal")).font(.title2).frame(height: 28)
-            Text(LocalizedStringKey(name)).font(.ui(12))
-        }
-        .frame(width: 70)
     }
 
     @ViewBuilder private var picture: some View {
         switch page {
-        case .fast:
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(["38400", "115200", "500000", "2000000"], id: \.self) { speed in
-                    iconRow(speed, "speedometer", mark: "checkmark.circle.fill", Theme.good)
+        case .look: look
+        case .live: live
+        case .history: history
+        case .changes: changes
+        case .languages: languages
+        }
+    }
+
+    /// The window's corner: the sidebar with the connection, running off the picture.
+    private var look: some View {
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 18) {
+                Ladder(stops: [("Your Mac", "FORScan"), ("Adapter", L("Connected")), ("Car", L("Connected"))].map { .init(title: $0.0, detail: $0.1, state: shown ? .on : .off) })
+                    .padding(12).background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(["My car", "Engine codes", "Live readings"], id: \.self) { Text(LocalizedStringKey($0)).font(.ui(13)).foregroundStyle($0 == "My car" ? Theme.ink : Theme.soft).lineLimit(1) }
+                }
+                .padding(.leading, 14)
+            }
+            .padding(14).frame(width: 190)
+            Rectangle().fill(Theme.line).frame(width: 1)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Your car is connected").font(.ui(20, .semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Port(lit: shown ? Port.talking : []).scaleEffect(0.5, anchor: .topLeading).frame(width: 220, height: 101, alignment: .topLeading).padding(.top, 22)
+            }
+            .padding(.horizontal, 24).padding(.top, 26).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(width: 480, height: 330, alignment: .top)
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.edge, lineWidth: 1))
+        .padding(.top, 30).frame(height: 272, alignment: .top)
+    }
+
+    private var live: some View {
+        VStack(spacing: 14) {
+            trace("Engine speed", "1850", L("rpm"), [0.3, 0.32, 0.3, 0.55, 0.85, 0.6, 0.4, 0.42, 0.7, 0.62, 0.66])
+            trace("Engine load", "34", "%", [0.2, 0.22, 0.2, 0.6, 0.75, 0.4, 0.3, 0.35, 0.5, 0.42, 0.45])
+            trace("Battery", OS.volts("14.2"), "V", [0.5, 0.52, 0.5, 0.46, 0.5, 0.53, 0.5, 0.5, 0.48, 0.5, 0.5])
+                .background(Theme.marked, in: RoundedRectangle(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.edgeOver))
+                .rotationEffect(.degrees(shown ? 0 : 3)).offset(x: shown ? 0 : 120, y: shown ? 0 : 26)
+        }
+        .frame(width: 440)
+    }
+
+    private func trace(_ name: String, _ value: String, _ unit: String, _ y: [CGFloat]) -> some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(LocalizedStringKey(name)).foregroundStyle(Theme.soft).lineLimit(1).minimumScaleFactor(0.7)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(verbatim: value).font(.system(size: 23, weight: .semibold).monospacedDigit())
+                    Text(verbatim: unit).foregroundStyle(Theme.dim)
+                }
+                .environment(\.layoutDirection, .leftToRight)
+            }
+            .frame(width: 140, alignment: .leading)
+            Curve(y: y).trim(from: 0, to: shown ? 1 : 0).stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round)).frame(height: 40)
+                .environment(\.layoutDirection, .leftToRight)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+    }
+
+    private struct Curve: Shape {
+        let y: [CGFloat]
+        func path(in r: CGRect) -> Path {
+            let at = y.enumerated().map { CGPoint(x: r.width * CGFloat($0.offset) / CGFloat(y.count - 1), y: r.height * (1 - $0.element)) }
+            return Path { p in
+                p.move(to: at[0])
+                for (a, b) in zip(at, at.dropFirst()) {
+                    let mid = (a.x + b.x) / 2
+                    p.addCurve(to: b, control1: CGPoint(x: mid, y: a.y), control2: CGPoint(x: mid, y: b.y))
                 }
             }
-            .font(.ui(12).monospacedDigit()).frame(maxWidth: 300, alignment: .leading)
-        case .awake:
-            VStack(spacing: 14) {
+        }
+    }
+
+    private var history: some View {
+        let now = Date(), day = 86_400.0
+        return VStack(alignment: .leading, spacing: 22) {
+            moment("No codes", now, Theme.good)
+            moment("Codes cleared", now - day, Theme.good)
+            moment("Engine codes", now - 4 * day, Theme.warn, "P0171, P0420")
+            moment("Backup saved", now - 30 * day, Theme.good)
+        }
+        .background(alignment: .topLeading) {
+            Rectangle().fill(Theme.edgeOver).frame(width: 1.5).padding(.vertical, 12).offset(x: 3.75).scaleEffect(y: shown ? 1 : 0, anchor: .top)
+        }
+        .frame(width: 460, alignment: .leading)
+    }
+
+    private func moment(_ what: String, _ day: Date, _ color: Color, _ more: String? = nil) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            Circle().fill(color).frame(width: 9, height: 9)
+            Text(LocalizedStringKey(what)).font(.ui(16, .semibold)).lineLimit(1)
+            if let more { Text(verbatim: "\u{2066}\(more)\u{2069}").font(.ui(13)).foregroundStyle(Theme.dim).lineLimit(1) }
+            Spacer(minLength: 8)
+            Text(verbatim: day.shownDay).font(.ui(13)).foregroundStyle(Theme.dim).lineLimit(1)
+        }
+    }
+
+    /// The addresses and values are examples only: nobody should copy them into a car.
+    private var changes: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 9) {
+                change("No honk when locking", done: shown)
                 HStack(spacing: 12) {
-                    stop("Adapter", "antenna.radiowaves.left.and.right")
-                    Image(systemName: "arrow.left.and.right").foregroundStyle(Theme.soft)
-                    stop("Plugd", "cable.connector")
-                    Image(systemName: "arrow.left.and.right").foregroundStyle(Theme.soft)
-                    stop("FORScan", "macwindow")
+                    Text(verbatim: "BCM 726-01-01").foregroundStyle(Theme.soft)
+                    Text(verbatim: "xxxA").foregroundStyle(Theme.soft)
+                    Image(systemName: "arrow.right").font(.system(size: 10)).foregroundStyle(Theme.dim)
+                    Text(verbatim: "xxxB")
                 }
-                Label(LocalizedStringKey("Adapter is awake"), systemImage: "checkmark.circle.fill").font(.ui(12)).foregroundStyle(Theme.good)
+                .font(.system(size: 13, design: .monospaced)).environment(\.layoutDirection, .leftToRight).padding(.leading, 33)
             }
-        case .antivirus:
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(["Click Copy Folder Path", "Add it to your antivirus app's Exceptions", "Click Set Up again"].enumerated()), id: \.offset) { i, step in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text("\(i + 1)").font(.ui(12, .semibold).monospacedDigit()).frame(width: 14)
-                        Text(LocalizedStringKey(step)).font(.ui(12))
+            change("Speed in numbers", done: true)
+            change("Fog lights with high beams", done: false)
+        }
+        .frame(width: 460, alignment: .leading)
+    }
+
+    private func change(_ name: String, done: Bool) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: done ? "checkmark.circle.fill" : "circle").font(.system(size: 18)).foregroundStyle(done ? Theme.good : Theme.dim).frame(width: 19)
+            Text(LocalizedStringKey(name)).font(.ui(16, .semibold)).lineLimit(1)
+            Spacer(minLength: 8)
+            Text(verbatim: done ? Date().shownDay : L("Not yet")).font(.ui(13)).foregroundStyle(Theme.dim).lineLimit(1)
+        }
+    }
+
+    private var languages: some View {
+        let names = Settings.languages.map(\.1), rows = [names.prefix(4), names.dropFirst(4).prefix(3), names.dropFirst(7).prefix(3), names.dropFirst(10)]
+        return VStack(spacing: 18) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
+                HStack(spacing: 28) {
+                    ForEach(Array(row), id: \.self) { n in
+                        Text(verbatim: n).font(.system(size: 20, weight: .semibold)).foregroundStyle(n == Self.own ? Theme.accent : Theme.dim).lineLimit(1).fixedSize()
                     }
                 }
+                .offset(x: shown ? 0 : (i % 2 == 0 ? -24 : 24)).opacity(shown ? 1 : 0)
             }
-            .frame(maxWidth: 320, alignment: .leading)
-        case .retry:
-            VStack(alignment: .leading, spacing: 12) {
-                iconRow("First try", "arrow.down.circle", mark: "xmark.circle.fill", Theme.soft)
-                iconRow("Second try", "arrow.down.circle", mark: "xmark.circle.fill", Theme.soft)
-                iconRow("Third try", "arrow.down.circle", mark: "checkmark.circle.fill", Theme.good)
-            }
-            .font(.ui(12)).frame(maxWidth: 300, alignment: .leading)
         }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    /// The language Plugd shows now, by its own name.
+    private static var own: String? {
+        let code = Bundle.main.preferredLocalizations.first ?? "en"
+        return Settings.languages.first { $0.0 == code }?.1
     }
 }

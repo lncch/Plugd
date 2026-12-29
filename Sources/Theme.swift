@@ -16,7 +16,10 @@ enum Theme {
     static let line = color(0xE8E8E8, 0x232323), edge = color(0xD9D9D9, 0x343434), edgeOver = color(0xBDBDBD, 0x4C4C4C)
     /// A button's face at rest, under the pointer and while pressed. Each step goes toward the middle gray, in both modes.
     static let button = color(0xFFFFFF, 0x191919), buttonOver = color(0xF4F4F4, 0x262626), buttonDown = color(0xE6E6E6, 0x323232)
-    static let mainOver = color(0x363636, 0xD8D8D8), mainDown = color(0x505050, 0xC2C2C2)
+    /// The main button, with white words on it.
+    static let main = color(0x1D5FC4, 0x2A6BD0), mainOver = color(0x174EA3, 0x3A79DB), mainDown = color(0x123F85, 0x1F57AE)
+    /// The one color that is not about the car: the main button, what is picked or switched on, and the lines of live readings.
+    static let accent = color(0x1D5FC4, 0x6EA8F5)
     static let good = color(0x26803F, 0x5FC27A)
     static let warn = color(0xA85A00, 0xF0A93A)
     static let bad = color(0xB3301F, 0xFF8674)
@@ -89,7 +92,7 @@ private struct ButtonFace: View {
         configuration.label.lineLimit(1)
             .font(.ui(13, .medium))
             .padding(.horizontal, large ? 16 : 12).frame(height: large ? 34 : 28)
-            .foregroundStyle(!enabled ? Theme.dim : main ? (configuration.role == .destructive ? .white : Theme.canvas) : configuration.role == .destructive ? Theme.bad : Theme.ink)
+            .foregroundStyle(!enabled ? Theme.dim : main ? .white : configuration.role == .destructive ? Theme.bad : Theme.ink)
             .background(face(over, down), in: shape)
             .overlay(shape.strokeBorder(!enabled ? Theme.line : main ? .clear : over || down ? Theme.edgeOver : Theme.edge))
             .modifier(Raised(radius: large ? 8 : 7, filled: main, down: down || !enabled))
@@ -101,7 +104,7 @@ private struct ButtonFace: View {
     private func face(_ over: Bool, _ down: Bool) -> Color {
         if !enabled { return main ? Theme.marked : .clear }
         if main, configuration.role == .destructive { return down ? Theme.dangerDown : over ? Theme.dangerOver : Theme.danger }
-        if main { return down ? Theme.mainDown : over ? Theme.mainOver : Theme.ink }
+        if main { return down ? Theme.mainDown : over ? Theme.mainOver : Theme.main }
         return down ? Theme.buttonDown : over ? Theme.buttonOver : Theme.button
     }
 }
@@ -225,12 +228,11 @@ private struct BoxFace: View {
 /// A light upper edge and a hair of shadow, gone while the button is pressed: it goes down under the click.
 private struct Raised: ViewModifier {
     let radius: CGFloat
-    /// The main button is dark in light mode and light in dark mode, so its edge is the other way around.
     let filled: Bool, down: Bool
     @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let light = filled == (scheme == .light) ? (filled ? 0.22 : 0.07) : 0
+        let light = filled ? 0.22 : scheme == .light ? 0 : 0.07
         content
             .overlay {
                 RoundedRectangle(cornerRadius: filled ? radius : radius - 1).strokeBorder(LinearGradient(colors: [.white.opacity(light), .clear], startPoint: .top, endPoint: .center))
@@ -279,7 +281,7 @@ extension AnyTransition {
     }
 }
 
-/// A switch in the app's own black and white: the system one draws a white knob on our near white "on" color.
+/// A switch in Plugd's own colors, the same on every macOS.
 struct SwitchStyle: ToggleStyle {
     /// Settings shows the label itself, next to its explanation.
     var label = true
@@ -324,8 +326,7 @@ private struct SwitchTrack: View {
     }
 }
 
-/// One moment of the slide: `place` goes from 0 (off) to 1 (on). The track fades from gray to ink, and the knob changes
-/// color at the halfway point: fading both would leave gray on gray, with no knob to see.
+/// One moment of the slide: `place` goes from 0 (off) to 1 (on). The track fades from gray to blue.
 private struct SwitchFace: View, Animatable {
     var place: CGFloat, knob: CGFloat
     let over: Bool
@@ -337,8 +338,8 @@ private struct SwitchFace: View, Animatable {
     var body: some View {
         ZStack(alignment: .leading) {
             Capsule().fill(over ? Theme.edgeOver : Theme.edge)
-            Capsule().fill(over ? Theme.mainOver : Theme.ink).opacity(min(max(place, 0), 1))
-            Capsule().fill(place > 0.5 ? Theme.canvas : Color.white).frame(width: knob, height: 16).padding(.leading, 2 + max(place, 0) * (30 - knob))
+            Capsule().fill(over ? Theme.mainOver : Theme.main).opacity(min(max(place, 0), 1))
+            Capsule().fill(Color.white).frame(width: knob, height: 16).padding(.leading, 2 + max(place, 0) * (30 - knob))
         }
         .frame(width: 34, height: 20)
     }

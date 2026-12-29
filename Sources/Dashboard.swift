@@ -391,7 +391,7 @@ private struct ReadingLine: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).frame(width: 14).opacity(on ? 1 : 0)
+            Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accent).frame(width: 14).opacity(on ? 1 : 0)
             Text(verbatim: pid.title).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 8)
             Text(L(pid.shownUnit())).foregroundStyle(Theme.dim)
@@ -635,8 +635,8 @@ private final class TraceLayers: NSView {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            line.strokeColor = NSColor(Theme.ink).cgColor
-            dot.backgroundColor = NSColor(Theme.ink).cgColor
+            line.strokeColor = NSColor(Theme.accent).cgColor
+            dot.backgroundColor = NSColor(Theme.accent).cgColor
             CATransaction.commit()
         }
     }

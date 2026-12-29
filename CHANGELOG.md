@@ -3,6 +3,19 @@
 Plugd shows the newest section in its update window and in "What's New" after an update.
 Keep each line plain text, one change per "- " line.
 
+## 0.5.0
+- A whole new design, with a sidebar that shrinks to icons and shows if your Mac, adapter and car are connected
+- Live readings: pick any standard reading your car has, and drag it where you want it
+- History: codes, clears, low battery, backups and recorded drives with their graphs, by date
+- My changes: your own list of FORScan settings with the old and new values, filled in by comparing two backups
+- After FORScan closes, Plugd can remind you to save a backup and shows what is different
+- Add a car by hand and switch between cars. Each car keeps its own codes and history
+- 13 languages, and miles and Fahrenheit
+- Engine codes and live readings work without setting up FORScan
+- When FORScan closes right after it opens, Plugd tries again and offers to install it again
+- A damaged reply from the adapter is asked again and never shown as "No codes"
+- Problem reports: a failed send keeps your text and offers to try again
+
 ## 0.4.4
 - Adapters set to 500000 or 2000000 now work. FORScan can't use those speeds on a Mac by itself, so Plugd passes everything between them
 - Bluetooth adapters are woken up before FORScan opens, so FORScan finds them on its first try

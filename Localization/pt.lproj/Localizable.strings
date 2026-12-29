@@ -17,6 +17,19 @@
 "Undo" = "Desfazer";
 "Removed: %@" = "Removido: %@";
 "Remove This Car" = "Remover este carro";
+"A whole new Plugd" = "Um Plugd totalmente novo";
+"See at a glance if your Mac, adapter and car are connected" = "Veja num relance se o Mac, o adaptador e o carro estão conectados";
+"Pick your live readings" = "Escolha suas leituras ao vivo";
+"Drag in the readings you want, and see each one as a line" = "Arraste as leituras que quiser e veja cada uma como uma linha";
+"Your car's history" = "O histórico do seu carro";
+"Codes, backups and recorded drives, by date" = "Códigos, backups e viagens gravadas, por data";
+"Remember what you changed" = "Lembre o que você alterou";
+"Your own list of FORScan settings, with the old and new values" = "Sua própria lista de ajustes do FORScan, com os valores antigos e novos";
+"Plugd speaks 13 languages" = "O Plugd fala 13 idiomas";
+"Pick yours in Settings. Miles and Fahrenheit work too" = "Escolha o seu em Ajustes. Milhas e Fahrenheit também funcionam";
+"No honk when locking" = "Sem buzina ao trancar";
+"Speed in numbers" = "Velocidade em números";
+"Fog lights with high beams" = "Neblina com farol alto";
 "My changes" = "Minhas alterações";
 "Not yet" = "Ainda não";
 "Changed in the car" = "Alterado no carro";
@@ -350,7 +363,6 @@
 "1. Plug it into the car and turn the ignition on. Its light should come on" = "1. Conecte ao carro e ligue a ignição. A luz dele deve acender";
 "2. Turn Bluetooth off and on, then click Connect within a minute" = "2. Desative e ative o Bluetooth e clique em “Conectar” em até um minuto";
 "More fixes" = "Mais soluções";
-"Click Set Up again" = "Clique em “Configurar” de novo";
 "Click Connect" = "Clique em “Conectar”";
 "License key" = "Chave de licença";
 "VIN" = "VIN";

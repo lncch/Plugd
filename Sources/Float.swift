@@ -195,7 +195,7 @@ private struct ChoiceList: View {
                         if let icon = c.icon { Image(systemName: icon).font(.system(size: 12)).foregroundStyle(Theme.soft).frame(width: 18).accessibilityHidden(true) }
                         Text(verbatim: c.text).font(.ui(13)).lineLimit(1)
                         Spacer(minLength: 0)
-                        if c.on { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true) }
+                        if c.on { Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accent).accessibilityHidden(true) }
                     }
                     .foregroundStyle(Theme.ink).padding(.horizontal, 10).frame(height: Self.row).contentShape(Rectangle())
                 }
@@ -319,6 +319,9 @@ struct NoFirstRing: NSViewRepresentable {
     private final class Finder: NSView {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            // Else a gray strip lies over the sheet's top.
+            window?.titlebarAppearsTransparent = true
+            window?.styleMask.insert(.fullSizeContentView)
             DispatchQueue.main.async { [weak self] in
                 guard let w = self?.window, !(w.firstResponder is NSText) else { return }
                 w.makeFirstResponder(nil)
@@ -341,7 +344,7 @@ private struct FieldFace: ViewModifier {
             .padding(.horizontal, lines == nil ? 10 : 5).padding(.vertical, lines == nil ? 0 : 8).frame(height: lines ?? 32)
             .background(Theme.button, in: shape)
             .overlay(shape.strokeBorder(bad ? Theme.warn : typing ? Theme.soft : over && enabled ? Theme.edgeOver : Theme.edge).allowsHitTesting(false))
-            .overlay(RoundedRectangle(cornerRadius: 9).stroke((bad ? Theme.warn : Theme.ink).opacity(typing ? 0.12 : 0), lineWidth: 3).padding(-1.5).allowsHitTesting(false))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke((bad ? Theme.warn : Theme.accent).opacity(typing ? 0.25 : 0), lineWidth: 3).padding(-1.5).allowsHitTesting(false))
             .opacity(enabled ? 1 : 0.5)
             .contentShape(shape).onTapGesture { self.typing = true }
             .onHover { over = $0 }.animation(.press, value: typing).animation(.press, value: over)

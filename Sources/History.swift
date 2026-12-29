@@ -308,7 +308,7 @@ private struct DriveLine: View {
                 Path { p in
                     p.addLines(line.points.map { CGPoint(x: g.size.width * $0.t / max(seconds, 1), y: g.size.height * (1 - ($0.v - scale.lowerBound) / span)) })
                 }
-                .stroke(Theme.ink, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                .stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             }
             .frame(height: 44).environment(\.layoutDirection, .leftToRight).accessibilityHidden(true)
         }

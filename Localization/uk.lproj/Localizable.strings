@@ -17,6 +17,19 @@
 "Undo" = "Скасувати";
 "Removed: %@" = "Видалено: %@";
 "Remove This Car" = "Видалити це авто";
+"A whole new Plugd" = "Зовсім новий Plugd";
+"See at a glance if your Mac, adapter and car are connected" = "Одразу видно, чи під'єднані Mac, адаптер і авто";
+"Pick your live readings" = "Виберіть свої показники";
+"Drag in the readings you want, and see each one as a line" = "Перетягніть потрібні показники, і кожен стане лінією";
+"Your car's history" = "Історія вашого авто";
+"Codes, backups and recorded drives, by date" = "Коди, резервні копії та записані поїздки за датою";
+"Remember what you changed" = "Пам'ятайте, що ви змінили";
+"Your own list of FORScan settings, with the old and new values" = "Ваш власний список налаштувань FORScan зі старими й новими значеннями";
+"Plugd speaks 13 languages" = "Plugd розмовляє 13 мовами";
+"Pick yours in Settings. Miles and Fahrenheit work too" = "Виберіть свою в налаштуваннях. Милі та градуси Фаренгейта теж є";
+"No honk when locking" = "Без гудка під час замикання";
+"Speed in numbers" = "Швидкість цифрами";
+"Fog lights with high beams" = "Протитуманні з дальнім світлом";
 "My changes" = "Мої зміни";
 "Not yet" = "Ще ні";
 "Changed in the car" = "Змінено в авто";
@@ -350,7 +363,6 @@
 "1. Plug it into the car and turn the ignition on. Its light should come on" = "1. Підключіть його до авто й увімкніть запалювання. Індикатор має засвітитися";
 "2. Turn Bluetooth off and on, then click Connect within a minute" = "2. Вимкніть і ввімкніть Bluetooth, потім протягом хвилини натисніть «Підключити»";
 "More fixes" = "Інші способи вирішення";
-"Click Set Up again" = "Натисніть «Налаштувати» ще раз";
 "Click Connect" = "Натисніть «Підключити»";
 "License key" = "Ліцензійний ключ";
 "VIN" = "VIN";

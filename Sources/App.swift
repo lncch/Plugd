@@ -521,7 +521,7 @@ struct ContentView: View {
         .overlay {
             if dropTargeted {
                 RoundedRectangle(cornerRadius: 10)
-                    .strokeBorder(Theme.ink, style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                    .strokeBorder(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
                     .background(Theme.canvas.opacity(0.8))
                     .overlay(Text("Drop to give FORScan these files (drive O:)").font(.ui(13, .medium)).padding(.horizontal, 14).padding(.vertical, 10).boxed())
                     .padding(8)
@@ -693,7 +693,7 @@ struct ContentView: View {
         let selected = p == page
         return Button { pick(p) } label: {
             HStack(spacing: 10) {
-                Image(systemName: p.icon).font(.system(size: 14)).frame(width: 18)
+                Image(systemName: p.icon).font(.system(size: 14)).foregroundStyle(selected ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.foreground)).frame(width: 18)
                 Text(LocalizedStringKey(p.title)).font(.ui(13, selected ? .medium : .regular)).fixedSize().opacity(slim ? 0 : 1)
                 Spacer(minLength: 0)
                 if !slim, p == .codes, case .ok(let s, let c) = engine.codes, case let n = CodeRow.found(s, c).count, n > 0 {
@@ -1036,7 +1036,7 @@ struct WelcomeView: View {
                 Spacer()
                 HStack(spacing: 8) {
                     ForEach(0...last, id: \.self) { i in
-                        Capsule().fill(i == step ? Theme.ink : Theme.edge).frame(width: i == step ? 18 : 6, height: 6)
+                        Capsule().fill(i == step ? Theme.accent : Theme.edge).frame(width: i == step ? 18 : 6, height: 6)
                     }
                 }
                 .accessibilityLabel("Page \(step + 1) of \(last + 1)")
