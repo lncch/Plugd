@@ -6,3 +6,7 @@ OBDock.*
 vendor/
 .wrangler/
 appcast.staged.xml
+.DS_Store
+__pycache__/
+elm.log*
+.fetched
