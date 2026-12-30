@@ -140,12 +140,12 @@ def window(lang, alt):
 
     traces = "".join(f'<li data-row="{k}"{"" if (k, n, u) in READINGS else " hidden"}><div>{w(n)}<b class="ltr"><i></i> <small>{unit(u)}</small></b><em class="ltr"></em></div><svg viewBox="0 0 600 50" preserveAspectRatio="none" aria-hidden="true"><path class="line"/></svg></li>' for k, n, u in READINGS + MORE)
     about, on, count = {k: (n, u) for k, n, u in READINGS + MORE}, {r[0] for r in READINGS}, len(READINGS + MORE)
-    lists = "".join(f'<p>{w(g)}</p>' + "".join(f'<button type="button" data-pick="{k}" aria-pressed="{str(k in on).lower()}">{icon("check")}<span>{w(about[k][0])}</span><small>{unit(about[k][1])}</small></button>' for k in ks) for g, ks in GROUPS)
+    lists = "".join(f'<p>{w(g)}</p>' + "".join(f'<button type="button" data-pick="{k}" aria-pressed="{str(k in on).lower()}">{icon("check")}<span>{w(about[k][0])}</span></button>' for k in ks) for g, ks in GROUPS)
     when = f'<div><span>{w("Last 60 seconds")}</span><span>{w("Now")}</span></div>'
     live = (f'<div class="split"><div class="board"><div class="head"><span class="count" data-say="{w("%lld of %lld readings")}">{w("%lld of %lld readings", len(READINGS), count)}</span>'
             f'<button type="button" class="link" data-do="choose" data-off="{w("Choose readings")}" data-on="{w("Done")}">{w("Choose readings")}</button><span class="hint">{w("Drag a reading to move it")}</span></div>'
             f'<div class="when">{when * 2}</div><ul class="traces">{traces}</ul></div>'
-            f'<div class="picker"><p class="hint">{w("Drag a reading onto the page, or back here to take it off")}</p>{lists}</div></div>')
+            f'<div class="picker">{lists}<p class="hint">{w("Drag a reading onto the page, or back here to take it off")}</p></div></div>')
 
     today, yesterday, before, first = DAYS[lang]
     moment = lambda dot, title, day, detail="", more="": f'<li><i class="dot {dot}"></i><div><b>{title}</b><span>{day}{f" · <bdi>{detail}</bdi>" if detail else ""}</span>{more}</div></li>'

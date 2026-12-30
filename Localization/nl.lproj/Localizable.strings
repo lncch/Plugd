@@ -159,8 +159,10 @@
 "Choose readings" = "Metingen kiezen";
 "%lld of %lld readings" = "%lld van %lld metingen";
 "Fewer readings update faster" = "Minder metingen worden sneller bijgewerkt";
-"Show all" = "Alles tonen";
-"Show the usual ones" = "Gebruikelijke tonen";
+"Usual" = "Gebruikelijk";
+"All" = "Alles";
+"Find a reading" = "Zoek een meting";
+"Nothing with this name" = "Niets met deze naam";
 "Engine" = "Motor";
 "Fuel" = "Brandstof";
 "Air" = "Lucht";

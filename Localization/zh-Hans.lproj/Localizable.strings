@@ -159,8 +159,10 @@
 "Choose readings" = "选择数据";
 "%lld of %lld readings" = "%lld/%lld 个数据";
 "Fewer readings update faster" = "选择更少数据，更新速度更快";
-"Show all" = "全部显示";
-"Show the usual ones" = "显示常用项";
+"Usual" = "常用";
+"All" = "全部";
+"Find a reading" = "查找读数";
+"Nothing with this name" = "没有这个名称的读数";
 "Engine" = "发动机";
 "Fuel" = "燃油";
 "Air" = "空气";

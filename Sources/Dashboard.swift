@@ -341,25 +341,28 @@ private struct ClickOutside: NSViewRepresentable {
 private struct ReadingPicker: View {
     @EnvironmentObject var engine: Engine
     let board: Board
+    @State private var find = ""
 
     var body: some View {
-        let all = ELM.known(engine.liveSupported), shown = Set(engine.livePIDs.map(\.id))
+        let all = ELM.known(engine.liveSupported), shown = Set(engine.livePIDs.map(\.id)), long = all.count > 15, find = long ? find.trimmingCharacters(in: .whitespaces) : ""
+        let found = find.isEmpty ? all : all.filter { $0.title.localizedStandardContains(find) }
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Drag a reading onto the page, or back here to take it off").foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
-                VStack(alignment: .leading, spacing: 8) {
-                    Button("Show all") { engine.livePicked = engine.livePIDs.map(\.id) + all.map(\.id).filter { !shown.contains($0) } }.disabled(shown.count == all.count)
-                    Button("Show the usual ones") { engine.livePicked = nil }.disabled(engine.livePicked == nil)
+            VStack(alignment: .leading, spacing: 12) {
+                if long { TextField("Find a reading", text: $find).field().accessibilityLabel("Find a reading") }
+                HStack(spacing: 18) {
+                    Button("Usual") { engine.livePicked = nil }.disabled(engine.livePicked == nil)
+                    Button("All") { engine.livePicked = engine.livePIDs.map(\.id) + all.map(\.id).filter { !shown.contains($0) } }.disabled(shown.count == all.count)
                 }
                 .buttonStyle(TextButtonStyle())
             }
-            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 12)
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 4)
+            if found.isEmpty { Text("Nothing with this name").foregroundStyle(Theme.soft).padding(.horizontal, 16).padding(.top, 14) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(PIDGroup.all, id: \.title) { group in
-                        let mine = all.filter { group.ids.contains($0.id) }
+                        let mine = found.filter { group.ids.contains($0.id) }
                         if !mine.isEmpty {
-                            Text(LocalizedStringKey(group.title)).font(.ui(12)).foregroundStyle(Theme.dim).padding(.horizontal, 8).padding(.top, 12).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
+                            Text(LocalizedStringKey(group.title)).font(.ui(13, .semibold)).foregroundStyle(Theme.ink).padding(.horizontal, 8).padding(.top, 14).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
                             ForEach(mine, id: \.id) { row($0, on: shown.contains($0.id), only: shown.count == 1) }
                         }
                     }
@@ -367,6 +370,8 @@ private struct ReadingPicker: View {
                 .padding(.horizontal, 8).padding(.bottom, 12)
                 .highPriorityGesture(DragGesture(minimumDistance: 4, coordinateSpace: .named(Board.space)).onChanged { board.drag($0, listed: true, engine) }.onEnded { board.drop($0, engine) })
             }
+            Text("Drag a reading onto the page, or back here to take it off").font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 16).padding(.vertical, 12)
         }
         .font(.ui(13)).frame(width: 236).frame(maxHeight: .infinity, alignment: .top).background(Theme.panel, ignoresSafeAreaEdges: [])
         .background(GeometryReader { g in
@@ -380,7 +385,7 @@ private struct ReadingPicker: View {
             .buttonStyle(RowButtonStyle(quiet: on ? Theme.ink : Theme.soft)).disabled(on && only).accessibilityAddTraits(on ? .isSelected : []).help(Text(verbatim: pid.title))
             .background(GeometryReader { g in
                 let at = g.frame(in: .named(Board.space))
-                Color.clear.onAppear { board.listed[pid.id] = at }.onChange(of: at) { board.listed[pid.id] = $0 }
+                Color.clear.onAppear { board.listed[pid.id] = at }.onChange(of: at) { board.listed[pid.id] = $0 }.onDisappear { board.listed[pid.id] = nil }
             })
     }
 }
@@ -388,15 +393,15 @@ private struct ReadingPicker: View {
 private struct ReadingLine: View {
     let pid: ELM.PID
     let on: Bool
+    @State private var over = false
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accent).frame(width: 14).opacity(on ? 1 : 0)
+            Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accent).frame(width: 14).opacity(on ? 1 : over ? 0.35 : 0)
             Text(verbatim: pid.title).lineLimit(1).minimumScaleFactor(0.8)
-            Spacer(minLength: 8)
-            Text(L(pid.shownUnit())).foregroundStyle(Theme.dim)
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 8).frame(height: 30)
+        .padding(.horizontal, 8).frame(height: 30).contentShape(Rectangle()).onHover { over = $0 }
     }
 }
 

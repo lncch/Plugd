@@ -159,8 +159,10 @@
 "Choose readings" = "Elegir lecturas";
 "%lld of %lld readings" = "%lld de %lld lecturas";
 "Fewer readings update faster" = "Con menos lecturas, se actualizan más rápido";
-"Show all" = "Mostrar todas";
-"Show the usual ones" = "Mostrar las habituales";
+"Usual" = "Habituales";
+"All" = "Todas";
+"Find a reading" = "Buscar una lectura";
+"Nothing with this name" = "Nada con ese nombre";
 "Engine" = "Motor";
 "Fuel" = "Combustible";
 "Air" = "Aire";

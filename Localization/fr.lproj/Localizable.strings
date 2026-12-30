@@ -159,8 +159,10 @@
 "Choose readings" = "Choisir les mesures";
 "%lld of %lld readings" = "%lld mesures sur %lld";
 "Fewer readings update faster" = "Moins il y a de mesures, plus elles s’actualisent vite";
-"Show all" = "Tout afficher";
-"Show the usual ones" = "Afficher les habituelles";
+"Usual" = "Habituelles";
+"All" = "Toutes";
+"Find a reading" = "Chercher une mesure";
+"Nothing with this name" = "Rien à ce nom";
 "Engine" = "Moteur";
 "Fuel" = "Carburant";
 "Air" = "Air";

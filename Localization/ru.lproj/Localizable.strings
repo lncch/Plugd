@@ -159,8 +159,10 @@
 "Choose readings" = "Выбрать показания";
 "%lld of %lld readings" = "Показаний: %lld из %lld";
 "Fewer readings update faster" = "Чем меньше показаний, тем быстрее они обновляются";
-"Show all" = "Показать все";
-"Show the usual ones" = "Показать обычные";
+"Usual" = "Обычные";
+"All" = "Все";
+"Find a reading" = "Найти показание";
+"Nothing with this name" = "Ничего с таким названием";
 "Engine" = "Двигатель";
 "Fuel" = "Топливо";
 "Air" = "Воздух";

@@ -159,8 +159,10 @@
 "Choose readings" = "Вибрати показники";
 "%lld of %lld readings" = "Показники: %lld із %lld";
 "Fewer readings update faster" = "Що менше показників, то швидше вони оновлюються";
-"Show all" = "Показати всі";
-"Show the usual ones" = "Показати стандартні";
+"Usual" = "Стандартні";
+"All" = "Усі";
+"Find a reading" = "Знайти показник";
+"Nothing with this name" = "Нічого з такою назвою";
 "Engine" = "Двигун";
 "Fuel" = "Паливо";
 "Air" = "Повітря";
