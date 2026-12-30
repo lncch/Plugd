@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/img/icon.png" width="128" alt="Plugd icon"></p>
+<p align="center"><img src="docs/img/icon.png" width="96" alt="Plugd icon"></p>
 
 <h1 align="center">Plugd</h1>
 
@@ -15,9 +15,9 @@
 
 <p align="center"><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg"><b>Download for Mac</b></a> · macOS 12+ · Apple Silicon or Intel · USB, Bluetooth or Wi-Fi OBD adapter</p>
 
-<p align="center">English · العربية · Deutsch · Español · Français · Italiano · Nederlands · Polski · Português · Русский · Türkçe · Українська · 简体中文</p>
+<p align="center"><b>English</b> · <a href="readme/ar.md">العربية</a> · <a href="readme/de.md">Deutsch</a> · <a href="readme/es.md">Español</a> · <a href="readme/fr.md">Français</a> · <a href="readme/it.md">Italiano</a> · <a href="readme/nl.md">Nederlands</a> · <a href="readme/pl.md">Polski</a> · <a href="readme/pt.md">Português</a> · <a href="readme/ru.md">Русский</a> · <a href="readme/tr.md">Türkçe</a> · <a href="readme/uk.md">Українська</a> · <a href="readme/zh-Hans.md">简体中文</a></p>
 
-<p align="center"><img src="docs/img/setup.png" width="420" alt="Setup screen"> <img src="docs/img/main.png" width="420" alt="Main screen"></p>
+<p align="center"><img src="docs/img/hero.webp" width="100%" alt="Plugd showing live readings from the car, with the engine codes window in front"></p>
 
 I made this because every time I wanted to turn a feature on or off with FORScan I had to dig out a Windows laptop. The usual ways around that on a Mac cost money: CrossOver, or Parallels or downloading a whole VM.
 
