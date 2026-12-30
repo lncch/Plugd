@@ -596,6 +596,7 @@
 "Wi-Fi adapter address" = "Адрес адаптера Wi-Fi";
 "That is not an address. It looks like 192.168.0.10:35000" = "Это не адрес. Он выглядит так: 192.168.0.10:35000";
 "Join the adapter's Wi-Fi network first. Most adapters use 192.168.0.10:35000. In FORScan, set the connection type to WiFi yourself" = "Сначала подключитесь к сети Wi-Fi адаптера. Большинство использует 192.168.0.10:35000. В FORScan сами выберите тип подключения «WiFi»";
+"Apple is ending Rosetta after macOS 27. You can already try the new way in Settings" = "Apple прекращает поддержку Rosetta после macOS 27. Новый способ уже можно попробовать в настройках";
 "Try FORScan without Rosetta" = "Попробовать FORScan без Rosetta";
 "A new way to run FORScan, still a test. Your current FORScan and its license stay as they are" = "Новый способ запускать FORScan, пока в тестовом режиме. Ваш текущий FORScan и его лицензия останутся как есть";
 "Try FORScan without Rosetta?" = "Попробовать FORScan без Rosetta?";

@@ -3,6 +3,10 @@
 Plugd shows the newest section in its update window and in "What's New" after an update.
 Keep each line plain text, one change per "- " line.
 
+## 0.5.1
+- Try FORScan without Rosetta, on Apple Silicon Macs with macOS 27 or later. It is a separate copy, so your current FORScan and its license stay as they are. Turn it on in Settings
+- New in 0.5 if you come from an older version: a whole new design, live readings you pick yourself, your car's history, your own list of changed settings, and 13 languages
+
 ## 0.5.0
 - A whole new design, with a sidebar that shrinks to icons and shows if your Mac, adapter and car are connected
 - Live readings: pick any standard reading your car has, and drag it where you want it

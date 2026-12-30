@@ -70,7 +70,7 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Mod.selfTest() + Units.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + ELM.bluetoothSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sendingSelfTest() + Engine.lastCrashSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Trail.selfTest() + FloatPlace.selfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.eventsSelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest() + Engine.carsSelfTest()
+            var fails = DTC.selfTest() + Mod.selfTest() + Units.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + ELM.bluetoothSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + WhatsNew.selfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sendingSelfTest() + Engine.lastCrashSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Trail.selfTest() + FloatPlace.selfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.eventsSelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest() + Engine.carsSelfTest()
             if !Engine.remindBackup(backups: 0, on: true, reminded: false) || Engine.remindBackup(backups: 1, on: true, reminded: false)
                 || Engine.remindBackup(backups: 0, on: false, reminded: false) || Engine.remindBackup(backups: 0, on: true, reminded: true) { fails.append("remindBackup") }
             if !Engine.remindCompare(backups: 1, on: true, found: false, asking: false) || Engine.remindCompare(backups: 0, on: true, found: false, asking: false)
@@ -586,10 +586,11 @@ struct ContentView: View {
         }
         .environment(\.sidebarHidden, !pinned)
         .onAppear {
-            if whatsNewSeen != Updater.current { showWhatsNew = !Updater.currentNotes.isEmpty }
+            guard whatsNewSeen != Updater.current else { return }
+            if Updater.current == WhatsNew.version, WhatsNew.pages(seen: whatsNewSeen).isEmpty { whatsNewSeen = Updater.current } else { showWhatsNew = !Updater.currentNotes.isEmpty }
         }
         .sheet(isPresented: $showWhatsNew, onDismiss: { whatsNewSeen = Updater.current }) {
-            WhatsNewSheet(notes: Updater.currentNotes) { showWhatsNew = false }.themed(sheet: true)
+            WhatsNewSheet(notes: Updater.currentNotes, seen: whatsNewSeen) { showWhatsNew = false }.themed(sheet: true)
         }
     }
 

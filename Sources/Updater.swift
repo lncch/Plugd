@@ -67,12 +67,14 @@ final class Updater: NSObject, ObservableObject, SPUUpdaterDelegate {
 /// Shown once after an update, and from the version under the sidebar.
 struct WhatsNewSheet: View {
     let notes: [String]
+    /// The version whose pages were shown last.
+    let seen: String
     let done: () -> Void
     // PLUGD_WHATSNEW=2 opens on the third page, for screenshots.
     @State private var step = Int(ProcessInfo.processInfo.environment["PLUGD_WHATSNEW"] ?? "") ?? 0
     @State private var forward = true
     /// Pages exist for one version; any other version shows the plain list from CHANGELOG.md.
-    private var pages: [WhatsNew.Page] { Updater.current == WhatsNew.version ? WhatsNew.Page.allCases : [] }
+    private var pages: [WhatsNew.Page] { Updater.current == WhatsNew.version ? WhatsNew.pages(seen: seen) : [] }
 
     var body: some View {
         if pages.isEmpty { list } else { paged }
@@ -86,7 +88,7 @@ struct WhatsNewSheet: View {
             WhatsNewPage(page: page).id(page).transition(.page(forward: forward)).frame(height: 412, alignment: .top).clipped()
             HStack(spacing: 10) {
                 HStack(spacing: 6) {
-                    ForEach(pages, id: \.self) { p in
+                    ForEach(pages.count > 1 ? pages : [], id: \.self) { p in
                         Capsule().fill(p == page ? Theme.accent : Theme.edgeOver).frame(width: p == page ? 20 : 7, height: 7)
                     }
                 }
@@ -131,8 +133,18 @@ struct WhatsNewSheet: View {
 
 /// The What's New pages. Change `version` and the pages together with each update that has something to show.
 enum WhatsNew {
-    static let version = "0.5.0"
-    enum Page: CaseIterable { case look, live, history, changes, languages }
+    static let version = "0.5.1"
+    enum Page: CaseIterable { case look, live, history, changes, languages, rosetta }
+
+    /// 0.5.1 came right after 0.5.0: someone who saw those pages gets only the new one, and none on a Mac that can't use it.
+    static func pages(seen: String, canSkipRosetta: Bool = Engine.canSkipRosetta) -> [Page] {
+        Page.allCases.filter { $0 == .rosetta ? canSkipRosetta : seen != "0.5.0" }
+    }
+
+    static func selfTest() -> [String] {
+        pages(seen: "0.5.0", canSkipRosetta: true) == [.rosetta] && pages(seen: "0.5.0", canSkipRosetta: false).isEmpty
+            && pages(seen: "0.4.4", canSkipRosetta: true) == Page.allCases && pages(seen: "0.5.1", canSkipRosetta: false).count == 5 ? [] : ["WhatsNew pages"]
+    }
 }
 
 /// One page: a picture drawn by Plugd's own views, a title and one line.
@@ -163,6 +175,7 @@ private struct WhatsNewPage: View {
         case .history: "Your car's history"
         case .changes: "Remember what you changed"
         case .languages: "Plugd speaks 13 languages"
+        case .rosetta: "Try FORScan without Rosetta"
         }
     }
 
@@ -173,6 +186,7 @@ private struct WhatsNewPage: View {
         case .history: "Codes, backups and recorded drives, by date"
         case .changes: "Your own list of FORScan settings, with the old and new values"
         case .languages: "Pick yours in Settings. Miles and Fahrenheit work too"
+        case .rosetta: "Apple is ending Rosetta after macOS 27. You can already try the new way in Settings"
         }
     }
 
@@ -183,6 +197,7 @@ private struct WhatsNewPage: View {
         case .history: history
         case .changes: changes
         case .languages: languages
+        case .rosetta: rosetta
         }
     }
 
@@ -316,6 +331,25 @@ private struct WhatsNewPage: View {
             }
         }
         .environment(\.layoutDirection, .leftToRight)
+    }
+
+    /// Rosetta lifts out from between the Mac and FORScan, and the two connect directly.
+    private var rosetta: some View {
+        ZStack {
+            Rectangle().fill(shown ? Theme.good : Theme.edgeOver).frame(width: 208, height: 2)
+            HStack(spacing: 72) {
+                part("laptopcomputer", "Your Mac")
+                part("arrow.left.arrow.right", "Rosetta").opacity(shown ? 0.4 : 1).offset(y: shown ? -84 : 0)
+                part("car", "FORScan")
+            }
+        }
+        .offset(y: 32)
+    }
+
+    private func part(_ icon: String, _ name: String) -> some View {
+        Image(systemName: icon).font(.system(size: 24)).foregroundStyle(Theme.ink).frame(width: 68, height: 68)
+            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.edgeOver))
+            .overlay(alignment: .bottom) { Text(LocalizedStringKey(name)).font(.ui(13, .medium)).foregroundStyle(Theme.soft).fixedSize().offset(y: 26) }
     }
 
     /// The language Plugd shows now, by its own name.
