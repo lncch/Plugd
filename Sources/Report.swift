@@ -90,7 +90,7 @@ extension Engine {
         }
     }
 
-    /// Empty, or an address a reply can reach. The server refuses the whole report over a bad one (EMAIL in worker.js).
+    /// Empty, or an address a reply can reach. The server takes any text, so this is the only check.
     nonisolated static func goodEmail(_ s: String) -> Bool {
         let e = s.trimmingCharacters(in: .whitespacesAndNewlines)
         return e.isEmpty || e.unicodeScalars.count <= 200

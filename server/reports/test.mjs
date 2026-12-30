@@ -136,10 +136,13 @@ test("table cells show as code, so markdown, HTML and mentions in them do nothin
   assert.match(issueFor(ok({ kind: "worked", app, adapter: {} }), null).body, /\| Adapter \| none \|/);
 });
 
-test("check rejects an email that is not one address", () => {
+test("a mistyped email never loses the report, and shows as plain text", () => {
   for (const email of ["@octocat", "me@", "a b@x.org", "a@b@x.org", "<img src=x>@x.org", "[x](http://e)@x.org", "me@x.org (work)", "`a`@x.org"]) {
-    bad({ kind: "problem", app, text: "x", email }, "email");
+    const line = issueFor(ok({ kind: "problem", app, text: "x", email }), null).body.split("\n").find((l) => l.startsWith("| Reply to"));
+    assert.match(line, /^\| Reply to \| `[^`|]+` \|$/, email);
   }
+  bad({ kind: "problem", app, text: "x", email: "a".repeat(201) }, "email");
+  bad({ kind: "problem", app, text: "x", email: 5 }, "email");
   ok({ kind: "problem", app, text: "x", email: " me.name+plugd@mail.example.org " });
   ok({ kind: "problem", app, text: "x", email: " " });
 });

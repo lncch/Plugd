@@ -7,8 +7,6 @@ const LINKS = ["usb", "bluetooth", "wifi"];
 const fail = (status, error) => ({ ok: false, status, error });
 // Lengths count Unicode code points, as the app does (Arabic with vowel marks is 2 UTF-16 units a letter).
 const str = (v, max) => typeof v === "string" && [...v].length <= max;
-// One @, no spaces, nothing markdown or HTML uses. Blank means no email.
-const EMAIL = /^[^\s@<>()\[\]`]+@[^\s@<>()\[\]`]+$/;
 
 /** Checks a request body. Returns { ok: true, report } with only the known fields, or { ok: false, status, error }. */
 export function check(raw, size) {
@@ -19,7 +17,8 @@ export function check(raw, size) {
   if (!["problem", "worked"].includes(r.kind)) return fail(400, "kind");
   if (r.kind === "problem" && !(str(r.text, 5000) && r.text.trim())) return fail(400, "text");
   if (r.text != null && !str(r.text, 5000)) return fail(400, "text");
-  if (r.email != null && !(str(r.email, 200) && (!r.email.trim() || EMAIL.test(r.email.trim())))) return fail(400, "email");
+  // Not checked further: Plugd 0.4.4 and older send typos, and the report matters more. It shows as code, so it can't do anything.
+  if (r.email != null && !str(r.email, 200)) return fail(400, "email");
   const a = r.app;
   if (!a || !["version", "build", "macos", "arch"].every((k) => str(a[k], 20))) return fail(400, "app");
   const report = { kind: r.kind, app: { version: a.version, build: a.build, macos: a.macos, arch: a.arch } };
