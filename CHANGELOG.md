@@ -15,6 +15,7 @@ Keep each line plain text, one change per "- " line.
 - When FORScan closes right after it opens, Plugd tries again and offers to install it again
 - A damaged reply from the adapter is asked again and never shown as "No codes"
 - Problem reports: a failed send keeps your text and offers to try again
+- Fixed Bluetooth adapters like the OBDLink MX+ answering in Plugd but not in FORScan: both now use the same connection
 
 ## 0.4.4
 - Adapters set to 500000 or 2000000 now work. FORScan can't use those speeds on a Mac by itself, so Plugd passes everything between them

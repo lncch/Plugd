@@ -384,6 +384,12 @@ final class Engine: ObservableObject {
         return hasUSBPrefix(port) || usbPorts().contains((port as NSString).lastPathComponent)
     }
 
+    /// A paired Bluetooth device's port.
+    nonisolated static func isBluetooth(_ port: String) -> Bool {
+        // PLUGD_BLUETOOTH lets a test's fake adapter stand in for one.
+        port.hasPrefix("/dev/cu.") && !isUSB(port) || ProcessInfo.processInfo.environment["PLUGD_BLUETOOTH"] == port
+    }
+
     /// The port picked in Settings if it's there, else a USB adapter, else a Bluetooth one with an adapter-like name,
     /// else any other USB port. `usb` comes from `usbPorts()`.
     nonisolated static func pickPort(_ names: [String], chosen: String, usb: Set<String> = []) -> String? {
@@ -741,9 +747,9 @@ final class Engine: ObservableObject {
     private var relayPort: String?
 
     /// Bluetooth adapters (slow to wake) and speeds Wine can't set. Every other adapter keeps its direct port.
-    nonisolated static func needsRelay(_ port: String, speed: Int?, usb: Bool) -> Bool {
+    nonisolated static func needsRelay(_ port: String, speed: Int?, bluetooth: Bool) -> Bool {
         if isWiFi(port) { return false }
-        return (speed ?? 0) > ELM.wineMax || (port.hasPrefix("/dev/cu.") && !usb)
+        return (speed ?? 0) > ELM.wineMax || bluetooth
     }
 
     /// FORScan is open on another adapter than the one plugged in now.
@@ -793,40 +799,42 @@ final class Engine: ObservableObject {
     /// Starts the relay and waits until FORScan may open it. False: use the direct port.
     private func startRelay(_ port: String) async -> Bool {
         await stopRelay()
-        guard Self.needsRelay(port, speed: ELM.speed(port), usb: Self.isUSB(port)), let me = Bundle.main.executablePath else { return false }
+        guard Self.needsRelay(port, speed: ELM.speed(port), bluetooth: Self.isBluetooth(port)), let me = Bundle.main.executablePath else { return false }
         let speed = ELM.speed(port) ?? 38400
+        let line = Self.isBluetooth(port) ? await Task.detached { ELM.bluetooth(port) }.value : nil
         let p = Process(), out = Pipe()
         p.executableURL = URL(fileURLWithPath: me)
-        p.arguments = ["--relay", port, String(speed), comLink.path, forscanDir.path]
+        if let line { p.standardInput = FileHandle(fileDescriptor: line.fd, closeOnDealloc: false) }
+        p.arguments = ["--relay", line == nil ? port : "-", String(speed), comLink.path, forscanDir.path]
         p.standardOutput = out
         p.standardError = FileHandle.nullDevice
         do { try p.run() } catch { say("Relay did not start: \(error.localizedDescription)"); return false }
         // One line, or nothing when it ended. It gives up on a silent adapter after 10 s by itself; bound at 20 s.
         let fd = out.fileHandleForReading.fileDescriptor
         let raw = await Task.detached { Self.readLine(fd: fd, timeout: 20) }.value
-        let line = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard line == "READY" || line == "SILENT" else {
-            say("Relay: \(raw == nil ? "timed out" : line.isEmpty ? "ended" : line)")
+        let word = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard word == "READY" || word == "SILENT" else {
+            say("Relay: \(raw == nil ? "timed out" : word.isEmpty ? "ended" : word)")
             p.terminate()
             if p.isRunning { kill(p.processIdentifier, SIGKILL) }
             return false
         }
         relay = p
         relayPort = port
-        say("Relay for \(port) at \(speed): \(line == "READY" ? "adapter is awake" : "no answer yet")")
+        say("Relay for \(port) at \(speed): \(word == "READY" && line?.awake != false ? "adapter is awake" : "no answer yet")")
         return true
     }
 
     nonisolated static func relaySelfTest() -> [String] {
         var fails: [String] = []
-        if needsRelay("/dev/cu.usbserial-120", speed: 115200, usb: true) || needsRelay("/dev/cu.usbserial-120", speed: ELM.wineMax, usb: true)
-            || needsRelay("/dev/cu.usbserial-120", speed: nil, usb: true) { fails.append("relay for a normal USB adapter") }
-        if !needsRelay("/dev/cu.usbserial-120", speed: ELM.wineMax + 1, usb: true)
-            || !needsRelay("/dev/cu.usbserial-120", speed: 500_000, usb: true)
-            || !needsRelay("/dev/cu.usbserial-120", speed: 2_000_000, usb: true)
-            || !needsRelay("/dev/cu.OBDLinkMXPlus", speed: nil, usb: false)
-            || !needsRelay("/dev/cu.OBDLinkMXPlus", speed: 38400, usb: false) { fails.append("no relay") }
-        if needsRelay("tcp:192.168.0.10:35000", speed: nil, usb: false) { fails.append("relay for Wi-Fi") }
+        if needsRelay("/dev/cu.usbserial-120", speed: 115200, bluetooth: false) || needsRelay("/dev/cu.usbserial-120", speed: ELM.wineMax, bluetooth: false)
+            || needsRelay("/dev/cu.usbserial-120", speed: nil, bluetooth: false) { fails.append("relay for a normal USB adapter") }
+        if !needsRelay("/dev/cu.usbserial-120", speed: ELM.wineMax + 1, bluetooth: false)
+            || !needsRelay("/dev/cu.usbserial-120", speed: 500_000, bluetooth: false)
+            || !needsRelay("/dev/cu.usbserial-120", speed: 2_000_000, bluetooth: false)
+            || !needsRelay("/dev/cu.OBDLinkMXPlus", speed: nil, bluetooth: true)
+            || !needsRelay("/dev/cu.OBDLinkMXPlus", speed: 38400, bluetooth: true) { fails.append("no relay") }
+        if needsRelay("tcp:192.168.0.10:35000", speed: nil, bluetooth: false) { fails.append("relay for Wi-Fi") }
         let out = "p12\nfcwd\nn/other\np34\nfcwd\nn/a b/FORScan\n"
         if pid(inLsof: out, cwd: "n/a b/FORScan") != 34 || pid(inLsof: out, cwd: "n/none") != nil { fails.append("pid(inLsof:)") }
         // readLine: immediate line, multi-line write returns first line only, maxBytes cap, EOF, and timeout.
@@ -852,7 +860,7 @@ final class Engine: ObservableObject {
     /// Points COM1 at the adapter, or at the relay's link. Wine reads the port list when it starts, so a change restarts it.
     private func mapPort(relayed: Bool? = nil) async {
         guard let adapter = port, !Self.isWiFi(adapter) else { return }
-        let port = relayed ?? Self.needsRelay(adapter, speed: ELM.speed(adapter), usb: Self.isUSB(adapter)) ? comLink.path : adapter
+        let port = relayed ?? Self.needsRelay(adapter, speed: ELM.speed(adapter), bluetooth: Self.isBluetooth(adapter)) ? comLink.path : adapter
         guard port != mappedPort else { return }
         let r = await wineRun("wine", ["reg", "add", "HKLM\\Software\\Wine\\Ports", "/v", "COM1", "/t", "REG_SZ", "/d", port, "/f"])
         _ = await wineRun("wineserver", ["-k"])
@@ -867,7 +875,7 @@ final class Engine: ObservableObject {
         busy = true
         defer { busy = false }
         // A check of the adapter that is still under way has the port, and finds out whether it needs the relay. It ends by itself.
-        for _ in 0..<250 where serialBusy { try? await Task.sleep(nanoseconds: 100_000_000) }
+        for _ in 0..<350 where serialBusy { try? await Task.sleep(nanoseconds: 100_000_000) }
         await warmTask?.value   // a warm-up in flight finishes first, so two Wine starts never overlap
         if await launchForscan() { return }
         await pollNow()

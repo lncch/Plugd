@@ -282,10 +282,10 @@ extension Engine {
         return lsofHeld(code: r.code, out: r.out)
     }
 
-    /// Number of valid process ids returned by a successful `lsof -w -t` call.
+    /// Number of processes in a successful `lsof -w -t` call, without Plugd itself: it keeps a Bluetooth adapter's port open.
     nonisolated static func lsofPIDCount(code: Int32, out: String) -> Int {
         guard code == 0 else { return 0 }
-        return out.split(whereSeparator: \.isNewline).filter { Int($0) != nil }.count
+        return out.split(whereSeparator: \.isNewline).compactMap { Int32($0) }.filter { $0 != getpid() }.count
     }
 
     /// lsof exits 0 when a process has the port open, 1 when none does. Its warnings go to the same output,
@@ -301,6 +301,7 @@ extension Engine {
         if !lsofHeld(code: 0, out: "1234\n") { fails.append("lsof pid not counted as held") }
         if lsofPIDCount(code: 1, out: "1234\n5678\n") != 0 { fails.append("lsofPIDCount counted pids on non-zero exit") }
         if lsofPIDCount(code: 0, out: "lsof: warning\n1234\n5678\n") != 2 { fails.append("lsofPIDCount missed pids") }
+        if lsofHeld(code: 0, out: "\(getpid())\n") { fails.append("Plugd's own port counted as held") }
         // A broken com1 symlink must not mask a held port or crash.
         let broken = FileManager.default.temporaryDirectory.appendingPathComponent("plugd-broken-\(getpid())").path
         unlink(broken)

@@ -68,6 +68,8 @@ struct ELM {
     }
 
     let fd: Int32
+    /// The one connection to a Bluetooth adapter: it stays open when this check is done.
+    var kept = false
 
     /// The speeds ELM327 adapters ship with: most clones 38400, some 115200 or 230400, the original chip 9600.
     /// The last two are speeds FORScan looks for too; Wine can't use them on a Mac, so those adapters go through Relay.
@@ -246,6 +248,63 @@ struct ELM {
         return fd
     }
 
+    /// The open connection to a Bluetooth adapter, and when the last one was closed.
+    private final class Call: @unchecked Sendable {
+        let lock = NSLock()
+        var path = "", fd: Int32 = -1, closed = Date.distantPast
+    }
+    private static let call = Call()
+
+    /// The connection to a Bluetooth adapter, and whether the adapter answers on it. macOS often opens a Bluetooth port a second
+    /// time and then never delivers a byte (report #129), so Plugd opens it once: every check uses it, and the relay is given it.
+    /// shortcut: other programs can't use the adapter while Plugd is open; hang up after some idle time if someone needs that.
+    static func bluetooth(_ path: String, wait: TimeInterval = 10) -> (fd: Int32, awake: Bool)? {
+        call.lock.lock(); defer { call.lock.unlock() }
+        if call.fd >= 0, call.path == path {
+            let elm = ELM(fd: call.fd)
+            _ = elm.send("AT", timeout: 0.3)
+            if elm.answers(within: 4, each: 2) { return (call.fd, true) }
+        }
+        hangUpNow()   // the adapter was unplugged or the Mac slept: start over
+        Thread.sleep(forTimeInterval: max(0, call.closed.addingTimeInterval(5).timeIntervalSinceNow))   // macOS needs a moment to end the old one
+        let fd = openSerial(path, baud: 38400)   // a Bluetooth port ignores the speed
+        guard fd >= 0 else { reason.value = "port did not open: \(String(cString: strerror(errno)))"; return nil }
+        call.path = path; call.fd = fd
+        let elm = ELM(fd: fd)
+        _ = elm.send("AT", timeout: 0.3)
+        return (fd, elm.answers(within: wait, each: 3))
+    }
+
+    static func hangUp() { call.lock.lock(); hangUpNow(); call.lock.unlock() }
+
+    private static func hangUpNow() {
+        guard call.fd >= 0 else { return }
+        Darwin.close(call.fd)
+        call.fd = -1; call.closed = Date()
+    }
+
+    /// Two checks in a row and the relay share one connection. After it was dropped, the next one is new.
+    static func bluetoothSelfTest() -> [String] {
+        var fails: [String] = [], m: Int32 = 0, s: Int32 = 0
+        guard openpty(&m, &s, nil, nil, nil) == 0, let name = ttyname(s) else { return ["bluetooth openpty"] }
+        let path = String(cString: name), master = m
+        setenv("PLUGD_BLUETOOTH", path, 1); defer { unsetenv("PLUGD_BLUETOOTH") }
+        var t = termios(); tcgetattr(s, &t); cfmakeraw(&t); tcsetattr(s, TCSANOW, &t)
+        Thread.detachNewThread {
+            var buf = [UInt8](repeating: 0, count: 64)
+            while read(master, &buf, 64) > 0 { _ = "ELM327 v1.5\r\r>".withCString { write(master, $0, strlen($0)) } }
+        }
+        let first = open(path); first?.close()
+        let again = bluetooth(path)
+        if first == nil || again?.awake != true || again?.fd != first?.fd { fails.append("bluetooth: a second connection was made") }
+        if let fd = first?.fd, fcntl(fd, F_GETFD) < 0 { fails.append("bluetooth: closed after a check") }
+        hangUp()
+        if let fd = first?.fd, fcntl(fd, F_GETFD) >= 0 { fails.append("bluetooth: still open after hanging up") }
+        call.closed = .distantPast   // the wait before the next one is not for the test
+        Darwin.close(s); Darwin.close(m)
+        return fails
+    }
+
     /// Opens the port and resets the adapter. Finds the adapter's speed with a quick "ATI" at each one.
     /// A "tcp:host:port" path is a Wi-Fi adapter: a socket, with no speed to find.
     static func open(_ path: String) -> ELM? {
@@ -263,23 +322,19 @@ struct ELM {
             Darwin.close(fd)
             return nil
         }
-        // A Bluetooth port ignores the speed. A slow adapter fails when opened and closed 4 times fast, so: 2 tries, 1 s apart, each with time to wake.
-        if path.hasPrefix("/dev/cu."), !Engine.isUSB(path) {
+        // Two tries, each with time to wake.
+        if Engine.isBluetooth(path) {
             for attempt in 1...2 {
-                if attempt == 2 { Thread.sleep(forTimeInterval: 1) }
-                let fd = openSerial(path, baud: 38400)
-                guard fd >= 0 else { reason.value = "port did not open: \(String(cString: strerror(errno)))"; continue }
-                let elm = ELM(fd: fd)
-                _ = elm.send("AT", timeout: 0.3)
-                if elm.answers(within: attempt == 1 ? 10 : 5, each: 3) {
-                    let reset = elm.send("ATZ", timeout: 5)
+                guard let (fd, awake) = bluetooth(path, wait: attempt == 1 ? 10 : 5) else { continue }
+                if awake {
+                    let elm = ELM(fd: fd, kept: true), reset = elm.send("ATZ", timeout: 5)
                     if reset.contains("ELM") {
                         _ = elm.send("ATE0")
                         return elm
                     }
                     noteReply(reset)
                 }
-                Darwin.close(fd)
+                hangUp()
             }
             return nil
         }
@@ -309,7 +364,7 @@ struct ELM {
         return nil
     }
 
-    func close() { Darwin.close(fd) }
+    func close() { if !kept { Darwin.close(fd) } }
 
     /// Sends one command and returns the reply lines, without the echo, prompt or "SEARCHING...".
     func send(_ cmd: String, timeout: TimeInterval = 2) -> String {

@@ -4,6 +4,7 @@ import Foundation
 /// Stands between a serial adapter and FORScan, for adapters FORScan can't use directly on a Mac:
 /// - Wine on macOS refuses speeds above 230400, and FORScan also looks for adapters at 500000 and 2000000.
 /// - FORScan waits 0.3 s for an answer, and a Bluetooth adapter needs seconds to wake after its port is opened.
+///   Plugd wakes it and passes on the connection it has: a second one often stays silent.
 /// It runs as its own process ("Plugd --relay …"), so quitting Plugd can't cut FORScan off in the middle of a write.
 /// It ends when FORScan's process ends, or when the adapter is gone.
 enum Relay {
@@ -45,7 +46,7 @@ enum Relay {
     private static var stopPipe: [Int32] = [-1, -1]
     private static func stop() { var b: UInt8 = 1; _ = write(stopPipe[1], &b, 1) }
 
-    /// Plugd --relay <adapter port> <speed> <link FORScan opens as COM1> <FORScan's folder>
+    /// Plugd --relay <adapter port, or "-": the open connection is standard input> <speed> <link FORScan opens as COM1> <FORScan's folder>
     /// Prints one line when FORScan may open the link: READY, or SILENT when the adapter hasn't answered yet.
     static func main(_ args: [String]) -> Never {
         guard args.count == 4, let baud = Int(args[1]) else { print("FAILED usage"); exit(2) }
@@ -58,7 +59,7 @@ enum Relay {
         let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled, .latencyCritical], reason: "FORScan is using the adapter")
         defer { ProcessInfo.processInfo.endActivity(awake) }
 
-        let device = ELM.openSerial(port, baud: baud)
+        let given = port == "-", device = given ? STDIN_FILENO : ELM.openSerial(port, baud: baud)
         guard device >= 0 else { print("FAILED \(String(cString: strerror(errno)))"); exit(1) }
         var m: Int32 = 0, s: Int32 = 0
         guard openpty(&m, &s, nil, nil, nil) == 0, let name = ttyname(s) else { print("FAILED openpty"); exit(1) }
@@ -70,7 +71,7 @@ enum Relay {
         tcsetattr(s, TCSANOW, &t)
         _ = fcntl(m, F_SETFL, fcntl(m, F_GETFL) | O_NONBLOCK)
 
-        let answered = ELM(fd: device).answers(within: 10, each: 1.5)
+        let answered = given || ELM(fd: device).answers(within: 10, each: 1.5)
         // If SIGTERM arrived while waiting for the adapter to wake, exit without clobbering `link`.
         var sig = pollfd(fd: stopPipe[0], events: Int16(POLLIN), revents: 0)
         if poll(&sig, 1, 0) > 0 { exit(0) }
