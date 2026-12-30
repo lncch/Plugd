@@ -403,10 +403,14 @@ final class Engine: ObservableObject {
     }
 
     /// The ports to list for a person to pick, when no adapter is found: every serial port. Empty when one is found.
-    /// Headphones and speakers are left out: a pair of AirPods is not an adapter.
     nonisolated static func otherPorts(_ names: [String], chosen: String = "", usb: Set<String> = []) -> [String] {
         guard pickPort(names, chosen: chosen, usb: usb) == nil else { return [] }
-        return serialPorts(names).filter { n in
+        return adapterPorts(names)
+    }
+
+    /// Without headphones and speakers: a pair of AirPods is not an adapter. One picked before stays picked.
+    nonisolated static func adapterPorts(_ names: [String]) -> [String] {
+        serialPorts(names).filter { n in
             let s = n.lowercased()
             return !["airpods", "beats", "headphone", "speaker"].contains { s.contains($0) }
         }

@@ -57,7 +57,7 @@ struct NoteStack: View {
 }
 
 private extension AnyTransition {
-    static var note: AnyTransition { .asymmetric(insertion: .offset(y: -12).combined(with: .opacity), removal: .scale(scale: 0.97).combined(with: .opacity)) }
+    static var note: AnyTransition { .asymmetric(insertion: .offset(y: 12).combined(with: .opacity), removal: .scale(scale: 0.97).combined(with: .opacity)) }
 }
 
 private struct NoteCard: View {

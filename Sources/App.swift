@@ -497,8 +497,9 @@ struct ContentView: View {
         .animation(.plugd, value: seenWelcome)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topTrailing) { if !engine.usable || !seenWelcome { helpMenu.fixedSize().padding(12) } }
-        .overlay(alignment: .topTrailing) {
-            NoteStack(star: engine.usable && seenWelcome).padding(.top, Theme.bar + 12).padding(.trailing, 12)
+        // Not at the top: the page's buttons are there.
+        .overlay(alignment: .bottomTrailing) {
+            NoteStack(star: engine.usable && seenWelcome).padding(12)
         }
         .themed()
         .background(WindowSetup())
@@ -941,14 +942,13 @@ struct CarEditor: View {
             if car.id.isEmpty {
                 Text("Plugd fills in the model after FORScan connects").font(.ui(12)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             }
-            HStack {
+            VStack(alignment: .leading, spacing: 18) {
                 Button("Add a Car") { adding = true }
-                Spacer(minLength: 12)
                 if !car.id.isEmpty { Button("Remove This Car") { close(); engine.remove(car) } }
             }
             .buttonStyle(TextButtonStyle()).font(.ui(12))
         }
-        .padding(16).frame(width: 280)
+        .padding(12).frame(width: 216)   // as wide as the sidebar's own rows, so the page beside it stays readable
         .onAppear { name = car.name ?? "" }
         .onChange(of: engine.carID) { _ in name = engine.car.name ?? "" }
     }
@@ -975,12 +975,12 @@ private struct AddCar: View {
                 if digits != new { year = digits }
             }
             HStack(spacing: 8) {
-                Spacer()
-                Button("Cancel", action: back)
+                Button("Cancel", action: back).buttonStyle(TextButtonStyle()).font(.ui(13))
+                Spacer(minLength: 0)
                 Button("Add", action: add).buttonStyle(BrandButtonStyle()).disabled(!ready)
             }
         }
-        .padding(16).frame(width: 280)
+        .padding(12).frame(width: 216)   // as wide as the sidebar's own rows, so the page beside it stays readable
         .onAppear { DispatchQueue.main.async { inName = true } }
     }
 

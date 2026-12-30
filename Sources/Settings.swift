@@ -194,7 +194,7 @@ struct SettingsPage: View {
 
     /// Ports on this Mac now, plus the saved choice if its adapter isn't paired at the moment.
     private var portChoices: [String] {
-        let ports = Engine.serialPorts((try? FileManager.default.contentsOfDirectory(atPath: "/dev")) ?? [])
+        let ports = Engine.adapterPorts((try? FileManager.default.contentsOfDirectory(atPath: "/dev")) ?? [])
         return adapterPort.isEmpty || adapterPort == Settings.wifiChoice || ports.contains(adapterPort) ? ports : ports + [adapterPort]
     }
 

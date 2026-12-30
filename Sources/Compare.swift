@@ -217,6 +217,7 @@ struct CompareSheet: View {
     @State var after: URL?
     @State private var outcome = Outcome.working
     @State private var name = ""
+    @State private var tall: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
 
     private enum Outcome: Equatable { case working, unreadable, done(AsBuilt.Result) }
@@ -245,7 +246,8 @@ struct CompareSheet: View {
             }
         }
         .padding(24)
-        .frame(width: 580, height: 480)
+        .frame(width: 580).frame(minHeight: 300)   // room for the lists of backups to open in
+        .fixedSize(horizontal: false, vertical: true)
         // Once per pick, off the main thread: a big line diff can take a while.
         .task(id: [before, after]) {
             outcome = .working
@@ -270,6 +272,14 @@ struct CompareSheet: View {
         engine.save(Mod(car: after.flatMap { engine.backupCars[$0.lastPathComponent] } ?? engine.car.id, name: name, done: date, lines: Mod.lines(changes)))
         engine.tell(L("Added to My changes"))
         dismiss()
+    }
+
+    /// As tall as what is in it, up to a point, and then it scrolls.
+    private func scroll<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        ScrollView {
+            content().background(GeometryReader { g in Color.clear.onAppear { tall = g.size.height }.onChange(of: g.size.height) { tall = $0 } })
+        }
+        .frame(height: min(tall, 300))
     }
 
     private func side(_ title: LocalizedStringKey, _ choice: Binding<URL?>) -> some View {
@@ -306,7 +316,7 @@ struct CompareSheet: View {
                     .font(.ui(12)).foregroundStyle(Theme.warn)
             }
             Text(String(format: L("Blocks that differ: %lld"), changes.count)).font(.ui(12)).foregroundStyle(Theme.soft)
-            ScrollView {
+            scroll {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     ForEach(changes.reduce(into: [String]()) { if !$0.contains($1.module) { $0.append($1.module) } }, id: \.self) { module in
                         Text(verbatim: Mod.modules[module].map(Mod.title) ?? module).font(.ui(13, .medium)).padding(.top, 6)
@@ -327,7 +337,7 @@ struct CompareSheet: View {
             }
         case .lines(let lines, let more):
             Text("Plugd could not read these as As-Built data, so it shows the lines that differ").font(.ui(12)).foregroundStyle(Theme.soft)
-            ScrollView {
+            scroll {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                         Text(verbatim: line).foregroundStyle(line.hasPrefix("-") ? Theme.bad : Theme.good)
