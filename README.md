@@ -13,7 +13,9 @@
   <a href="https://github.com/lncch/Plugd/stargazers"><img src="https://img.shields.io/github/stars/lncch/Plugd" alt="GitHub stars"></a>
 </p>
 
-<p align="center"><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg"><b>Download for Mac</b></a> · macOS 12+ · Apple Silicon or Intel · USB, Bluetooth or Wi-Fi OBD adapter · English and العربية</p>
+<p align="center"><a href="https://github.com/lncch/Plugd/releases/latest/download/Plugd.dmg"><b>Download for Mac</b></a> · macOS 12+ · Apple Silicon or Intel · USB, Bluetooth or Wi-Fi OBD adapter</p>
+
+<p align="center">English · العربية · Deutsch · Español · Français · Italiano · Nederlands · Polski · Português · Русский · Türkçe · Українська · 简体中文</p>
 
 <p align="center"><img src="docs/img/setup.png" width="420" alt="Setup screen"> <img src="docs/img/main.png" width="420" alt="Main screen"></p>
 
@@ -29,15 +31,19 @@ If you like it, give it a ⭐. It helps other Ford owners find it.
 
 - Installs Wine and downloads FORScan from forscan.org
 - Finds your USB OBD adapter, or a paired Bluetooth one, and connects FORScan to it. Wi-Fi adapters connect from Settings.
-- Draws your car, your adapter and your Mac, joined by a cable that breaks where the problem is
+- Shows in the sidebar if your Mac, your adapter and your car are connected, and what to do when one is not
 - Tells you when your USB adapter needs a driver, and links to it
 - Gives FORScan a folder on your Mac (it shows up as drive O:) for license keys and As-Built backups
 - Warns you when you don't have a backup yet, and labels each backup with the car it came from
+- Compares two backups and shows which settings are different, and in which car computer (BdyCM, IPMA and others)
+- Keeps your own list of the FORScan settings you changed, with the old and new values, so you can find them later
 - Keeps your Mac awake while FORScan is open, and warns you when the car battery is low
 - Reads engine codes without opening FORScan: what each code means, what the engine was doing when it was set, and which self-checks are done before an inspection
 - Copies the codes as text for your mechanic, and clears them after a warning
-- Shows a live dashboard (RPM, speed, temperatures, fuel and more) while FORScan is closed, with a small graph per reading, and records it to a CSV file
-- Speaks 13 languages, with Arabic right to left, and shows miles and °F or kilometers and °C. You pick both in Settings
+- Shows live readings (RPM, speed, temperatures, fuel and more) while FORScan is closed. You pick the ones you want, drag them where you want them, and record them to a CSV file
+- Keeps a history by date: codes, clears, low battery, backups and recorded drives with their graphs
+- Keeps codes and history apart for each car, if you have more than one
+- Speaks 13 languages, and shows miles and °F or kilometers and °C. You pick both in Settings
 - Removes Wine and FORScan for you before you delete Plugd
 - Lives in the menu bar if you want, and can start at login (macOS 13 or later)
 - Tells you when a new FORScan version is out, and when your license runs out
@@ -48,6 +54,8 @@ If you like it, give it a ⭐. It helps other Ford owners find it.
 2. Open it. Plugd is notarized by Apple, so it opens like any other app.
 3. Click **Set Up** and accept FORScan's license. It takes about 2 minutes and downloads about 230 MB.
 4. Plug in your adapter and click **Open FORScan**.
+
+Only want engine codes and live readings? In step 3, click **Not now, only read engine codes**.
 
 Back up before you change anything, and keep a battery charger on the car while FORScan writes.
 
@@ -87,7 +95,7 @@ Never paste or attach FORScan's log or your As-Built files. They hold your licen
 
 Plugd is free software under the [GPL-3.0](LICENSE). Versions up to 0.3.7 are MIT. See [NOTICE](NOTICE).
 
-Plugd is not made by, or linked to, FORScan or Ford. It ships none of FORScan's files: you download FORScan from forscan.org and accept its own license. Plugd also uses Wine, innoextract and Sparkle; [THIRD_PARTY.md](THIRD_PARTY.md) lists each one and its license. The website's car pictures are made from "Generic passenger car pack" by Comrade1280 (CC BY 4.0).
+Plugd is not made by, or linked to, FORScan or Ford. It ships none of FORScan's files: you download FORScan from forscan.org and accept its own license. Plugd also uses Wine, innoextract and Sparkle; [THIRD_PARTY.md](THIRD_PARTY.md) lists each one and its license.
 
 ## Contact
 
