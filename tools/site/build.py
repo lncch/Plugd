@@ -86,7 +86,7 @@ def home(t, f, faq, lang):
     # phones get the app in a narrow window, so its words can be read
     top = lambda n, a, cls: f'<picture class="{cls}"><source media="(max-width: 700px)" srcset="{src(n + "-phone")}" width="1440" height="1520">{img(n, 2400, 1520, a, "")}</picture>'
     tabs = "".join(f'<button type="button" role="tab" id="p{i}" aria-controls="s{i}" aria-selected="{str(not i).lower()}"{" tabindex=-1" if i else ""}><b>{a}</b><span>{b}</span></button>' for i, (a, b) in enumerate(t["problems"]))
-    shots = "".join(f'<div role="tabpanel" id="s{i}" aria-labelledby="p{i}"{" hidden" if i else ""}>{img(f"fix-{i + 1}", 2080, 1280, a + ". " + b)}</div>' for i, (a, b) in enumerate(t["problems"]))
+    shots = "".join(f'<div role="tabpanel" id="s{i}" aria-labelledby="p{i}"{" hidden" if i else ""}>{img(f"fix-{i + 1}", 2080, 1280, a + (": " if lang != "zh-Hans" else "：") + b)}</div>' for i, (a, b) in enumerate(t["problems"]))
     rows = "".join(f'<li><span>{n}</span><b class="ltr"><i>{v}</i> <small>{u}</small></b><svg viewBox="0 0 600 48" preserveAspectRatio="none" aria-hidden="true"><path/></svg></li>' for (n, u), v in zip(t["readings"][1:], ("62", "90", "34", "14.2")))
     demos = ('<ul class="gets"><li>Wine<i></i></li><li>FORScan<i></i></li><li>Plugd<i></i></li></ul>', port(),
              f'<div class="opens"><span>{t["steps"][2][0]}</span><div><b>FORScan</b><i></i><i></i><i></i></div></div>')
@@ -156,7 +156,7 @@ def head(d, lang):
 <meta property="og:url" content="{url}">
 <meta property="og:title" content="{d["title"]}">
 <meta property="og:description" content="{d["desc"]}">
-<meta property="og:image" content="{SITE}img/social-preview.png?v=0.5.0">
+<meta property="og:image" content="{SITE}img/social-preview.png?v=0.5.0b">
 <meta name="twitter:card" content="summary_large_image">
 '''
 
@@ -213,7 +213,7 @@ def build():
 </html>
 '''
         assert "{{" not in page, f"{lang}/{path}: unfilled {re.search('{{.*?}}', page)}"
-        open(out, "w", encoding="utf-8").write(no_stops(page))
+        open(out, "w", encoding="utf-8").write(re.sub(r'( (?:alt|content)="[^"]*?)[.。]"', r'\1"', no_stops(page)))   # picture descriptions and the text under a shared link too
         print("wrote", os.path.relpath(out, ROOT))
 
 if __name__ == "__main__":
