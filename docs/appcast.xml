@@ -4,22 +4,28 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 <channel>
 <title>Plugd</title>
 <item>
-<title>Plugd 0.4.4</title>
-<pubDate>Fri, 25 Dec 2026 22:25:23 +0000</pubDate>
-<sparkle:version>19</sparkle:version>
-<sparkle:shortVersionString>0.4.4</sparkle:shortVersionString>
+<title>Plugd 0.5.0</title>
+<pubDate>Wed, 30 Dec 2026 09:54:32 +0000</pubDate>
+<sparkle:version>20</sparkle:version>
+<sparkle:shortVersionString>0.5.0</sparkle:shortVersionString>
 <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
-<sparkle:fullReleaseNotesLink>https://github.com/lncch/Plugd/releases/tag/v0.4.4</sparkle:fullReleaseNotesLink>
-<description><![CDATA[<h3>What's new in Plugd 0.4.4</h3><ul><li>Adapters set to 500000 or 2000000 now work. FORScan can't use those speeds on a Mac by itself, so Plugd passes everything between them.</li>
-<li>Bluetooth adapters are woken up before FORScan opens, so FORScan finds them on its first try.</li>
-<li>Set Up explains how to allow Plugd in an antivirus app, with a Copy Folder Path button.</li>
-<li>Set Up tries forscan.org again when the connection fails, and says what to do if your network blocks it.</li>
-<li>The Mac's own BLTH port is no longer offered as an adapter.</li>
-<li>Problem reports show the time of each step.</li></ul>]]></description>
-<enclosure url="https://github.com/lncch/Plugd/releases/download/v0.4.4/Plugd.zip" sparkle:edSignature="naywbOtsQAm7omdSt1wYogryKnV9A11Q37D9HNG1bW+bC//SAviFKGGpRmg2R35vPFxCh0A8mpjQ5mVDi1fdDA==" length="5678316" type="application/octet-stream"></enclosure>
+<sparkle:fullReleaseNotesLink>https://github.com/lncch/Plugd/releases/tag/v0.5.0</sparkle:fullReleaseNotesLink>
+<description><![CDATA[<h3>What's new in Plugd 0.5.0</h3><ul><li>A whole new design, with a sidebar that shrinks to icons and shows if your Mac, adapter and car are connected</li>
+<li>Live readings: pick any standard reading your car has, and drag it where you want it</li>
+<li>History: codes, clears, low battery, backups and recorded drives with their graphs, by date</li>
+<li>My changes: your own list of FORScan settings with the computer each one is in (BdyCM, IPMA and others) and the old and new values in words or hex, filled in by comparing two backups</li>
+<li>After FORScan closes, Plugd can remind you to save a backup and shows what is different</li>
+<li>Add a car by hand and switch between cars. Each car keeps its own codes and history</li>
+<li>13 languages, and miles and Fahrenheit</li>
+<li>Engine codes and live readings work without setting up FORScan</li>
+<li>When FORScan closes right after it opens, Plugd tries again and offers to install it again</li>
+<li>A damaged reply from the adapter is asked again and never shown as "No codes"</li>
+<li>Problem reports: a failed send keeps your text and offers to try again</li>
+<li>Fixed Bluetooth adapters like the OBDLink MX+ answering in Plugd but not in FORScan: both now use the same connection</li></ul>]]></description>
+<enclosure url="https://github.com/lncch/Plugd/releases/download/v0.5.0/Plugd.zip" sparkle:edSignature="4xOfZcdpS3QgwCYRVsmVfCqlZaiypo0L/4idGQYeMi0pRWU7Y9v8sIDNQNcaoe6nzaJUzAvSl5HPaMMCuFncBw==" length="8063018" type="application/octet-stream"></enclosure>
 </item>
 </channel>
 </rss><!-- sparkle-signatures:
-edSignature: g0Q1QiO/jbH+Q3uCOjGKWS3yFafw+/p2MbRZhIz9tg9gctuPUidCusrr6BdlLUdoH8E1REDaJJzs/XUBL0GACw==
-length: 1718
+edSignature: yfx1mvyR1EcNNwgelreTsqsgEcwfWvs0lo/PZZLEUTfcYsFc1tCHqM2DzfmOksFayZv8+iTubwq9UbRV6+8ZBA==
+length: 2347
 -->
