@@ -4,28 +4,18 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 <channel>
 <title>Plugd</title>
 <item>
-<title>Plugd 0.5.0</title>
-<pubDate>Wed, 30 Dec 2026 09:54:32 +0000</pubDate>
-<sparkle:version>20</sparkle:version>
-<sparkle:shortVersionString>0.5.0</sparkle:shortVersionString>
+<title>Plugd 0.5.1</title>
+<pubDate>Wed, 30 Dec 2026 11:24:13 +0000</pubDate>
+<sparkle:version>21</sparkle:version>
+<sparkle:shortVersionString>0.5.1</sparkle:shortVersionString>
 <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
-<sparkle:fullReleaseNotesLink>https://github.com/lncch/Plugd/releases/tag/v0.5.0</sparkle:fullReleaseNotesLink>
-<description><![CDATA[<h3>What's new in Plugd 0.5.0</h3><ul><li>A whole new design, with a sidebar that shrinks to icons and shows if your Mac, adapter and car are connected</li>
-<li>Live readings: pick any standard reading your car has, and drag it where you want it</li>
-<li>History: codes, clears, low battery, backups and recorded drives with their graphs, by date</li>
-<li>My changes: your own list of FORScan settings with the computer each one is in (BdyCM, IPMA and others) and the old and new values in words or hex, filled in by comparing two backups</li>
-<li>After FORScan closes, Plugd can remind you to save a backup and shows what is different</li>
-<li>Add a car by hand and switch between cars. Each car keeps its own codes and history</li>
-<li>13 languages, and miles and Fahrenheit</li>
-<li>Engine codes and live readings work without setting up FORScan</li>
-<li>When FORScan closes right after it opens, Plugd tries again and offers to install it again</li>
-<li>A damaged reply from the adapter is asked again and never shown as "No codes"</li>
-<li>Problem reports: a failed send keeps your text and offers to try again</li>
-<li>Fixed Bluetooth adapters like the OBDLink MX+ answering in Plugd but not in FORScan: both now use the same connection</li></ul>]]></description>
-<enclosure url="https://github.com/lncch/Plugd/releases/download/v0.5.0/Plugd.zip" sparkle:edSignature="4xOfZcdpS3QgwCYRVsmVfCqlZaiypo0L/4idGQYeMi0pRWU7Y9v8sIDNQNcaoe6nzaJUzAvSl5HPaMMCuFncBw==" length="8063018" type="application/octet-stream"></enclosure>
+<sparkle:fullReleaseNotesLink>https://github.com/lncch/Plugd/releases/tag/v0.5.1</sparkle:fullReleaseNotesLink>
+<description><![CDATA[<h3>What's new in Plugd 0.5.1</h3><ul><li>Try FORScan without Rosetta, on Apple Silicon Macs with macOS 27 or later. It is a separate copy, so your current FORScan and its license stay as they are. Turn it on in Settings</li>
+<li>New in 0.5 if you come from an older version: a whole new design, live readings you pick yourself, your car's history, your own list of changed settings, and 13 languages</li></ul>]]></description>
+<enclosure url="https://github.com/lncch/Plugd/releases/download/v0.5.1/Plugd.zip" sparkle:edSignature="fP1NFKy8Cw1RbSGW5nNXlNn/0m4CO1fVaJ6MTVmUkoJOiFyXblFpIzIdKh0D4fWUjIr45Bfq87MVvlka5/TMAw==" length="8123411" type="application/octet-stream"></enclosure>
 </item>
 </channel>
 </rss><!-- sparkle-signatures:
-edSignature: yfx1mvyR1EcNNwgelreTsqsgEcwfWvs0lo/PZZLEUTfcYsFc1tCHqM2DzfmOksFayZv8+iTubwq9UbRV6+8ZBA==
-length: 2347
+edSignature: 9+VaEA6E2Qm58ewZc/HQT8kcc2bSPPD1FMd54JAYn1lkfTMiJW0aEGMvb4rgvgGsedZkQJ83R6NaCva0oX8SDA==
+length: 1505
 -->
