@@ -2,15 +2,22 @@ import SwiftUI
 
 /// A setting the owner changed in FORScan, or wants to change. Written by them, kept on this Mac only. Plugd never writes to the car.
 struct Mod: Codable, Equatable, Identifiable {
-    /// One place in a module's As-Built data. The values are what the owner typed ("xx01 xxxx"), or whole blocks from two backups.
+    /// One setting in one of the car's computers. The place is a name ("Double honk") or an As-Built address ("726-63-02"), and the values
+    /// are words ("Disabled") or hex. From two backups they are always the address and hex: what an address means differs between model years.
     struct Line: Codable, Equatable, Identifiable {
         var id = UUID()
         var place = "", old = "", new = ""
-        private enum CodingKeys: String, CodingKey { case place, old, new }
+        /// The computer the owner picked ("BdyCM"). Nil: the address says it. Lists saved before 0.5.0 have none.
+        var module: String?
+        private enum CodingKeys: String, CodingKey { case place, old, new, module }
 
-        var empty: Bool { place.isEmpty && old.isEmpty && new.isEmpty }
-        /// "BCM 726-63-02"
-        var shownPlace: String { [Mod.modules[String(place.prefix(3)).uppercased()], place].compactMap { $0 }.joined(separator: " ") }
+        var empty: Bool { place.isEmpty && old.isEmpty && new.isEmpty && module == nil }
+        /// "726-63-02", also while it is being typed.
+        var isAddress: Bool { place.range(of: "^[0-9A-Fa-f]{3}(-[0-9]|-?$)", options: .regularExpression) != nil }
+        var computer: String? { module ?? (isAddress ? Mod.modules[String(place.prefix(3)).uppercased()] : nil) }
+        /// "BdyCM 726-63-02"
+        var shownPlace: String { [computer, place].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ") }
+        var words: Bool { !isAddress && ![old, new].contains { $0.range(of: "^[0-9A-Fa-fXx* ]+$", options: .regularExpression) != nil } }
     }
 
     var id = UUID()
@@ -22,9 +29,18 @@ struct Mod: Codable, Equatable, Identifiable {
     var done: Date?
     var lines: [Line] = []
 
-    /// The modules people change most, by the start of the address.
-    static let modules = ["706": "IPMA", "716": "GWM", "720": "IPC", "724": "SCCM", "726": "BCM", "727": "ACM", "730": "PSCM", "731": "RFA", "733": "HVAC", "734": "HCM", "736": "PAM",
-                          "737": "RCM", "740": "DDM", "741": "PDM", "754": "TCU", "760": "ABS", "764": "CCM", "7D0": "APIM", "7E0": "PCM", "7E9": "TCM"]
+    /// The modules people change most, by the start of the address, with FORScan's names.
+    static let modules = ["706": "IPMA", "716": "GWM", "720": "IPC", "724": "SCCM", "726": "BdyCM", "727": "ACM", "730": "PSCM", "731": "RFA", "733": "HVAC", "734": "HCM", "736": "PAM",
+                          "737": "RCM", "740": "DDM", "741": "PDM", "754": "TCU", "760": "ABS", "764": "CCM", "783": "DSP", "7A7": "FCIM", "7B1": "IPMB", "7D0": "APIM", "7E0": "PCM", "7E9": "TCM"]
+
+    /// What each of them does, in the order of the list to pick from.
+    static let computers = [("BdyCM", "Lights, locks, horn"), ("IPC", "Gauges"), ("APIM", "Screen, SYNC"), ("IPMA", "Front camera"), ("ACM", "Radio"), ("DSP", "Sound"), ("FCIM", "Dashboard buttons"),
+                            ("HVAC", "Heating and cooling"), ("PCM", "Engine"), ("TCM", "Gearbox"), ("ABS", "Brakes"), ("PSCM", "Steering"), ("SCCM", "Steering wheel buttons"), ("CCM", "Cruise control"),
+                            ("PAM", "Parking sensors"), ("IPMB", "Rear and side cameras"), ("HCM", "Headlights"), ("DDM", "Driver's door"), ("PDM", "Passenger's door"), ("RFA", "Keys"), ("RCM", "Airbags"),
+                            ("TCU", "Modem"), ("GWM", "Gateway")]
+
+    /// "BdyCM · Lights, locks, horn"
+    static func title(_ module: String) -> String { [module, computers.first { $0.0 == module }.map { L($0.1) }].compactMap { $0 }.joined(separator: " · ") }
 
     static func lines(_ changes: [AsBuilt.Change]) -> [Line] { changes.map { Line(place: $0.id, old: hex($0.old ?? ""), new: hex($0.new ?? "")) } }
 
@@ -48,10 +64,10 @@ struct Mod: Codable, Equatable, Identifiable {
     /// For Excel, Numbers and Google Sheets: one row for each address. A value alone would become a number there ("0001", "12E4"), so old and new share a cell.
     static func table(_ all: [Mod]) -> String {
         let cell = { (s: String) in s.components(separatedBy: CharacterSet(charactersIn: "\t\r\n")).joined(separator: " ") }
-        let head = [L("Name"), L("Changed in the car"), L("Address"), L("Old value") + " → " + L("New value"), L("Note")]
+        let head = [L("Name"), L("Changed in the car"), L("Computer"), L("Setting or address"), L("Old value") + " → " + L("New value"), L("Note")]
         let rows = all.flatMap { m in
             (m.lines.isEmpty ? [Line()] : m.lines).map { l in
-                [m.name, m.done.map(\.shownDate) ?? L("Not yet"), l.shownPlace, l.old.isEmpty && l.new.isEmpty ? "" : "\(l.old) → \(l.new)", m.note]
+                [m.name, m.done.map(\.shownDate) ?? L("Not yet"), l.computer ?? "", l.place, l.old.isEmpty && l.new.isEmpty ? "" : "\(l.old) → \(l.new)", m.note]
             }
         }
         return ([head] + rows).map { $0.map(cell).joined(separator: "\t") }.joined(separator: "\n")
@@ -63,10 +79,15 @@ struct Mod: Codable, Equatable, Identifiable {
         let day = { Date(timeIntervalSince1970: $0 * 86_400) }
         let honk = Mod(car: "x", name: " No double honk ", note: "from\ta forum\nsite", done: day(20_000), lines: [Line(place: " 726-63-02 ", old: "0001", new: "0000"), Line()]).tidy
         let plan = Mod(name: "Plan"), old = Mod(name: "Old", done: day(10))
-        check("tidy", honk.name == "No double honk" && honk.lines.count == 1 && honk.lines[0].shownPlace == "BCM 726-63-02")
+        check("tidy", honk.name == "No double honk" && honk.lines.count == 1 && honk.lines[0].shownPlace == "BdyCM 726-63-02")
         check("order", sorted([old, honk, plan]).map(\.name) == ["Plan", "No double honk", "Old"])
         let rows = table([honk, plan]).components(separatedBy: "\n").map { $0.components(separatedBy: "\t") }
-        check("table", rows.count == 3 && rows.allSatisfy { $0.count == 5 } && rows[1][2...] == ["BCM 726-63-02", "0001 → 0000", "from a forum site"] && rows[2][3].isEmpty)
+        check("table", rows.count == 3 && rows.allSatisfy { $0.count == 6 } && rows[1][2...] == ["BdyCM", "726-63-02", "0001 → 0000", "from a forum site"] && rows[2][4].isEmpty)
+        let lane = Line(place: "Lane keeping", old: "Disabled", new: "Enabled", module: "IPMA")
+        check("in words", lane.shownPlace == "IPMA Lane keeping" && lane.words && !honk.lines[0].words && !Line(place: "Add-on lights").isAddress && Line(place: "Fog lights").computer == nil && Line(place: "726-01-01", module: "GEM").computer == "GEM")
+        check("every computer explained", Set(modules.values) == Set(computers.map(\.0)) && computers.count == modules.count)
+        let past = try? JSONDecoder().decode(Line.self, from: Data(#"{"place":"720-01-01","old":"01","new":"02"}"#.utf8))
+        check("a list saved before", past?.shownPlace == "IPC 720-01-01" && past?.module == nil)
         check("from backups", lines([.init(id: "726-01-01", old: "AAAA010000", new: nil)]).map { [$0.place, $0.old, $0.new] } == [["726-01-01", "AAAA 0100 00", ""]])
         let pair = { (first: Int?) in CompareSheet.pair([3, 2, 1], first: first) }
         check("older backup is Before", pair(nil) == (2, 3) && pair(1) == (1, 3) && pair(3) == (2, 3) && CompareSheet.pair([1], first: nil) == (1, nil))
@@ -139,7 +160,7 @@ struct ChangesPage: View {
             }
             if all.isEmpty {
                 HStack(alignment: .top, spacing: 28) {
-                    RingPath(stops: [("Write down a setting", "What it does, its address, and the old and new value"),
+                    RingPath(stops: [("Write down a setting", "What it does, which computer it is in, and the old and new value"),
                                      ("Change it in FORScan", "Then click its circle here. Plugd keeps the date"),
                                      ("Change it back any time", "The old value stays in your list")]).frame(maxWidth: .infinity, alignment: .leading)
                     Drawing(kind: .change)
@@ -203,15 +224,19 @@ private struct ModRow: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(mod.lines) { l in
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text(verbatim: l.shownPlace).foregroundStyle(Theme.soft).frame(width: 130, alignment: .leading)
-                            Text(verbatim: l.old.isEmpty ? "?" : l.old).foregroundStyle(Theme.soft)
-                            Image(systemName: "arrow.right").font(.system(size: 11)).foregroundStyle(Theme.dim).accessibilityLabel("New value")
-                            Text(verbatim: l.new.isEmpty ? "?" : l.new)
+                            Text(verbatim: l.computer ?? "–").fontWeight(.medium).frame(width: 58, alignment: .leading).help(l.computer.map(Mod.title) ?? "")
+                            Text(verbatim: l.place).foregroundStyle(Theme.soft).frame(width: l.words ? 210 : 100, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                            if !l.old.isEmpty || !l.new.isEmpty {
+                                Text(verbatim: l.old.isEmpty ? "?" : l.old).foregroundStyle(Theme.soft)
+                                Image(systemName: l.words ? "arrow.forward" : "arrow.right").font(.system(size: 11)).foregroundStyle(Theme.dim).accessibilityLabel("New value")
+                                Text(verbatim: l.new.isEmpty ? "?" : l.new)
+                            }
                         }
+                        .font(l.words ? .ui(14) : .system(size: 14, design: .monospaced))
+                        .environment(\.layoutDirection, l.words && Settings.rightToLeft ? .rightToLeft : .leftToRight)   // addresses and hex read left to right, also in Arabic
                     }
                 }
-                .font(.system(size: 14, design: .monospaced)).textSelection(.enabled)
-                .environment(\.layoutDirection, .leftToRight)   // addresses and values read left to right, also in Arabic
+                .textSelection(.enabled)
             }
             if !mod.note.isEmpty { Text(verbatim: mod.note).foregroundStyle(Theme.soft).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
             HStack(spacing: 18) {
@@ -242,7 +267,8 @@ struct ChangeSheet: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    label("Address").frame(width: 120, alignment: .leading)
+                    label("Computer").frame(width: 104, alignment: .leading)
+                    label("Setting or address").frame(width: 180, alignment: .leading)
                     label("Old value").frame(maxWidth: .infinity, alignment: .leading)
                     label("New value").frame(maxWidth: .infinity, alignment: .leading)
                     Color.clear.frame(width: 28, height: 1)
@@ -252,7 +278,7 @@ struct ChangeSheet: View {
                     VStack(spacing: 8) { ForEach($mod.lines) { line($0) } }.padding(2)
                 }
                 .frame(height: min(CGFloat(max(mod.lines.count, 1)) * 40 - 4, 156)).padding(-2)
-                Button("Add Another Address") { mod.lines.append(Mod.Line()) }.buttonStyle(TextButtonStyle()).font(.ui(12)).padding(.top, 4)
+                Button("Add Another Setting") { mod.lines.append(Mod.Line()) }.buttonStyle(TextButtonStyle()).font(.ui(12)).padding(.top, 4)
             }
             VStack(alignment: .leading, spacing: 6) {
                 label("Note")
@@ -265,7 +291,7 @@ struct ChangeSheet: View {
                 Button("Save") { engine.save(mod); engine.prompt = nil }.buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction).disabled(!ready)
             }
         }
-        .padding(24).frame(width: 540)
+        .padding(24).frame(width: 660)
         .onAppear { DispatchQueue.main.async { inName = true } }
     }
 
@@ -273,14 +299,49 @@ struct ChangeSheet: View {
 
     private func line(_ l: Binding<Mod.Line>) -> some View {
         HStack(spacing: 8) {
-            Group {
-                TextField("726-01-01", text: l.place).field().frame(width: 120).accessibilityLabel("Address")
-                TextField("xxxA", text: l.old).field().accessibilityLabel("Old value")
-                TextField("xxxB", text: l.new).field().accessibilityLabel("New value")
-            }
-            .environment(\.layoutDirection, .leftToRight)
+            ComputerPick(line: l).frame(width: 104)
+            TextField("726-01-01", text: l.place).field().frame(width: 180).accessibilityLabel("Setting or address")
+            ValueField(title: "Old value", text: l.old, other: l.new)
+            ValueField(title: "New value", text: l.new, other: l.old)
             Button { mod.lines.removeAll { $0.id == l.wrappedValue.id } } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).frame(width: 28, height: 28) }
                 .buttonStyle(RowButtonStyle(quiet: Theme.dim)).help("Remove").accessibilityLabel("Remove")
         }
+    }
+}
+
+/// The computer a setting is in. An address already says it, so then it shows by itself.
+private struct ComputerPick: View {
+    @Binding var line: Mod.Line
+    @State private var open = false
+
+    var body: some View {
+        Button { open = true } label: { OpensList(text: Text(verbatim: line.computer ?? L("Pick…")), wide: true) }
+            .buttonStyle(SoftButtonStyle(large: false, held: open))
+            .list($open, Mod.computers.map { c in Choice(text: Mod.title(c.0), on: line.computer == c.0) { line.module = c.0 } }
+                  + [Choice(text: L("I don't know"), on: line.computer == nil, apart: true) { line.module = nil }])
+            .accessibilityLabel("Computer").accessibilityValue(Text(verbatim: line.computer ?? ""))
+    }
+}
+
+/// Words or hex, typed, or one of FORScan's two usual choices.
+private struct ValueField: View {
+    let title: LocalizedStringKey
+    @Binding var text: String
+    /// The value on the other side of the arrow: picking one of the two fills in the opposite there while it is empty.
+    @Binding var other: String
+    @State private var open = false
+
+    var body: some View {
+        TextField("", text: $text).field().accessibilityLabel(title)
+            .overlay(alignment: .trailing) {
+                Button { open = true } label: { Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).frame(width: 24, height: 24) }
+                    .buttonStyle(RowButtonStyle(quiet: Theme.dim)).padding(.trailing, 4)
+                    .list($open, trailing: true, [pick("Enabled", "Disabled"), pick("Disabled", "Enabled")])
+                    .accessibilityLabel(title)
+            }
+    }
+
+    private func pick(_ this: String, _ opposite: String) -> Choice {
+        Choice(text: L(this), on: text == L(this)) { text = L(this); if other.isEmpty { other = L(opposite) } }
     }
 }

@@ -7,7 +7,7 @@ Keep each line plain text, one change per "- " line.
 - A whole new design, with a sidebar that shrinks to icons and shows if your Mac, adapter and car are connected
 - Live readings: pick any standard reading your car has, and drag it where you want it
 - History: codes, clears, low battery, backups and recorded drives with their graphs, by date
-- My changes: your own list of FORScan settings with the old and new values, filled in by comparing two backups
+- My changes: your own list of FORScan settings with the computer each one is in (BdyCM, IPMA and others) and the old and new values in words or hex, filled in by comparing two backups
 - After FORScan closes, Plugd can remind you to save a backup and shows what is different
 - Add a car by hand and switch between cars. Each car keeps its own codes and history
 - 13 languages, and miles and Fahrenheit

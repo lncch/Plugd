@@ -309,7 +309,7 @@ struct CompareSheet: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     ForEach(changes.reduce(into: [String]()) { if !$0.contains($1.module) { $0.append($1.module) } }, id: \.self) { module in
-                        Text("Module \(module)").font(.ui(12, .medium)).padding(.top, 6)
+                        Text(verbatim: Mod.modules[module].map(Mod.title) ?? module).font(.ui(13, .medium)).padding(.top, 6)
                         ForEach(changes.filter { $0.module == module }, id: \.self) { c in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 Text(verbatim: c.id).frame(width: 100, alignment: .leading)

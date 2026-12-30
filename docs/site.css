@@ -460,7 +460,8 @@ figcaption { color: var(--dim); font-size: 14px; margin-top: 14px; }
 .w .mods i { font-style: normal; }
 .w .mods .steps > p { overflow: hidden; display: flex; gap: calc(var(--u) * 14); padding: 0 calc(var(--u) * 8); color: #A3A3A3; }
 .w .mods p > * { padding: calc(var(--u) * 6) 0 calc(var(--u) * 14); }
-[dir=rtl] .w .mods .steps > p { justify-content: end; }
+.w .mods p b { font-size: inherit; }
+[dir=rtl] .w .mods .to { transform: scaleX(-1); }
 /* History: what happened to the car, the newest first */
 .w .past { margin-bottom: 0; }
 .w .past > li { padding-bottom: calc(var(--u) * 16); }

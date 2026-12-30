@@ -276,18 +276,17 @@ private struct WhatsNewPage: View {
         }
     }
 
-    /// The addresses and values are examples only: nobody should copy them into a car.
     private var changes: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 9) {
                 change("No honk when locking", done: shown)
-                HStack(spacing: 12) {
-                    Text(verbatim: "BCM 726-01-01").foregroundStyle(Theme.soft)
-                    Text(verbatim: "xxxA").foregroundStyle(Theme.soft)
-                    Image(systemName: "arrow.right").font(.system(size: 10)).foregroundStyle(Theme.dim)
-                    Text(verbatim: "xxxB")
+                HStack(spacing: 8) {
+                    Text(verbatim: "BdyCM").padding(.trailing, 6)
+                    Text("Enabled").foregroundStyle(Theme.soft)
+                    Image(systemName: "arrow.forward").font(.system(size: 10)).foregroundStyle(Theme.dim)
+                    Text("Disabled")
                 }
-                .font(.system(size: 13, design: .monospaced)).environment(\.layoutDirection, .leftToRight).padding(.leading, 33)
+                .font(.ui(14)).padding(.leading, 33)
             }
             change("Speed in numbers", done: true)
             change("Fog lights with high beams", done: false)

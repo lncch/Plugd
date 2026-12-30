@@ -176,12 +176,12 @@ def window(lang, alt):
         f'<div><div class="topic saves"><button type="button" aria-expanded="false" aria-controls="sb"><span>{w("Save an As-Built backup")}</span>{icon("down")}</button>'
         f'<div class="steps" id="sb"><ul class="path todo">{"".join(f"""<li><i class="dot"></i><span>{w(s)}</span></li>""" for s in steps)}</ul></div></div></div></div>')
 
-    def mod(i, name, place, day):
+    def mod(i, name, place, day, old="Disabled", new="Enabled"):
         said = f'<i class="on">{day}</i><i class="off">{w("Not yet")}</i>'
         return (f'<li><input type="checkbox" class="tick" aria-label="{w("Changed in the car")}: {name}"{" checked" if i else ""}><div class="topic{"" if i else " open"}"><button type="button" aria-expanded="{str(not i).lower()}" aria-controls="m{i}">'
-                f'<span><b>{name}</b><span>{said} · <bdi>{place}</bdi></span></span>{icon("down")}</button><div class="steps" id="m{i}"><p dir="ltr"><code>{place}</code><code>xxxA</code><span>→</span><code>xxxB</code></p></div></div></li>')
+                f'<span><b>{name}</b><span>{said} · <bdi>{place}</bdi></span></span>{icon("down")}</button><div class="steps" id="m{i}"><p><b>{place}</b><span>{w(old)}</span><span class="to">→</span><span>{w(new)}</span></p></div></div></li>')
     mods = (f'<div class="body"><h3>{w("Your car")}</h3><p>{w("Your own list of settings to turn on or off in FORScan")}</p><ul class="mods">'
-            + "".join(mod(i, n, p, d) for i, (n, p, d) in enumerate(zip(MODS[lang], ("BCM 726-01-01", "IPC 720-01-01", "BCM 726-02-01"), (today, yesterday, before)))) + "</ul></div>")
+            + "".join(mod(i, n, p, d, *v) for i, (n, p, d, v) in enumerate(zip(MODS[lang], ("BdyCM", "IPC", "BdyCM"), (today, yesterday, before), (("Enabled", "Disabled"), (), ())))) + "</ul></div>")
 
     guide = '<div class="body picks">' + "".join(
         f'<div class="topic{"" if i else " open"}"><button type="button" aria-expanded="{str(not i).lower()}" aria-controls="t{i}">{drawing(k)}<span>{w(t)}</span></button>'
