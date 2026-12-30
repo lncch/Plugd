@@ -520,7 +520,8 @@
 "Send" = "Enviar";
 "Did it work?" = "¿Funcionó?";
 "Did FORScan connect to your %@?" = "¿Se conectó FORScan a tu %@?";
-"Yes sends only the car's model and year, your adapter type and Plugd's version. It helps make Plugd work with more cars" = "«Sí» envía solo el modelo y el año del coche, el tipo de adaptador y la versión de Plugd. Así Plugd puede funcionar con más coches";
+"Which adapter is it? (optional)" = "¿Qué adaptador es? (opcional)";
+"Yes sends only the car's model and year, your adapter and Plugd's version. It helps make Plugd work with more cars" = "«Sí» envía solo el modelo y el año del coche, el adaptador y la versión de Plugd. Así Plugd puede funcionar con más coches";
 "Don't Ask Again" = "No volver a preguntar";
 "Don't Remind Me Again" = "No volver a recordármelo";
 "Remind me to back up" = "Recordarme hacer una copia";

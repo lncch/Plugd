@@ -129,6 +129,10 @@ test("table cells show as code, so markdown, HTML and mentions in them do nothin
   for (const e of evil) for (const line of table.split("\n").filter((l) => l.includes(e))) assert.match(line, /^\| [\w ]+ \| `[^`]*` \|$/, line);
   const worked = issueFor(ok({ kind: "worked", app, adapter: { link: "usb", chip: "@octocat <img>" } }), null).body;
   assert.match(worked, /\| Adapter \| `usb @octocat <img>` \|/);
+  const named = issueFor(ok({ kind: "worked", app, adapter: { link: "usb", name: "vLinker FS|@octocat" } }), null).body;
+  assert.match(named, /\| Adapter name \| `vLinker FS @octocat` \|$/);
+  assert.match(issueFor(ok({ kind: "problem", app, text: "hi", adapter: { name: "OBDLink EX" } }), null).body, /\| Adapter name \| `OBDLink EX` \|\n\| Reply to/);
+  bad({ kind: "worked", app, adapter: { name: "x".repeat(61) } }, "adapter");
   assert.match(issueFor(ok({ kind: "worked", app, adapter: {} }), null).body, /\| Adapter \| none \|/);
 });
 

@@ -520,7 +520,8 @@
 "Send" = "Gönder";
 "Did it work?" = "Çalıştı mı?";
 "Did FORScan connect to your %@?" = "FORScan %@ aracına bağlandı mı?";
-"Yes sends only the car's model and year, your adapter type and Plugd's version. It helps make Plugd work with more cars" = "Evet yalnızca aracın modelini ve yılını, adaptör türünü ve Plugd sürümünü gönderir. Bu, Plugd'un daha fazla araçla çalışmasına yardımcı olur";
+"Which adapter is it? (optional)" = "Hangi adaptör? (isteğe bağlı)";
+"Yes sends only the car's model and year, your adapter and Plugd's version. It helps make Plugd work with more cars" = "Evet yalnızca aracın modelini ve yılını, adaptörü ve Plugd sürümünü gönderir. Bu, Plugd'un daha fazla araçla çalışmasına yardımcı olur";
 "Don't Ask Again" = "Bir daha sorma";
 "Don't Remind Me Again" = "Bir daha hatırlatma";
 "Remind me to back up" = "Yedek almamı hatırlat";

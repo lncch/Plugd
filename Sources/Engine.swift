@@ -79,6 +79,9 @@ final class Engine: ObservableObject {
     @Published var files: [URL] = []
     @Published var adapter: ELM.Info?    // read while FORScan is closed
     @Published var chip: String?
+    var usbName: String?
+    /// The adapter that was plugged in last. People answer "Did it work?" after they unplug it.
+    var unplugged: (port: String, chip: String?, info: ELM.Info?)?
     @Published var driverMissing: String?   // chip name: on USB, but macOS made no port
     var chipWithoutPort: String?
     private var polling = false

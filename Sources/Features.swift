@@ -29,6 +29,7 @@ extension Engine {
     /// Called after every poll. Reads the adapter when it appears or when FORScan lets go of it.
     func pollChanged(oldPort: String?, wasRunning: Bool) {
         if port != oldPort {
+            if let oldPort { unplugged = (oldPort, chip, adapter) }
             adapter = nil
             noAnswer = false
             // Unplugged: the codes that were read stay on screen, to look up indoors. The next adapter may be in another car.
@@ -40,11 +41,12 @@ extension Engine {
                 permanent = []
             }
             chip = nil
+            usbName = nil
             liveError = nil   // live readings start again by themselves with the next adapter
             if let port {
                 Task {
-                    let c = await Task.detached { Self.isUSB(port) ? Self.usbChip() : nil }.value
-                    if self.port == port { chip = c }
+                    let usb = await Task.detached { Self.isUSB(port) ? Self.usbDevices() : "" }.value
+                    if self.port == port { chip = Self.usbChip(in: usb); usbName = Self.usbName(in: usb) }
                 }
             }
             if port != nil { Task { await probeAdapter() } }
@@ -330,7 +332,22 @@ extension Engine {
 
     /// The USB-serial chip inside the adapter, from its USB vendor id.
     nonisolated static func usbChip() -> String? {
-        usbChip(in: shell("/usr/sbin/ioreg", ["-p", "IOUSB", "-l", "-w0"]).out)
+        usbChip(in: usbDevices())
+    }
+
+    nonisolated static func usbDevices() -> String { shell("/usr/sbin/ioreg", ["-p", "IOUSB", "-l", "-w0"]).out }
+
+    /// "OBDLink EX", when the adapter's USB plug says it. Most say only "USB Serial".
+    nonisolated static func usbName(in ioreg: String) -> String? {
+        ioreg.split(separator: "\n").lazy.filter { $0.contains("\"USB Product Name\" = ") }
+            .compactMap { adapterName($0.split(separator: "=").last!.trimmingCharacters(in: CharacterSet(charactersIn: " \""))) }.first
+    }
+
+    /// An adapter's own name, or nil when it has no brand in it. Without the port's "cu.", "-Android" and a serial number at the end.
+    nonisolated static func adapterName(_ s: String) -> String? {
+        let name = s.replacingOccurrences(of: #"^(/dev/)?cu\.|-Android$|[ _-]*\d{4,}$"#, with: "", options: .regularExpression)
+        let plain = name.lowercased().filter { $0.isLetter || $0.isNumber }
+        return bluetoothWords.contains { plain.contains($0) && plain != "elm327" } ? cut(name, 60) : nil
     }
 
     nonisolated static func usbChip(in ioreg: String) -> String? {
@@ -377,6 +394,9 @@ extension Engine {
         if usbChip(in: usb) != "CH340" { fails.append("usbChip CH340") }
         if usbChip(in: "    | |   \"idVendor\" = 1452\n") != nil { fails.append("usbChip saw a chip in an Apple device") }
         if usbChip(in: "    | |   \"idVendor\" = 1452\n    | |   \"idVendor\" = 1659\n") != "PL2303" { fails.append("usbChip PL2303") }
+        if usbName(in: usb) != nil || usbName(in: usb + "    | |   \"USB Product Name\" = \"OBDLink EX\"\n") != "OBDLink EX" { fails.append("usbName") }
+        for (s, want) in [("/dev/cu.OBDLinkMX95783", "OBDLinkMX"), ("cu.vLinkerMC-Android", "vLinkerMC"), ("OBDLink EX r2.0", "OBDLink EX r2.0"), ("?", nil), ("cu.usbserial-120", nil), ("ELM327", nil), ("cu.AirPodsPro", nil)]
+        where adapterName(s) != want { fails.append("adapterName \(s): \(adapterName(s) ?? "nil")") }
         for chip in ["CH340", "FTDI", "CP210x", "PL2303"] where driverURL(chip) == nil { fails.append("driverURL \(chip)") }
         if driverURL("Nope") != nil { fails.append("driverURL for an unknown chip") }
         return fails

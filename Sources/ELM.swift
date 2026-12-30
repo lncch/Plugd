@@ -6,6 +6,8 @@ struct ELM {
     struct Info: Sendable, Equatable {
         var version: String
         var volts: String?
+        /// "OBDLink EX", when the adapter says it.
+        var name: String?
         /// Some copies of the ELM327 chip report 28 V in a 12 V car. A wrong number is worse than none.
         static func real(_ volts: String?) -> String? { volts.flatMap { Info(version: "", volts: $0).voltage.map { $0 <= 18 } ?? false ? $0 : nil } }
         /// Under 12.4 V, the usual line for "charge the battery before changing settings".
@@ -339,7 +341,9 @@ struct ELM {
         let version = e.send("ATI").elmLines.first { $0.contains("ELM") } ?? "ELM327"
         let volts = e.send("ATRV").elmLines.first { $0.hasSuffix("V") }
             .map { $0.dropLast().trimmingCharacters(in: .whitespaces) + " V" }
-        return Info(version: version, volts: Info.real(volts))
+        // OBDLink and vLinker chips know their own product name; an ELM327 answers "?".
+        let name = e.send("STDI", timeout: 1).elmLines.lazy.compactMap(Engine.adapterName).first
+        return Info(version: version, volts: Info.real(volts), name: name)
     }
 
     /// The bytes of one reply line, or nil when any of it is not two hex digits: a cut "7" must not become 07.

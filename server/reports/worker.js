@@ -32,10 +32,10 @@ export function check(raw, size) {
     report.car = { model, year: year ?? null };
   }
   if (r.adapter != null) {
-    const { chip, version, link } = r.adapter;
+    const { name, chip, version, link } = r.adapter;
     if (link != null && !LINKS.includes(link)) return fail(400, "adapter link");
-    if ((chip != null && !str(chip, 60)) || (version != null && !str(version, 60))) return fail(400, "adapter");
-    report.adapter = { chip: chip ?? null, version: version ?? null, link: link ?? null };
+    if ((name != null && !str(name, 60)) || (chip != null && !str(chip, 60)) || (version != null && !str(version, 60))) return fail(400, "adapter");
+    report.adapter = { name: name ?? null, chip: chip ?? null, version: version ?? null, link: link ?? null };
   }
   if (r.log != null) {
     if (typeof r.log !== "string" || r.log.length > MAX_BODY) return fail(400, "log");
@@ -54,11 +54,12 @@ const fence = (s) => "~~~~text\n" + s.replace(/~{4,}/g, "~~~") + "\n~~~~";
 export function issueFor(r, logPath) {
   const app = `Plugd ${r.app.version} (${r.app.build}), macOS ${r.app.macos}, ${r.app.arch}`;
   const ad = r.adapter ? [r.adapter.link, r.adapter.chip, r.adapter.version].filter(Boolean).join(" ") : "none";
+  const named = r.adapter?.name?.trim() ? `| Adapter name | ${code(r.adapter.name)} |\n` : "";
   if (r.kind === "worked") {
     const car = r.car ? [r.car.model, r.car.year].filter(Boolean).join(" ") : "unknown car";
     return {
       title: `Worked: ${car} · ${r.adapter?.link ?? "unknown"}`,
-      body: `| | |\n|---|---|\n| App | ${code(app)} |\n| Adapter | ${code(ad)} |`,
+      body: `| | |\n|---|---|\n| App | ${code(app)} |\n| Adapter | ${code(ad)} |\n${named}`.trimEnd(),
       labels: ["worked"],
     };
   }
@@ -66,7 +67,7 @@ export function issueFor(r, logPath) {
   return {
     title: `Problem: ${first.length > 60 ? first.slice(0, 60).join("") + "…" : first.join("")}`,
     body: fence(r.text) + "\n\n| | |\n|---|---|\n"
-      + `| App | ${code(app)} |\n| Adapter | ${code(ad)} |\n`
+      + `| App | ${code(app)} |\n| Adapter | ${code(ad)} |\n${named}`
       + `| Reply to | ${r.email?.trim() ? code(r.email) : "no email given"} |\n`
       + `| Log | ${logPath ? `[${logPath}](../blob/main/${logPath})` : "not included"} |`,
     labels: ["problem"],

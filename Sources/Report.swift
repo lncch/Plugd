@@ -5,7 +5,7 @@ import Foundation
 /// What a problem report or a "Did it work?" answer sends. The server checks the same fields: server/reports/worker.js.
 struct ReportPayload: Encodable {
     struct App: Encodable { let version, build, macos, arch: String }
-    struct Adapter: Encodable { let chip, version, link: String? }
+    struct Adapter: Encodable { let name, chip, version, link: String? }
     let kind: String          // "problem" or "worked"
     var text: String?
     var email: String?
@@ -19,7 +19,7 @@ extension Engine {
     // MARK: - Sending reports
 
     nonisolated static func payload(kind: String, text: String? = nil, email: String? = nil, log: String? = nil, car: CarInfo? = nil,
-                                    chip: String? = nil, adapterVersion: String? = nil, port: String? = nil, secrets: [String] = [],
+                                    adapterName: String? = nil, chip: String? = nil, adapterVersion: String? = nil, port: String? = nil, secrets: [String] = [],
                                     names: [String] = []) -> ReportPayload {
         let info = Bundle.main.infoDictionary
         let os = ProcessInfo.processInfo.operatingSystemVersion
@@ -35,7 +35,7 @@ extension Engine {
             app: .init(version: info?["CFBundleShortVersionString"] as? String ?? "?", build: info?["CFBundleVersion"] as? String ?? "?",
                        macos: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)", arch: arch),
             car: car,
-            adapter: port == nil ? nil : .init(chip: chip, version: adapterVersion.map { cut($0, 60) }?.nonEmpty, link: link),
+            adapter: port == nil ? nil : .init(name: trimmed(adapterName).map { cut(redact($0, secrets: secrets, names: names), 60) }, chip: chip, version: adapterVersion.map { cut($0, 60) }?.nonEmpty, link: link),
             log: log.map { String($0.suffix(1_500_000)) })   // the server takes 2 MB at most
     }
 
@@ -46,10 +46,19 @@ extension Engine {
     /// The user's text loses the license key, the hardware ids and the computer names too: people paste FORScan's screens.
     /// `ids` and `names` come from `loggedIdentifiers()`, read off the main thread by the caller.
     func payload(kind: String, text: String? = nil, email: String? = nil, log: String? = nil, car: CarInfo? = nil,
-                 ids: [String] = [], names: [String] = []) -> ReportPayload {
-        Self.payload(kind: kind, text: text, email: email, log: log, car: car, chip: chip, adapterVersion: adapter?.version, port: port,
+                 ids: [String] = [], names: [String] = [], adapterName: String? = nil) -> ReportPayload {
+        // A problem with no adapter plugged in must say so.
+        let used = port == nil && kind == "worked" ? unplugged : nil
+        return Self.payload(kind: kind, text: text, email: email, log: log, car: car, adapterName: adapterName ?? foundAdapterName,
+                     chip: used?.chip ?? chip, adapterVersion: (used?.info ?? adapter)?.version, port: used?.port ?? port,
                      secrets: text == nil ? [] : Self.secrets(prefix.appendingPathComponent("user.reg")) + ids,
                      names: text == nil ? [] : names)
+    }
+
+    /// What the adapter calls itself: "OBDLink EX". Nil for the many that say nothing.
+    var foundAdapterName: String? {
+        let (at, info) = port == nil ? (unplugged?.port, unplugged?.info) : (port, adapter)
+        return info?.name ?? (port == nil ? nil : usbName) ?? at.flatMap(Self.adapterName)
     }
 
     /// How sending went. `offline`: the server was never reached. `busy`: too many reports in one minute.
@@ -96,7 +105,7 @@ extension Engine {
 
     /// Everything a report sends, to read before sending it.
     nonisolated static func readable(_ p: ReportPayload) -> String {
-        let adapter = p.adapter.map { [$0.link, $0.chip, $0.version].compactMap { $0 }.joined(separator: " ") }
+        let adapter = p.adapter.map { [$0.link, $0.name, $0.chip, $0.version].compactMap { $0 }.joined(separator: " ") }
         let facts = [p.email.map { "Email: \($0)" }, "Plugd \(p.app.version) (\(p.app.build)), macOS \(p.app.macos), \(p.app.arch)",
                      adapter.map { "Adapter: \($0)" }].compactMap { $0 }.joined(separator: "\n")
         return [p.text, facts, p.log].compactMap { $0 }.joined(separator: "\n\n")
@@ -110,8 +119,8 @@ extension Engine {
         for e in ["jane", "jane@gmail", "jane@gmail.", "a b@c.de", "a@b@c.de", "<a@b.co>", String(repeating: "a", count: 200) + "@b.co"] where goodEmail(e) { fails.append("goodEmail takes \(e)") }
         if startText("It failed", draft: "") != "It failed" || startText("", draft: "Mine") != "Mine" || startText("Mine", draft: "Mine too") != "Mine too"
             || startText("It failed", draft: "Mine") != "Mine\n\nIt failed" { fails.append("startText") }
-        let all = readable(payload(kind: "problem", text: "It froze", email: "a@b.co", log: "the log", chip: "FTDI", port: "/dev/cu.usbserial-120"))
-        for want in ["It froze", "a@b.co", "macOS", "usb FTDI", "the log"] where !all.contains(want) { fails.append("readable lacks \(want)") }
+        let all = readable(payload(kind: "problem", text: "It froze", email: "a@b.co", log: "the log", adapterName: "vLinker FS", chip: "FTDI", port: "/dev/cu.usbserial-120"))
+        for want in ["It froze", "a@b.co", "macOS", "usb vLinker FS FTDI", "the log"] where !all.contains(want) { fails.append("readable lacks \(want)") }
         return fails
     }
 
@@ -119,8 +128,8 @@ extension Engine {
         var fails: [String] = []
         let json = { (p: ReportPayload) in String(decoding: (try? JSONEncoder().encode(p)) ?? Data(), as: UTF8.self) }
         let worked = json(payload(kind: "worked", car: CarInfo(model: "Ford Focus", year: "2018"),
-                                  chip: "FTDI", adapterVersion: "ELM327 v1.5", port: "/dev/cu.usbserial-120"))
-        for want in [#""model":"Ford Focus""#, #""year":"2018""#, #""link":"usb""#, #""kind":"worked""#] where !worked.contains(want) {
+                                  adapterName: " OBDLink EX ", chip: "FTDI", adapterVersion: "ELM327 v1.5", port: "/dev/cu.usbserial-120"))
+        for want in [#""model":"Ford Focus""#, #""year":"2018""#, #""link":"usb""#, #""name":"OBDLink EX""#, #""kind":"worked""#] where !worked.contains(want) {
             fails.append("worked payload lacks \(want)")
         }
         for bad in [#""log""#, #""text""#, #""email""#, "1FA"] where worked.contains(bad) { fails.append("worked payload has \(bad)") }
@@ -410,13 +419,20 @@ struct ReportSheet: View {
 struct WorkedSheet: View {
     @EnvironmentObject var engine: Engine
     let car: CarInfo
+    @State private var adapter = ""
     private var name: String { car.year.map { "\(car.model) (\($0))" } ?? car.model }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Did it work?").headline()
             Text("Did FORScan connect to your \(name)?")
-            Text("Yes sends only the car's model and year, your adapter type and Plugd's version. It helps make Plugd work with more cars")
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Which adapter is it? (optional)").font(.ui(12)).foregroundStyle(Theme.soft).accessibilityHidden(true)
+                TextField("OBDLink EX", text: $adapter).field().accessibilityLabel("Which adapter is it? (optional)")
+            }
+            .padding(.vertical, 6)
+            .onAppear { adapter = engine.foundAdapterName ?? "" }
+            Text("Yes sends only the car's model and year, your adapter and Plugd's version. It helps make Plugd work with more cars")
                 .font(.ui(12)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Don't Ask Again") { answer(nil) }
@@ -434,7 +450,7 @@ struct WorkedSheet: View {
         UserDefaults.standard.set(true, forKey: "askedWorked")
         switch yes {
         case true?:
-            let p = engine.payload(kind: "worked", car: car)
+            let p = engine.payload(kind: "worked", car: car, adapterName: adapter)
             engine.prompt = nil
             engine.starNote = .ask
             Task { _ = await engine.send(p) }   // a failure here is not worth bothering the user about
