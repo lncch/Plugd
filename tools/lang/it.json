@@ -840,5 +840,15 @@
 "Set Up FORScan": "Configura FORScan",
 "Not now, only read engine codes": "Non ora, leggi solo i codici motore",
 "The car still remembers": "L’auto li ricorda ancora",
-"Clearing does not remove these. They go by themselves when the car sees the fault is gone, after a few days of driving. An inspection can fail until then": "Cancellarli non li rimuove. Scompaiono da soli quando l’auto rileva che il guasto non c’è più, dopo qualche giorno di guida. Fino ad allora, la revisione può non essere superata"
+"Clearing does not remove these. They go by themselves when the car sees the fault is gone, after a few days of driving. An inspection can fail until then": "Cancellarli non li rimuove. Scompaiono da soli quando l’auto rileva che il guasto non c’è più, dopo qualche giorno di guida. Fino ad allora, la revisione può non essere superata",
+"Try FORScan without Rosetta": "Prova FORScan senza Rosetta",
+"A new way to run FORScan, still a test. Your current FORScan and its license stay as they are": "Un nuovo modo di usare FORScan, ancora in prova. Il tuo FORScan attuale e la sua licenza restano come sono",
+"Try FORScan without Rosetta?": "Provare FORScan senza Rosetta?",
+"Apple is ending Rosetta after macOS 27, so Plugd will need this. It is a separate copy of FORScan and needs about 2 GB of free space. Your Extended License stays in your current FORScan and does not work in this copy. Use this copy to read your car, and don't change car settings with it yet. You can switch back at any time": "Apple abbandona Rosetta dopo macOS 27, quindi Plugd ne avrà bisogno. È una copia separata di FORScan e richiede circa 2 GB liberi. La tua licenza Extended resta nel tuo FORScan attuale e non funziona in questa copia. Usa questa copia per leggere la tua auto e per ora non cambiare le impostazioni dell’auto con questa. Puoi tornare indietro in qualsiasi momento",
+"Try It": "Prova",
+"Set up FORScan without Rosetta": "Configura FORScan senza Rosetta",
+"This is a separate copy, and your current FORScan stays as it is. It takes about 2 minutes and downloads 190 MB. You only read and accept FORScan's license": "È una copia separata e il tuo FORScan attuale resta com’è. Richiede circa 2 minuti e scarica 190 MB. Devi solo leggere e accettare la licenza di FORScan",
+"Lets your Mac run FORScan (130 MB download)": "Permette al Mac di eseguire FORScan (130 MB da scaricare)",
+"Use Rosetta Again": "Torna a Rosetta",
+"Yes sends only the car's model and year, your adapter, Plugd's version and that FORScan ran without Rosetta. It shows if everyone can switch": "Sì invia solo il modello e l’anno dell’auto, il tuo adattatore, la versione di Plugd e il fatto che FORScan ha funzionato senza Rosetta. Così si capisce se tutti possono passare"
 }

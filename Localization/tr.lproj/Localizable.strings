@@ -596,6 +596,16 @@
 "Wi-Fi adapter address" = "Wi-Fi adaptör adresi";
 "That is not an address. It looks like 192.168.0.10:35000" = "Bu bir adres değil. Şuna benzer: 192.168.0.10:35000";
 "Join the adapter's Wi-Fi network first. Most adapters use 192.168.0.10:35000. In FORScan, set the connection type to WiFi yourself" = "Önce adaptörün Wi-Fi ağına bağlan. Çoğu adaptör 192.168.0.10:35000 kullanır. FORScan'da bağlantı türünü WiFi olarak kendin ayarla";
+"Try FORScan without Rosetta" = "FORScan'ı Rosetta olmadan dene";
+"A new way to run FORScan, still a test. Your current FORScan and its license stay as they are" = "FORScan'ı çalıştırmanın yeni bir yolu, henüz deneme aşamasında. Şu anki FORScan ve lisansı olduğu gibi kalır";
+"Try FORScan without Rosetta?" = "FORScan Rosetta olmadan denensin mi?";
+"Apple is ending Rosetta after macOS 27, so Plugd will need this. It is a separate copy of FORScan and needs about 2 GB of free space. Your Extended License stays in your current FORScan and does not work in this copy. Use this copy to read your car, and don't change car settings with it yet. You can switch back at any time" = "Apple, macOS 27'den sonra Rosetta'yı bırakıyor, bu yüzden Plugd'ın buna ihtiyacı olacak. Bu, FORScan'ın ayrı bir kopyasıdır ve yaklaşık 2 GB boş alan ister. Extended lisansın şu anki FORScan'da kalır ve bu kopyada çalışmaz. Bu kopyayı aracını okumak için kullan, şimdilik onunla araç ayarlarını değiştirme. İstediğin zaman geri dönebilirsin";
+"Try It" = "Dene";
+"Set up FORScan without Rosetta" = "FORScan'ı Rosetta olmadan kur";
+"This is a separate copy, and your current FORScan stays as it is. It takes about 2 minutes and downloads 190 MB. You only read and accept FORScan's license" = "Bu ayrı bir kopyadır, şu anki FORScan olduğu gibi kalır. Yaklaşık 2 dakika sürer ve 190 MB indirir. Yalnızca FORScan lisansını okuyup kabul edersin";
+"Lets your Mac run FORScan (130 MB download)" = "Mac'inin FORScan'ı çalıştırmasını sağlar (130 MB indirme)";
+"Use Rosetta Again" = "Yeniden Rosetta kullan";
+"Yes sends only the car's model and year, your adapter, Plugd's version and that FORScan ran without Rosetta. It shows if everyone can switch" = "Evet dersen yalnızca aracın modeli ve yılı, adaptörün, Plugd sürümü ve FORScan'ın Rosetta olmadan çalıştığı gönderilir. Bu, herkesin geçip geçemeyeceğini gösterir";
 "Remove Wine and FORScan" = "Wine ve FORScan'ı kaldır";
 "Frees about 1 GB. Your files and backups stay" = "Yaklaşık 1 GB yer açar. Dosyaların ve yedeklerin kalır";
 "Remove…" = "Kaldır…";

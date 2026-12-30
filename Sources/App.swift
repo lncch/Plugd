@@ -504,6 +504,7 @@ struct ContentView: View {
         .themed()
         .background(WindowSetup())
         .onReceive(NotificationCenter.default.publisher(for: .showSettings)) { _ in page = .settings }
+        .onChange(of: engine.native) { _ in if !engine.usable { page = .home } }   // Set Up is there
         // Wine warms up once the window is showing a set-up Plugd, and stops with Plugd.
         .task(id: engine.ready) { engine.warmWine() }
         .onChange(of: page) { new in
@@ -1246,9 +1247,9 @@ struct SetupPanel: View {
     }
 
     private var stops: [Connection.Stop] {
-        var all = [stop("Wine", "Lets your Mac run FORScan (190 MB download)", engine.wine), stop("FORScan", "Downloaded from forscan.org", engine.forscan)]
+        var all = [stop("Wine", engine.native ? "Lets your Mac run FORScan (130 MB download)" : "Lets your Mac run FORScan (190 MB download)", engine.wine), stop("FORScan", "Downloaded from forscan.org", engine.forscan)]
         #if arch(arm64)  // Intel Macs run Wine directly; Rosetta is only for Apple Silicon.
-        all.insert(stop("Rosetta", "A free tool from Apple that FORScan needs on this Mac", engine.rosetta), at: 0)
+        if !engine.native { all.insert(stop("Rosetta", "A free tool from Apple that FORScan needs on this Mac", engine.rosetta), at: 0) }
         #endif
         return all
     }
@@ -1265,8 +1266,9 @@ struct SetupPanel: View {
     private func steps(_ failure: String?) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Set up FORScan on this Mac").headline(page: true)
-                Text("Plugd does this for you, once. It takes about 2 minutes and downloads 230 MB. You only read and accept FORScan's license. Your Mac may ask for its password; that is normal")
+                Text(engine.native ? "Set up FORScan without Rosetta" : "Set up FORScan on this Mac").headline(page: true)
+                Text(engine.native ? "This is a separate copy, and your current FORScan stays as it is. It takes about 2 minutes and downloads 190 MB. You only read and accept FORScan's license"
+                     : "Plugd does this for you, once. It takes about 2 minutes and downloads 230 MB. You only read and accept FORScan's license. Your Mac may ask for its password; that is normal")
                     .foregroundStyle(Theme.soft)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1295,7 +1297,9 @@ struct SetupPanel: View {
             }
             .buttonStyle(BrandButtonStyle(large: true))
             .disabled(engine.busy)
-            if !engine.busy {
+            if !engine.busy, engine.native {
+                Button("Use Rosetta Again") { Task { await engine.useNative(false) } }.buttonStyle(TextButtonStyle())
+            } else if !engine.busy {
                 Button("Not now, only read engine codes") { withAnimation(.plugd) { engine.withoutForscan = true } }.buttonStyle(TextButtonStyle())
             }
         }

@@ -850,5 +850,15 @@
 "Set Up FORScan": "Настроить FORScan",
 "Not now, only read engine codes": "Не сейчас, только читать коды двигателя",
 "The car still remembers": "Машина всё ещё помнит",
-"Clearing does not remove these. They go by themselves when the car sees the fault is gone, after a few days of driving. An inspection can fail until then": "Стирание не удаляет их. Они исчезнут сами, когда машина после нескольких дней езды поймёт, что неисправность устранена. До этого техосмотр могут не пройти"
+"Clearing does not remove these. They go by themselves when the car sees the fault is gone, after a few days of driving. An inspection can fail until then": "Стирание не удаляет их. Они исчезнут сами, когда машина после нескольких дней езды поймёт, что неисправность устранена. До этого техосмотр могут не пройти",
+"Try FORScan without Rosetta": "Попробовать FORScan без Rosetta",
+"A new way to run FORScan, still a test. Your current FORScan and its license stay as they are": "Новый способ запускать FORScan, пока в тестовом режиме. Ваш текущий FORScan и его лицензия останутся как есть",
+"Try FORScan without Rosetta?": "Попробовать FORScan без Rosetta?",
+"Apple is ending Rosetta after macOS 27, so Plugd will need this. It is a separate copy of FORScan and needs about 2 GB of free space. Your Extended License stays in your current FORScan and does not work in this copy. Use this copy to read your car, and don't change car settings with it yet. You can switch back at any time": "Apple прекращает поддержку Rosetta после macOS 27, поэтому Plugd это понадобится. Это отдельная копия FORScan, ей нужно около 2 ГБ свободного места. Ваша лицензия Extended остаётся в текущем FORScan и не работает в этой копии. Используйте эту копию для чтения данных машины и пока не меняйте с её помощью настройки машины. Вернуться можно в любой момент",
+"Try It": "Попробовать",
+"Set up FORScan without Rosetta": "Настройка FORScan без Rosetta",
+"This is a separate copy, and your current FORScan stays as it is. It takes about 2 minutes and downloads 190 MB. You only read and accept FORScan's license": "Это отдельная копия, а ваш текущий FORScan останется как есть. Это займёт около 2 минут, скачается 190 МБ. Вам нужно только прочитать и принять лицензию FORScan",
+"Lets your Mac run FORScan (130 MB download)": "Позволяет запускать FORScan на Mac (загрузка 130 МБ)",
+"Use Rosetta Again": "Вернуться к Rosetta",
+"Yes sends only the car's model and year, your adapter, Plugd's version and that FORScan ran without Rosetta. It shows if everyone can switch": "При ответе «Да» отправятся только модель и год машины, ваш адаптер, версия Plugd и то, что FORScan работал без Rosetta. Так станет понятно, могут ли перейти все"
 }

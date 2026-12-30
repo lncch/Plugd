@@ -596,6 +596,16 @@
 "Wi-Fi adapter address" = "Dirección del adaptador Wi-Fi";
 "That is not an address. It looks like 192.168.0.10:35000" = "Eso no es una dirección. Tiene esta forma: 192.168.0.10:35000";
 "Join the adapter's Wi-Fi network first. Most adapters use 192.168.0.10:35000. In FORScan, set the connection type to WiFi yourself" = "Únete primero a la red Wi-Fi del adaptador. La mayoría usa 192.168.0.10:35000. En FORScan, pon tú el tipo de conexión en «WiFi»";
+"Try FORScan without Rosetta" = "Probar FORScan sin Rosetta";
+"A new way to run FORScan, still a test. Your current FORScan and its license stay as they are" = "Una forma nueva de usar FORScan, todavía en prueba. Tu FORScan actual y su licencia se quedan como están";
+"Try FORScan without Rosetta?" = "¿Probar FORScan sin Rosetta?";
+"Apple is ending Rosetta after macOS 27, so Plugd will need this. It is a separate copy of FORScan and needs about 2 GB of free space. Your Extended License stays in your current FORScan and does not work in this copy. Use this copy to read your car, and don't change car settings with it yet. You can switch back at any time" = "Apple dejará Rosetta después de macOS 27, así que Plugd va a necesitar esto. Es una copia aparte de FORScan y necesita unos 2 GB libres. Tu licencia Extended se queda en tu FORScan actual y no funciona en esta copia. Usa esta copia para leer tu coche y no cambies todavía ajustes del coche con ella. Puedes volver cuando quieras";
+"Try It" = "Probar";
+"Set up FORScan without Rosetta" = "Configurar FORScan sin Rosetta";
+"This is a separate copy, and your current FORScan stays as it is. It takes about 2 minutes and downloads 190 MB. You only read and accept FORScan's license" = "Es una copia aparte y tu FORScan actual se queda como está. Tarda unos 2 minutos y descarga 190 MB. Solo tienes que leer y aceptar la licencia de FORScan";
+"Lets your Mac run FORScan (130 MB download)" = "Permite que tu Mac ejecute FORScan (descarga de 130 MB)";
+"Use Rosetta Again" = "Volver a usar Rosetta";
+"Yes sends only the car's model and year, your adapter, Plugd's version and that FORScan ran without Rosetta. It shows if everyone can switch" = "Sí envía solo el modelo y el año del coche, tu adaptador, la versión de Plugd y que FORScan funcionó sin Rosetta. Así se ve si todos pueden cambiar";
 "Remove Wine and FORScan" = "Quitar Wine y FORScan";
 "Frees about 1 GB. Your files and backups stay" = "Libera alrededor de 1 GB. Tus archivos y copias se quedan";
 "Remove…" = "Quitar…";

@@ -451,7 +451,7 @@ extension Engine {
 
     func readInstalledVersion() {
         guard forscan == .done else { installedVersion = nil; return }
-        if let v = try? String(contentsOf: base.appendingPathComponent("forscan-version.txt"), encoding: .utf8) {
+        if let v = try? String(contentsOf: home.appendingPathComponent("forscan-version.txt"), encoding: .utf8) {
             installedVersion = v.trimmingCharacters(in: .whitespacesAndNewlines)
             return
         }
@@ -511,7 +511,7 @@ extension Engine {
     nonisolated static func remindCompare(backups: Int, on: Bool, found: Bool, asking: Bool) -> Bool { backups > 0 && on && !found && !asking }
 
     func remindToCompare() {
-        let asking = Settings.on("askWorked") && !UserDefaults.standard.bool(forKey: "askedWorked")
+        let asking = Settings.on("askWorked") && !UserDefaults.standard.bool(forKey: askedWorkedKey)
         guard let start = forscanLogStart, let url = forscanLog() else { return }
         Task {
             guard await Task.detached(operation: { Self.sessionCar(url, from: start) }).value != nil, !running,
@@ -658,7 +658,7 @@ extension Engine {
         let info = Bundle.main.infoDictionary
         let head = """
         Plugd \(info?["CFBundleShortVersionString"] ?? "?") (\(info?["CFBundleVersion"] ?? "?")) · macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
-        Rosetta \(rosetta == .done ? "yes" : "no") · Wine \(wine == .done ? "yes" : "no") · FORScan \(installedVersion ?? "not installed")
+        Rosetta \(native ? "not used" : rosetta == .done ? "yes" : "no") · Wine \(wine == .done ? "yes" : "no") · FORScan \(installedVersion ?? "not installed")
         Adapter: \(port ?? "none") \(driverMissing.map { "(no driver for \($0))" } ?? "")\(chip ?? "") \(adapter?.version ?? "") \(adapter?.volts ?? "")
         Other ports: \(otherPorts.count) · COM1: \(mappedPort ?? "none")
         License: \(license?.expires == nil ? "standard" : "extended")

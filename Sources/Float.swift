@@ -276,7 +276,7 @@ struct OpensList: View {
 
 /// Asks before something that can't simply be undone. Return does nothing here: it takes a click.
 private struct Warning: View {
-    let title: LocalizedStringKey, message: String, action: LocalizedStringKey
+    let title: LocalizedStringKey, message: String, action: LocalizedStringKey, destroys: Bool
     let run: () -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -293,7 +293,7 @@ private struct Warning: View {
             HStack(spacing: 8) {
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(action, role: .destructive) { dismiss(); run() }.buttonStyle(BrandButtonStyle())
+                Button(action, role: destroys ? .destructive : nil) { dismiss(); run() }.buttonStyle(BrandButtonStyle())
             }
             .padding(.top, 24)
         }
@@ -302,8 +302,8 @@ private struct Warning: View {
 }
 
 extension View {
-    func warning(_ title: LocalizedStringKey, isPresented: Binding<Bool>, message: String, action: LocalizedStringKey, run: @escaping () -> Void) -> some View {
-        sheet(isPresented: isPresented) { Warning(title: title, message: message, action: action, run: run).themed(sheet: true) }
+    func warning(_ title: LocalizedStringKey, isPresented: Binding<Bool>, message: String, action: LocalizedStringKey, destroys: Bool = true, run: @escaping () -> Void) -> some View {
+        sheet(isPresented: isPresented) { Warning(title: title, message: message, action: action, destroys: destroys, run: run).themed(sheet: true) }
     }
 
     /// The look of every field to type in. `lines` is for a text of more than one line.

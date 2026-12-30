@@ -596,6 +596,16 @@
 "Wi-Fi adapter address" = "Adres Wi-Fi-adapter";
 "That is not an address. It looks like 192.168.0.10:35000" = "Dat is geen adres. Het ziet eruit als 192.168.0.10:35000";
 "Join the adapter's Wi-Fi network first. Most adapters use 192.168.0.10:35000. In FORScan, set the connection type to WiFi yourself" = "Maak eerst verbinding met het Wi-Fi-netwerk van de adapter. De meeste adapters gebruiken 192.168.0.10:35000. Stel in FORScan zelf het verbindingstype in op WiFi";
+"Try FORScan without Rosetta" = "Probeer FORScan zonder Rosetta";
+"A new way to run FORScan, still a test. Your current FORScan and its license stay as they are" = "Een nieuwe manier om FORScan te openen, nog een test. Je huidige FORScan en de licentie blijven zoals ze zijn";
+"Try FORScan without Rosetta?" = "FORScan zonder Rosetta proberen?";
+"Apple is ending Rosetta after macOS 27, so Plugd will need this. It is a separate copy of FORScan and needs about 2 GB of free space. Your Extended License stays in your current FORScan and does not work in this copy. Use this copy to read your car, and don't change car settings with it yet. You can switch back at any time" = "Apple stopt met Rosetta na macOS 27, dus Plugd heeft dit straks nodig. Het is een aparte kopie van FORScan en heeft ongeveer 2 GB vrije ruimte nodig. Je Extended-licentie blijft in je huidige FORScan en werkt niet in deze kopie. Gebruik deze kopie om je auto uit te lezen en wijzig er nog geen instellingen van de auto mee. Je kunt altijd terug";
+"Try It" = "Probeer het";
+"Set up FORScan without Rosetta" = "FORScan zonder Rosetta instellen";
+"This is a separate copy, and your current FORScan stays as it is. It takes about 2 minutes and downloads 190 MB. You only read and accept FORScan's license" = "Dit is een aparte kopie en je huidige FORScan blijft zoals het is. Het duurt ongeveer 2 minuten en downloadt 190 MB. Je hoeft alleen de licentie van FORScan te lezen en te accepteren";
+"Lets your Mac run FORScan (130 MB download)" = "Hiermee werkt FORScan op je Mac (download van 130 MB)";
+"Use Rosetta Again" = "Weer Rosetta gebruiken";
+"Yes sends only the car's model and year, your adapter, Plugd's version and that FORScan ran without Rosetta. It shows if everyone can switch" = "Ja stuurt alleen het model en bouwjaar van de auto, je adapter, de versie van Plugd en dat FORScan zonder Rosetta werkte. Zo is te zien of iedereen kan overstappen";
 "Remove Wine and FORScan" = "Wine en FORScan verwijderen";
 "Frees about 1 GB. Your files and backups stay" = "Maakt ongeveer 1 GB vrij. Je bestanden en back-ups blijven staan";
 "Remove…" = "Verwijderen…";

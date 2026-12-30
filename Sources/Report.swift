@@ -20,7 +20,7 @@ extension Engine {
 
     nonisolated static func payload(kind: String, text: String? = nil, email: String? = nil, log: String? = nil, car: CarInfo? = nil,
                                     adapterName: String? = nil, chip: String? = nil, adapterVersion: String? = nil, port: String? = nil, secrets: [String] = [],
-                                    names: [String] = []) -> ReportPayload {
+                                    names: [String] = [], native: Bool = false) -> ReportPayload {
         let info = Bundle.main.infoDictionary
         let os = ProcessInfo.processInfo.operatingSystemVersion
         #if arch(arm64)
@@ -32,7 +32,8 @@ extension Engine {
         let trimmed = { (s: String?) in s?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty }
         return ReportPayload(
             kind: kind, text: trimmed(text).map { cut(redact($0, secrets: secrets, names: names), 5000) }, email: trimmed(email),
-            app: .init(version: info?["CFBundleShortVersionString"] as? String ?? "?", build: info?["CFBundleVersion"] as? String ?? "?",
+            app: .init(version: info?["CFBundleShortVersionString"] as? String ?? "?", build: (info?["CFBundleVersion"] as? String ?? "?") + (native ? " no Rosetta" : ""),   // the server takes 20 characters
+                      
                        macos: "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)", arch: arch),
             car: car,
             adapter: port == nil ? nil : .init(name: trimmed(adapterName).map { cut(redact($0, secrets: secrets, names: names), 60) }, chip: chip, version: adapterVersion.map { cut($0, 60) }?.nonEmpty, link: link),
@@ -52,7 +53,7 @@ extension Engine {
         return Self.payload(kind: kind, text: text, email: email, log: log, car: car, adapterName: adapterName ?? foundAdapterName,
                      chip: used?.chip ?? chip, adapterVersion: (used?.info ?? adapter)?.version, port: used?.port ?? port,
                      secrets: text == nil ? [] : Self.secrets(prefix.appendingPathComponent("user.reg")) + ids,
-                     names: text == nil ? [] : names)
+                     names: text == nil ? [] : names, native: native)
     }
 
     /// What the adapter calls itself: "OBDLink EX". Nil for the many that say nothing.
@@ -132,6 +133,8 @@ extension Engine {
         for want in [#""model":"Ford Focus""#, #""year":"2018""#, #""link":"usb""#, #""name":"OBDLink EX""#, #""kind":"worked""#] where !worked.contains(want) {
             fails.append("worked payload lacks \(want)")
         }
+        let tried = json(payload(kind: "worked", native: true))
+        if !tried.contains(" no Rosetta\"") || worked.contains("no Rosetta") { fails.append("payload does not say which setup it was") }
         for bad in [#""log""#, #""text""#, #""email""#, "1FA"] where worked.contains(bad) { fails.append("worked payload has \(bad)") }
         let problem = json(payload(kind: "problem", text: "  It froze  ", email: " ", port: "tcp:192.168.0.10:35000"))
         if !problem.contains(#""text":"It froze""#) || problem.contains(#""email""#) || !problem.contains(#""link":"wifi""#) {
@@ -175,12 +178,15 @@ enum Prompt: Identifiable {
 }
 
 extension Engine {
+    /// Asked once for each of the two setups, so someone who said yes before is asked again without Rosetta.
+    var askedWorkedKey: String { native ? "askedWorkedNoRosetta" : "askedWorked" }
+
     /// After FORScan closes: if this session's part of FORScan's log shows a car, ask once whether it worked.
     func askIfItWorked() {
         guard let start = forscanLogStart else { return }
         forscanLogStart = nil
         switch prompt { case .report, .whichCar, .change: return; default: break }   // never replace a report being written, or the question which car it was
-        guard Settings.on("askWorked"), !UserDefaults.standard.bool(forKey: "askedWorked"),
+        guard Settings.on("askWorked"), !UserDefaults.standard.bool(forKey: askedWorkedKey),
               let url = forscanLog() else { return }
         Task {
             guard let car = await Task.detached(operation: { Self.sessionCar(url, from: start) }).value else { return }
@@ -221,7 +227,7 @@ extension Engine {
     /// Plugd's own Set Up steps, as the Set Up panel shows them.
     var setupSteps: [(name: String, state: StepState)] {
         #if arch(arm64)
-        return [("Rosetta", rosetta), ("Wine", wine), ("FORScan", forscan)]
+        return (native ? [] : [("Rosetta", rosetta)]) + [("Wine", wine), ("FORScan", forscan)]
         #else
         return [("Wine", wine), ("FORScan", forscan)]
         #endif
@@ -432,7 +438,8 @@ struct WorkedSheet: View {
             }
             .padding(.vertical, 6)
             .onAppear { adapter = engine.foundAdapterName ?? "" }
-            Text("Yes sends only the car's model and year, your adapter and Plugd's version. It helps make Plugd work with more cars")
+            Text(engine.native ? "Yes sends only the car's model and year, your adapter, Plugd's version and that FORScan ran without Rosetta. It shows if everyone can switch"
+                 : "Yes sends only the car's model and year, your adapter and Plugd's version. It helps make Plugd work with more cars")
                 .font(.ui(12)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Don't Ask Again") { answer(nil) }
@@ -447,7 +454,7 @@ struct WorkedSheet: View {
     }
 
     private func answer(_ yes: Bool?) {
-        UserDefaults.standard.set(true, forKey: "askedWorked")
+        UserDefaults.standard.set(true, forKey: engine.askedWorkedKey)
         switch yes {
         case true?:
             let p = engine.payload(kind: "worked", car: car, adapterName: adapter)

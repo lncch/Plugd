@@ -76,6 +76,7 @@ enum Settings {
 struct SettingsPage: View {
     @EnvironmentObject var engine: Engine
     @State private var confirmRemove = false
+    @State private var confirmNative = false
     @State private var showLog = false
     @AppStorage("showMenuBar") private var showMenuBar = true
     @AppStorage("showDock") private var showDock = true
@@ -134,6 +135,14 @@ struct SettingsPage: View {
                 row("checkmark.bubble", "Ask if FORScan worked", "Asks once. Nothing is sent unless you answer Yes", isOn: $askWorked)
                 row("arrow.clockwise", "Check for updates", "Looks at forscan.org and GitHub when Plugd starts", isOn: $checkUpdates)
             }
+            if Engine.canSkipRosetta {
+                group("FORScan") {
+                    row("cpu", "Try FORScan without Rosetta", "A new way to run FORScan, still a test. Your current FORScan and its license stay as they are", isOn: Binding(
+                        get: { engine.native },
+                        set: { on in if on { confirmNative = true } else { Task { await engine.useNative(false) } } }))
+                        .disabled(engine.busy || engine.serialBusy && engine.liveTask == nil || engine.running)
+                }
+            }
             group("Storage") {
                 row("trash", "Remove Wine and FORScan", "Frees about 1 GB. Your files and backups stay") {
                     Button("Remove…") { confirmRemove = true }
@@ -169,6 +178,7 @@ struct SettingsPage: View {
             }
         }
         .warning("Move Wine and FORScan to the Trash?", isPresented: $confirmRemove, message: "FORScan's license, settings and saved car profiles go with it. Your files and backups in Documents/Plugd stay. Setting up again can need a new license key from forscan.org. To undo, put the Plugd folder back from the Trash", action: "Move to Trash") { Task { await engine.removeSetup() } }
+        .warning("Try FORScan without Rosetta?", isPresented: $confirmNative, message: "Apple is ending Rosetta after macOS 27, so Plugd will need this. It is a separate copy of FORScan and needs about 2 GB of free space. Your Extended License stays in your current FORScan and does not work in this copy. Use this copy to read your car, and don't change car settings with it yet. You can switch back at any time", action: "Try It", destroys: false) { Task { await engine.useNative(true) } }
         .onChange(of: showMenuBar) { on in
             if !on { showDock = true }
             Settings.applyDock()

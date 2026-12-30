@@ -26,11 +26,24 @@ final class Engine: ObservableObject {
     /// SHA-256 that GitHub publishes for that file; a download that doesn't match is never unpacked.
     nonisolated static let wineSHA256 = "b63704b91af269bc026a87f12bd297c4a50caaf570c322e600b6621ef918f127"
 
+    /// Wine for Apple Silicon that needs no Rosetta (Mach9, macOS 27 or later). FORScan's license key belongs to one Wine build,
+    /// so another version here can cost people their key.
+    static let nativeURL = URL(string: "https://github.com/athei/mach9/releases/download/v0.7.0/wine-v0.7.0-macos-arm64.tar.xz")!
+    static let nativeRelease = URL(string: "https://api.github.com/repos/athei/mach9/releases/tags/v0.7.0")!
+    nonisolated static let nativeSHA256 = "b161147e6e01605fc6245657f7b8875d249e3a03c0676191186a72c6a51a5fe9"
+    nonisolated static var canSkipRosetta: Bool {
+        #if arch(arm64)
+        return ProcessInfo.processInfo.isOperatingSystemAtLeast(.init(majorVersion: 27, minorVersion: 0, patchVersion: 0))
+        #else
+        return false
+        #endif
+    }
+
     /// The download link of the release file whose GitHub digest is our pinned SHA-256, whatever it's called now.
-    nonisolated static func wineAsset(inRelease json: Data) -> URL? {
+    nonisolated static func wineAsset(inRelease json: Data, sha: String = wineSHA256) -> URL? {
         struct Release: Decodable { struct Asset: Decodable { let digest: String?; let browser_download_url: URL }; let assets: [Asset] }
         return (try? JSONDecoder().decode(Release.self, from: json))?.assets
-            .first { $0.digest == "sha256:" + wineSHA256 }?.browser_download_url
+            .first { $0.digest == "sha256:" + sha }?.browser_download_url
     }
 
     nonisolated static func wineAssetSelfTest() -> [String] {
@@ -41,6 +54,7 @@ final class Engine: ObservableObject {
         """
         var fails: [String] = []
         if wineAsset(inRelease: Data(json.utf8))?.absoluteString != "https://x/staging" { fails.append("wineAsset by digest") }
+        if wineAsset(inRelease: Data(json.utf8), sha: nativeSHA256) != nil { fails.append("wineAsset takes the other Wine") }
         if wineAsset(inRelease: Data(#"{"assets":[]}"#.utf8)) != nil { fails.append("wineAsset with no match") }
         if wineAsset(inRelease: Data("not json".utf8)) != nil { fails.append("wineAsset bad json") }
         return fails
@@ -52,9 +66,12 @@ final class Engine: ObservableObject {
     nonisolated static let bluetoothWords = ["obd", "elm327", "vlink", "vgate", "veepeak", "konnwei", "viecar", "bafx"]
 
     let base: URL
-    var wineApp: URL { base.appendingPathComponent("wine/Wine Staging.app") }
-    var wineBin: URL { wineApp.appendingPathComponent("Contents/Resources/wine/bin") }
-    var prefix: URL { base.appendingPathComponent("prefix") }
+    /// FORScan runs without Rosetta: its own Wine and its own Windows folder, so the usual setup and its license stay untouched.
+    @Published private(set) var native = Engine.canSkipRosetta && UserDefaults.standard.bool(forKey: "withoutRosetta")
+    var home: URL { native ? base.appendingPathComponent("without-rosetta") : base }
+    var wineApp: URL { home.appendingPathComponent(native ? "wine/wine" : "wine/Wine Staging.app") }
+    var wineBin: URL { wineApp.appendingPathComponent(native ? "bin" : "Contents/Resources/wine/bin") }
+    var prefix: URL { home.appendingPathComponent("prefix") }
     var driveC: URL { prefix.appendingPathComponent("drive_c") }
     var forscanDir: URL { driveC.appendingPathComponent("Program Files (x86)/FORScan") }
     var forscanExe: URL { forscanDir.appendingPathComponent("FORScan.exe") }
@@ -184,7 +201,7 @@ final class Engine: ObservableObject {
     private var timer: Timer?
     private var sleepLock: NSObjectProtocol?
 
-    var ready: Bool { rosetta == .done && wine == .done && forscan == .done }
+    var ready: Bool { (native || rosetta == .done) && wine == .done && forscan == .done }
     /// Engine codes and live readings need only the adapter, so someone can go on without FORScan.
     @Published var withoutForscan = UserDefaults.standard.bool(forKey: "withoutForscan") {
         didSet { UserDefaults.standard.set(withoutForscan, forKey: "withoutForscan") }
@@ -216,14 +233,12 @@ final class Engine: ObservableObject {
             try? FileManager.default.moveItem(at: logNow, to: logBefore)
         }
         // FORScan is installed, so Rosetta was there: show the window now and check it right after.
-        if window, FileManager.default.fileExists(atPath: forscanExe.path) {
+        if window, !native, FileManager.default.fileExists(atPath: forscanExe.path) {
             rosetta = .done
             Task { if !(await Task.detached { Self.rosettaInstalled() }.value) { rosetta = .waiting } }
         }
         refreshSteps()
-        // COM1 stays in the registry between launches; re-mapping it costs a full Wine start.
-        let system = try? String(contentsOf: prefix.appendingPathComponent("system.reg"), encoding: .utf8)
-        mappedPort = system.flatMap { Self.forscanRegistry($0, key: #"Software\\Wine\\Ports"#)["COM1"] }
+        readMappedPort()
         readLicense()
         readInstalledVersion()
         poll()   // not in the background: nothing may touch Wine before Plugd knows whether FORScan is open
@@ -232,6 +247,37 @@ final class Engine: ObservableObject {
             Task { @MainActor in self?.pollInBackground() }
         }
         checkConnected()
+    }
+
+    /// COM1 stays in the registry between launches; re-mapping it costs a full Wine start.
+    private func readMappedPort() {
+        let system = try? String(contentsOf: prefix.appendingPathComponent("system.reg"), encoding: .utf8)
+        mappedPort = system.flatMap { Self.forscanRegistry($0, key: #"Software\\Wine\\Ports"#)["COM1"] }
+    }
+
+    /// Switches between the two setups. Nothing is deleted, so switching back finds everything as it was.
+    func useNative(_ on: Bool) async {
+        guard on != native, !busy, !running else { return }
+        busy = true
+        await stopLive()
+        await warmTask?.value
+        if FileManager.default.fileExists(atPath: driveC.path) { _ = await wineRun("wineserver", ["-k"], timeout: 10) }
+        warmed = false
+        await stopRelay()
+        native = on
+        UserDefaults.standard.set(on, forKey: "withoutRosetta")
+        forscanLogStart = nil
+        reinstalled = false
+        carLogRead = 0; logSizeChecked = nil   // each setup has its own FORScan log
+        wine = .waiting; forscan = .waiting   // a red "failed" belongs to the other setup
+        refreshSteps()
+        readMappedPort()
+        readLicense()
+        readInstalledVersion()
+        if on, !ready { withoutForscan = false }   // shows Set Up
+        say(on ? "Switched to FORScan without Rosetta" : "Switched to FORScan with Rosetta")
+        busy = false
+        warmWine()
     }
 
     // MARK: - State
@@ -245,7 +291,7 @@ final class Engine: ObservableObject {
             return .waiting
         }
         // Asking about Rosetta starts a program (70 ms), so a yes is kept while Plugd runs.
-        if rosetta != .done { rosetta = state(rosetta, Self.rosettaInstalled()) }
+        if !native, rosetta != .done { rosetta = state(rosetta, Self.rosettaInstalled()) }
         wine = state(wine, fm.fileExists(atPath: wineBin.appendingPathComponent("wine").path) && fm.fileExists(atPath: driveC.path))
         forscan = state(forscan, fm.fileExists(atPath: forscanExe.path))
     }
@@ -524,7 +570,7 @@ final class Engine: ObservableObject {
         busy = true
         defer { busy = false; refreshSteps(); readInstalledVersion(); readLicense() }
         do {
-            if rosetta != .done { try await installRosetta() }
+            if !native, rosetta != .done { try await installRosetta() }
             if wine != .done { try await installWine() }
             if forscan != .done { try await installForscan() }
         } catch {
@@ -559,14 +605,15 @@ final class Engine: ObservableObject {
     private func installWine() async throws {
         let fm = FileManager.default
         try fm.createDirectory(at: downloads, withIntermediateDirectories: true)
-        let tarball = downloads.appendingPathComponent("wine.tar.xz")
+        let (url, release, sha) = native ? (Self.nativeURL, Self.nativeRelease, Self.nativeSHA256) : (Self.wineURL, Self.wineRelease, Self.wineSHA256)
+        let tarball = downloads.appendingPathComponent(native ? "wine-without-rosetta.tar.xz" : "wine.tar.xz")
         if !fm.fileExists(atPath: wineBin.appendingPathComponent("wine").path) {
             do {
-                try await download(Self.wineURL, to: tarball, label: "Downloading Wine") { self.wine = .running($0) }
+                try await download(url, to: tarball, label: "Downloading Wine") { self.wine = .running($0) }
             } catch {
                 // The file may have been renamed again; the SHA-256 check below still guards whatever comes back.
-                guard let json = await Self.fetchOnce(Self.wineRelease),
-                      let moved = Self.wineAsset(inRelease: json), moved != Self.wineURL else { wine = .failed("Download failed"); throw error }
+                guard let json = await Self.fetchOnce(release),
+                      let moved = Self.wineAsset(inRelease: json, sha: sha), moved != url else { wine = .failed("Download failed"); throw error }
                 say("Wine moved to \(moved.lastPathComponent)")
                 do {
                     try await download(moved, to: tarball, label: "Downloading Wine") { self.wine = .running($0) }
@@ -577,14 +624,14 @@ final class Engine: ObservableObject {
             wine = .running("Checking Wine…")
             let sum = await Self.run("/usr/bin/shasum", ["-a", "256", tarball.path])
             try Blocked.check(tarball)
-            guard sum.out.hasPrefix(Self.wineSHA256 + " ") else {
+            guard sum.out.hasPrefix(sha + " ") else {
                 try? fm.removeItem(at: tarball)
                 wine = .failed("Wine download didn't match")
                 throw Fail("Wine SHA-256 mismatch: \(sum.out.prefix(64))")
             }
             wine = .running("Unpacking Wine…")
             // Unpack beside the final folder and move it in one step: a full disk must not leave half a Wine that looks installed.
-            let wineDir = base.appendingPathComponent("wine"), unpacking = base.appendingPathComponent("wine.unpacking")
+            let wineDir = home.appendingPathComponent("wine"), unpacking = home.appendingPathComponent("wine.unpacking")
             try? fm.removeItem(at: unpacking)
             try fm.createDirectory(at: unpacking, withIntermediateDirectories: true)
             let r = await Self.run("/usr/bin/tar", ["-xf", tarball.path, "-C", unpacking.path])
@@ -670,7 +717,7 @@ final class Engine: ObservableObject {
             try await Task.detached { try Self.copyOver(from, to: to) }.value
         }
         if let v = Self.setupVersion(installer.lastPathComponent) {
-            try? v.write(to: base.appendingPathComponent("forscan-version.txt"), atomically: true, encoding: .utf8)
+            try? v.write(to: home.appendingPathComponent("forscan-version.txt"), atomically: true, encoding: .utf8)
         }
         try? fm.removeItem(at: unpacked)
         guard fm.fileExists(atPath: forscanExe.path) else { forscan = .failed("FORScan.exe missing"); throw Fail("FORScan.exe missing") }
@@ -1085,6 +1132,7 @@ final class Engine: ObservableObject {
         env["WINEPREFIX"] = prefix.path
         env["WINEDEBUG"] = "-all"
         env["MVK_CONFIG_LOG_LEVEL"] = "0"
+        if native { env["WINEDLLOVERRIDES"] = "winemenubuilder.exe=d;mscoree=;mshtml=" }   // no offers to install Mono and Gecko, no menu shortcuts
         return env
     }
 
