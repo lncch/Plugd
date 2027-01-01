@@ -408,7 +408,7 @@ private struct ReadingLine: View {
 /// One line per reading: the number now, and how it moved in the last minute. A reading can be dragged to another place.
 private struct Traces: View {
     @EnvironmentObject var engine: Engine
-    @ObservedObject var readings: Readings
+    let readings: Readings
     @ObservedObject var board: Board
     let pids: [ELM.PID]
     /// The list is open beside the page.
@@ -428,8 +428,6 @@ private struct Traces: View {
         .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named(Board.space)).onChanged { board.drag($0, listed: false, engine) }.onEnded { board.drop($0, engine) })
     }
 
-    private func row(_ pid: ELM.PID) -> some View { TraceRow(pid: pid, value: readings.live[pid.id], history: readings.history[pid.id] ?? []) }
-
     private func column(_ part: ArraySlice<ELM.PID>) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
@@ -441,7 +439,7 @@ private struct Traces: View {
             .environment(\.layoutDirection, .leftToRight)   // time runs to the right in every language, as in the lines below
             .padding(.leading, TraceRow.label(room))
             ForEach(part, id: \.id) { pid in
-                row(pid).opacity(board.id == pid.id ? 0 : 1)
+                LiveRow(readings: readings, pid: pid).opacity(board.id == pid.id ? 0 : 1)
                     .modifier(Movable(id: pid.id, title: pid.title, place: pids.firstIndex { $0.id == pid.id } ?? 0, count: pids.count, held: board.id, board: board))
                     .transition(.opacity)
             }
@@ -478,6 +476,13 @@ private struct Movable: ViewModifier {
     private func move(_ to: Int) { withAnimation(.plugd) { engine.moveReading(id, to: to) } }
 }
 
+/// Only the rows listen to the readings: new numbers draw them again, not the page around them.
+private struct LiveRow: View {
+    @ObservedObject var readings: Readings
+    let pid: ELM.PID
+    var body: some View { TraceRow(pid: pid, value: readings.live[pid.id], history: readings.history[pid.id] ?? []) }
+}
+
 /// The numbers change without an animation: readings never stop, so rolling digits took most of a processor core.
 private struct TraceRow: View {
     static func label(_ room: Room) -> CGFloat { room.double ? 172 : 150 }
@@ -491,16 +496,11 @@ private struct TraceRow: View {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: pid.title).foregroundStyle(Theme.soft).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
-                    HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Text(verbatim: value.map { "\u{2066}\(pid.format($0))\u{2069}" } ?? "–").font(.system(size: 24, weight: .semibold).monospacedDigit())
-                        if !pid.unit.isEmpty { Text(L(pid.shownUnit())).foregroundStyle(Theme.dim) }
-                    }
-                    .lineLimit(1).minimumScaleFactor(0.6)
-                    .environment(\.layoutDirection, .leftToRight)
-                    if !room.short { Text(verbatim: range).font(.ui(13).monospacedDigit()).foregroundStyle(Theme.dim) }
+                    Steady(number("0")) { number(value.map { "\u{2066}\(pid.format($0))\u{2069}" } ?? "–") }
+                    if !room.short { Steady(extent("0")) { extent(range).lineLimit(1).minimumScaleFactor(0.6) } }   // its box has no room for a second line
                 }
                 .padding(.trailing, 12).frame(width: Self.label(room), alignment: .leading)
-                TraceView(points: history, least: Trace.least(pid.unit)).frame(height: room.short ? 42 : 48)
+                Steady(Color.clear) { TraceView(points: history, least: Trace.least(pid.unit)) }.frame(height: room.short ? 42 : 48)
             }
             .padding(.vertical, room.short ? 7 : 6)
         }
@@ -509,11 +509,29 @@ private struct TraceRow: View {
         .accessibilityValue(Text(verbatim: value.map { "\(pid.format($0)) \(L(pid.shownUnit()))" } ?? "–"))
     }
 
+    private func number(_ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(verbatim: text).font(.system(size: 24, weight: .semibold).monospacedDigit())
+            if !pid.unit.isEmpty { Text(L(pid.shownUnit())).foregroundStyle(Theme.dim) }
+        }
+        .lineLimit(1).minimumScaleFactor(0.6)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private func extent(_ text: String) -> Text { Text(verbatim: text).font(.ui(13).monospacedDigit()).foregroundColor(Theme.dim) }
+
     /// The lowest and highest value on the line.
     private var range: String {
         guard let lo = history.map(\.v).min(), let hi = history.map(\.v).max() else { return " " }
         return "\u{2066}\(pid.format(lo)) – \(pid.format(hi))\u{2069}"
     }
+}
+
+/// What changes many times a second, over a box that keeps its size. Without the box every new number made SwiftUI measure the whole page again.
+private struct Steady<Box: View, Content: View>: View {
+    let box: Box, content: Content
+    init(_ box: Box, @ViewBuilder _ content: () -> Content) { (self.box, self.content) = (box, content()) }
+    var body: some View { box.frame(maxWidth: .infinity, alignment: .leading).hidden().overlay(alignment: .leading) { content } }
 }
 
 /// Where the points of a line go.
