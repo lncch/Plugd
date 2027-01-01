@@ -9,10 +9,17 @@ enum StepState: Equatable {
 /// The Dashboard's numbers. Apart from Engine: they change many times a second, and a change in Engine redraws the whole window.
 @MainActor
 final class Readings: ObservableObject {
-    /// Latest value per mode-01 PID.
-    @Published var live: [UInt8: Double] = [:]
+    /// Latest value per mode-01 PID. Not @Published: drawing costs far more than reading, so nothing is drawn that cannot be seen.
+    var live: [UInt8: Double] = [:] {
+        willSet { if Self.seen((NSApp?.windows ?? []).map { ($0.styleMask, $0.occlusionState) }) { objectWillChange.send() } }
+    }
     /// The last minute of each reading, for the line beside it. Redrawn with `live`.
     var history: [UInt8: [Trace.Point]] = [:]
+
+    /// Whether any window of Plugd is on screen: not hidden, minimized or fully covered. The menu bar item's window has no title bar.
+    nonisolated static func seen(_ windows: [(NSWindow.StyleMask, NSWindow.OcclusionState)]) -> Bool {
+        windows.contains { $0.0.contains(.titled) && $0.1.contains(.visible) }
+    }
 }
 
 /// Everything Plugd does outside its window: Rosetta, Wine, FORScan, the adapter.
