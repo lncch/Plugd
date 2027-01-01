@@ -296,7 +296,7 @@ final class Engine: ObservableObject {
         forscan = state(forscan, fm.fileExists(atPath: forscanExe.path))
     }
 
-    /// What one poll finds out. Gathering it runs two lsof commands, so the timer does it off the main thread.
+    /// What one poll finds out. Gathering it looks through every process, so the timer does it off the main thread.
     struct Snapshot: Sendable {
         var port: String?
         var running: Bool
@@ -337,7 +337,7 @@ final class Engine: ObservableObject {
         let wifiMidRead = serialBusy && port.map(Self.isWiFi) == true
         if port != s.port, !wifiMidRead { port = s.port }
         if running != s.running { running = s.running }
-        // While Plugd itself has the port open, lsof reports Plugd: skip that answer.
+        // While Plugd itself is using the port, keep the last answer.
         if !serialWasBusy, !serialBusy, portHeld != s.portHeld { portHeld = s.portHeld }
         if otherPorts != s.otherPorts { otherPorts = s.otherPorts }
         checkDriver()
@@ -546,22 +546,19 @@ final class Engine: ObservableObject {
     /// True only for a FORScan started from this folder, not one from another Wine setup.
     nonisolated static func forscanRunning(in dir: URL) -> Bool { forscanPid(in: dir) != nil }
 
-    nonisolated static func forscanPid(in dir: URL) -> Int32? {
-        // realpath, not resolvingSymlinksInPath: the latter turns /private/tmp into /tmp, lsof does not.
+    /// The process whose name starts with `named` and whose current folder is `dir`. `named` is for the self-test.
+    nonisolated static func forscanPid(in dir: URL, named: String = "FORScan") -> Int32? {
+        // realpath, not resolvingSymlinksInPath: the latter turns /private/tmp into /tmp, the kernel does not.
         guard let real = realpath(dir.path, nil) else { return nil }
         defer { free(real) }
-        let want = "n" + String(cString: real)
-        let out = shell("/usr/sbin/lsof", ["-a", "-d", "cwd", "-c", "FORScan", "-Fpn"], env: ["LANG": "en_US.UTF-8"]).out
-        return pid(inLsof: out, cwd: want)
-    }
-
-    /// lsof -Fpn prints "p<pid>" and then that process's "n<folder>".
-    nonisolated static func pid(inLsof out: String, cwd: String) -> Int32? {
-        var pid: Int32?
-        for line in out.split(separator: "\n") {
-            if line.first == "p" { pid = Int32(line.dropFirst()) } else if line == cwd { return pid }
+        var name = [CChar](repeating: 0, count: 64)
+        return Proc.all().first { pid in
+            guard proc_name(pid, &name, 64) > 0, strncmp(name, named, named.utf8.count) == 0 else { return false }
+            var info = proc_vnodepathinfo()
+            let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)
+            guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, size) == size else { return false }
+            return withUnsafeBytes(of: &info.pvi_cdir.vip_path) { strcmp($0.baseAddress!.assumingMemoryBound(to: CChar.self), real) == 0 }
         }
-        return nil
     }
 
     // MARK: - Setup
@@ -886,8 +883,22 @@ final class Engine: ObservableObject {
             || !needsRelay("/dev/cu.OBDLinkMXPlus", speed: nil, bluetooth: true)
             || !needsRelay("/dev/cu.OBDLinkMXPlus", speed: 38400, bluetooth: true) { fails.append("no relay") }
         if needsRelay("tcp:192.168.0.10:35000", speed: nil, bluetooth: false) { fails.append("relay for Wi-Fi") }
-        let out = "p12\nfcwd\nn/other\np34\nfcwd\nn/a b/FORScan\n"
-        if pid(inLsof: out, cwd: "n/a b/FORScan") != 34 || pid(inLsof: out, cwd: "n/none") != nil { fails.append("pid(inLsof:)") }
+        // forscanPid: a real child, found by its folder (with a space, behind the /var symlink) and its name.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("plugd a \(getpid())")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        child.arguments = ["10"]
+        child.currentDirectoryURL = folder
+        do {
+            try child.run()
+            if forscanPid(in: folder, named: "sleep") != child.processIdentifier { fails.append("forscanPid by folder") }
+            if forscanPid(in: folder.deletingLastPathComponent().appendingPathComponent("none"), named: "sleep") != nil { fails.append("forscanPid for a missing folder") }
+            if forscanPid(in: folder) != nil { fails.append("forscanPid took a program with another name") }
+            child.terminate()
+            child.waitUntilExit()
+        } catch { fails.append("forscanPid child") }
         // readLine: immediate line, multi-line write returns first line only, maxBytes cap, EOF, and timeout.
         var p: [Int32] = [0, 0]
         if pipe(&p) == 0 {

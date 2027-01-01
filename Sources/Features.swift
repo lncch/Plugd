@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import IOKit
 
 /// FORScan's Extended license, read from the Wine registry. `expires == nil` means the free standard license.
 /// The car FORScan connected to, as sent with a "Did it work?" answer.
@@ -45,7 +46,7 @@ extension Engine {
             liveError = nil   // live readings start again by themselves with the next adapter
             if let port {
                 Task {
-                    let usb = await Task.detached { Self.isUSB(port) ? Self.usbDevices() : "" }.value
+                    let usb = await Task.detached { Self.isUSB(port) ? Self.usbDevices() : [] }.value
                     if self.port == port { chip = Self.usbChip(in: usb); usbName = Self.usbName(in: usb) }
                 }
             }
@@ -75,7 +76,7 @@ extension Engine {
 
     /// Reads the adapter's ELM version and the car's battery voltage.
     func probeAdapter(waitForRelease: Bool = false) async {
-        // Plugd's own use of the port would look like another program: no lsof check then.
+        // Plugd's own use of the port would look like another program: no in-use check then.
         guard let port, !running, !serialBusy, !busy else { return }
         let held = await Task.detached {
             waitForRelease ? !(await Self.waitPortFree { Self.portHeld(port) }) : Self.portHeld(port)
@@ -94,7 +95,7 @@ extension Engine {
     }
 
     func checkCodes() async {
-        guard let port, !running, !serialBusy, !busy else { return }   // Plugd's own use of the port: no lsof check
+        guard let port, !running, !serialBusy, !busy else { return }   // Plugd's own use of the port: no in-use check
         let held = await Task.detached { Self.portHeld(port) }.value
         guard self.port == port, !running, !serialBusy, !busy else { return }
         portHeld = held
@@ -238,7 +239,7 @@ extension Engine {
 
     /// Clears the engine's codes, then reads them again so the page shows what the car says now.
     func clearCodes() async {
-        guard let port, !running, !serialBusy, !busy else { return }   // Plugd's own use of the port: no lsof check
+        guard let port, !running, !serialBusy, !busy else { return }   // Plugd's own use of the port: no in-use check
         let held = await Task.detached { Self.portHeld(port) }.value
         guard self.port == port, !running, !serialBusy, !busy else { return }
         portHeld = held
@@ -275,33 +276,43 @@ extension Engine {
         guard let port, port.hasPrefix("/dev/"), ProcessInfo.processInfo.environment["PLUGD_PORT"] == nil else { return false }
         if !link.isEmpty, let tty = try? FileManager.default.destinationOfSymbolicLink(atPath: link),
            FileManager.default.fileExists(atPath: tty) {
-            let r = shell("/usr/sbin/lsof", ["-w", "-t", "--", tty])
-            return lsofPIDCount(code: r.code, out: r.out) > 1
+            return Proc.holders(tty) > 1
         }
-        let r = shell("/usr/sbin/lsof", ["-w", "-t", "--", port])
-        return lsofHeld(code: r.code, out: r.out)
-    }
-
-    /// Number of processes in a successful `lsof -w -t` call, without Plugd itself: it keeps a Bluetooth adapter's port open.
-    nonisolated static func lsofPIDCount(code: Int32, out: String) -> Int {
-        guard code == 0 else { return 0 }
-        return out.split(whereSeparator: \.isNewline).compactMap { Int32($0) }.filter { $0 != getpid() }.count
-    }
-
-    /// lsof exits 0 when a process has the port open, 1 when none does. Its warnings go to the same output,
-    /// so only lines that are process ids count.
-    nonisolated static func lsofHeld(code: Int32, out: String) -> Bool {
-        lsofPIDCount(code: code, out: out) > 0
+        return Proc.holders(port) > 0
     }
 
     static func portHeldSelfTest() -> [String] {
         var fails: [String] = []
-        if lsofHeld(code: 1, out: "lsof: usage: lsof [-?hlnNOPRstUvVX] [-A A] [-c c] [-d s] [-F f] [-g [s]] [-i [i]] [-k k] [-m m]") { fails.append("lsof usage text counted as held") }
-        if lsofHeld(code: 1, out: "") { fails.append("empty lsof answer counted as held") }
-        if !lsofHeld(code: 0, out: "1234\n") { fails.append("lsof pid not counted as held") }
-        if lsofPIDCount(code: 1, out: "1234\n5678\n") != 0 { fails.append("lsofPIDCount counted pids on non-zero exit") }
-        if lsofPIDCount(code: 0, out: "lsof: warning\n1234\n5678\n") != 2 { fails.append("lsofPIDCount missed pids") }
-        if lsofHeld(code: 0, out: "\(getpid())\n") { fails.append("Plugd's own port counted as held") }
+        var master: Int32 = 0, slave: Int32 = 0
+        var name = [CChar](repeating: 0, count: 128)
+        if openpty(&master, &slave, &name, nil, nil) == 0 {
+            let tty = String(cString: name)
+            let link = FileManager.default.temporaryDirectory.appendingPathComponent("plugd-held-\(getpid())").path
+            unlink(link)
+            _ = symlink(tty, link)
+            var others: [Process] = []
+            defer {
+                others.forEach { $0.terminate(); $0.waitUntilExit() }
+                unlink(link)
+                close(master); close(slave)
+            }
+            // The PLUGD_PORT test emulator switches the check off.
+            let checks = ProcessInfo.processInfo.environment["PLUGD_PORT"] == nil
+            func holder() {
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: "/bin/sleep")
+                p.arguments = ["10"]
+                p.standardInput = FileHandle(fileDescriptor: slave, closeOnDealloc: false)
+                do { try p.run(); others.append(p) } catch { fails.append("port holder did not start") }
+            }
+            if Proc.holders(tty) != 0 || portHeld(tty) { fails.append("Plugd's own port counted as held") }
+            holder()
+            if Proc.holders(tty) != 1 || checks && !portHeld(tty) { fails.append("another program's port not counted as held") }
+            if checks && portHeld(tty, link: link) { fails.append("the relay alone counted as held") }
+            holder()
+            if Proc.holders(tty, room: 1) != 2 { fails.append("two holders, small file list") }
+            if checks && !portHeld(tty, link: link) { fails.append("Wine beside the relay not counted as held") }
+        } else { fails.append("openpty") }
         // A broken com1 symlink must not mask a held port or crash.
         let broken = FileManager.default.temporaryDirectory.appendingPathComponent("plugd-broken-\(getpid())").path
         unlink(broken)
@@ -336,12 +347,33 @@ extension Engine {
         usbChip(in: usbDevices())
     }
 
-    nonisolated static func usbDevices() -> String { shell("/usr/sbin/ioreg", ["-p", "IOUSB", "-l", "-w0"]).out }
+    /// What Plugd reads from one USB device's registry entry.
+    struct USBDevice: Sendable {
+        let vendor: Int?
+        let name: String?
+
+        init(_ property: (String) -> Any?) {
+            vendor = (property("idVendor") as? NSNumber)?.intValue
+            name = property("USB Product Name") as? String
+        }
+    }
+
+    /// Every entry of the registry's USB plane, in the order `ioreg -p IOUSB` lists them.
+    nonisolated static func usbDevices() -> [USBDevice] {
+        var iter: io_iterator_t = 0
+        guard IORegistryCreateIterator(kIOMainPortDefault, "IOUSB", IOOptionBits(kIORegistryIterateRecursively), &iter) == KERN_SUCCESS else { return [] }
+        defer { IOObjectRelease(iter) }
+        var found: [USBDevice] = []
+        while case let entry = IOIteratorNext(iter), entry != 0 {
+            defer { IOObjectRelease(entry) }
+            found.append(USBDevice { IORegistryEntryCreateCFProperty(entry, $0 as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() })
+        }
+        return found
+    }
 
     /// "OBDLink EX", when the adapter's USB plug says it. Most say only "USB Serial".
-    nonisolated static func usbName(in ioreg: String) -> String? {
-        ioreg.split(separator: "\n").lazy.filter { $0.contains("\"USB Product Name\" = ") }
-            .compactMap { adapterName($0.split(separator: "=").last!.trimmingCharacters(in: CharacterSet(charactersIn: " \""))) }.first
+    nonisolated static func usbName(in devices: [USBDevice]) -> String? {
+        devices.lazy.compactMap { $0.name.flatMap { adapterName($0.trimmingCharacters(in: CharacterSet(charactersIn: " \""))) } }.first
     }
 
     /// An adapter's own name, or nil when it has no brand in it. Without the port's "cu.", "-Android" and a serial number at the end.
@@ -351,12 +383,9 @@ extension Engine {
         return bluetoothWords.contains { plain.contains($0) && plain != "elm327" } ? cut(name, 60) : nil
     }
 
-    nonisolated static func usbChip(in ioreg: String) -> String? {
+    nonisolated static func usbChip(in devices: [USBDevice]) -> String? {
         let chips = [0x1A86: "CH340", 0x0403: "FTDI", 0x10C4: "CP210x", 0x067B: "PL2303"]
-        for line in ioreg.split(separator: "\n") where line.contains("\"idVendor\" = ") {
-            if let v = Int(line.split(separator: "=").last!.trimmingCharacters(in: .whitespaces)), let c = chips[v] { return c }
-        }
-        return nil
+        return devices.lazy.compactMap { $0.vendor.flatMap { chips[$0] } }.first
     }
 
     /// Where the chip's maker publishes its macOS driver.
@@ -391,11 +420,21 @@ extension Engine {
 
     nonisolated static func driverSelfTest() -> [String] {
         var fails: [String] = []
-        let usb = "    | |   \"idProduct\" = 29987\n    | |   \"idVendor\" = 6790\n    | |   \"USB Product Name\" = \"USB Serial\"\n"
-        if usbChip(in: usb) != "CH340" { fails.append("usbChip CH340") }
-        if usbChip(in: "    | |   \"idVendor\" = 1452\n") != nil { fails.append("usbChip saw a chip in an Apple device") }
-        if usbChip(in: "    | |   \"idVendor\" = 1452\n    | |   \"idVendor\" = 1659\n") != "PL2303" { fails.append("usbChip PL2303") }
-        if usbName(in: usb) != nil || usbName(in: usb + "    | |   \"USB Product Name\" = \"OBDLink EX\"\n") != "OBDLink EX" { fails.append("usbName") }
+        // Records with the registry's own keys and types.
+        func dev(_ vendor: Int?, _ name: String? = nil) -> USBDevice {
+            var entry: [String: Any] = [:]
+            if let vendor { entry["idVendor"] = NSNumber(value: vendor) }
+            if let name { entry["USB Product Name"] = name as NSString }
+            return USBDevice { entry[$0] }
+        }
+        let usb = dev(6790, "USB Serial"), apple = dev(1452, "Apple Internal Keyboard"), hub = dev(1507, "USB2.0 Hub")
+        for (devices, want) in [([usb], "CH340"), ([apple], nil), ([apple, dev(1659)], "PL2303"), ([dev(1027)], "FTDI"), ([dev(4292)], "CP210x"),
+                                ([apple, hub, dev(1027), usb], "FTDI"), ([usb, dev(1027)], "CH340"), ([dev(nil, "USB Serial"), dev(nil)], nil),
+                                ([dev(nil), usb], "CH340"), ([], nil)] as [([USBDevice], String?)]
+        where usbChip(in: devices) != want { fails.append("usbChip \(devices.map { $0.vendor ?? -1 }): \(usbChip(in: devices) ?? "nil")") }
+        for (devices, want) in [([usb], nil), ([usb, dev(nil, "OBDLink EX")], "OBDLink EX"), ([apple, hub, dev(1027), dev(1027, "OBDLink EX")], "OBDLink EX"),
+                                ([dev(6790)], nil), ([apple], nil), ([dev(nil, "vLinker FS"), dev(1027, "OBDLink EX")], "vLinker FS"), ([], nil)] as [([USBDevice], String?)]
+        where usbName(in: devices) != want { fails.append("usbName \(devices.map { $0.name ?? "-" }): \(usbName(in: devices) ?? "nil")") }
         for (s, want) in [("/dev/cu.OBDLinkMX95783", "OBDLinkMX"), ("cu.vLinkerMC-Android", "vLinkerMC"), ("OBDLink EX r2.0", "OBDLink EX r2.0"), ("?", nil), ("cu.usbserial-120", nil), ("ELM327", nil), ("cu.AirPodsPro", nil)]
         where adapterName(s) != want { fails.append("adapterName \(s): \(adapterName(s) ?? "nil")") }
         for chip in ["CH340", "FTDI", "CP210x", "PL2303"] where driverURL(chip) == nil { fails.append("driverURL \(chip)") }
