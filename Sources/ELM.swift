@@ -434,14 +434,19 @@ struct ELM {
         return mask(0, timeout: 15)
     }
 
+    /// The protocol connect() found is a CAN one.
+    private func isCAN() -> Bool {
+        let proto = ask("ATDPN") { $0.range(of: "^A?[0-9A-C]$", options: .regularExpression) != nil }.elmLines.first ?? ""
+        return "6789ABC".contains(proto.uppercased().last ?? "0")
+    }
+
     /// Reads stored (mode 03) and pending (mode 07) OBD-II codes. Only emission-related modules answer these.
     /// With a stored code, also reads its freeze frame. Always reads the self-checks.
     static func readCodes(_ path: String) -> (codes: Codes, freeze: Freeze?, readiness: Readiness?, permanent: [String], vin: String?) {
         guard let e = open(path) else { return (.failed("The adapter did not answer. Unplug it and plug it back in"), nil, nil, [], nil) }
         defer { e.close() }
         guard e.connect() != nil else { return (.failed(noCar), nil, nil, [], nil) }
-        let proto = e.ask("ATDPN") { $0.range(of: "^A?[0-9A-C]$", options: .regularExpression) != nil }.elmLines.first ?? ""
-        let can = "6789ABC".contains(proto.uppercased().last ?? "0")
+        let can = e.isCAN()
         _ = e.send(can ? "ATH1" : "ATH0")
         let storedRaw = e.ask("03", timeout: 5) { DTC.whole($0, mode: 0x43, can: can) || $0.elmLines.allSatisfy(DTC.rejected) && !$0.isEmpty }
         let pendingRaw = e.ask("07", timeout: 5) { DTC.whole($0, mode: 0x47, can: can) || $0.elmLines.allSatisfy(DTC.rejected) && !$0.isEmpty }
@@ -681,6 +686,17 @@ extension ELM {
         let unit: String
         var bytes = 1
         let value: @Sendable ([Double]) -> Double
+        /// How many bytes the standard gives it: some have more than the number here needs.
+        var length: Int {
+            switch id {
+            case 0x14...0x1B, 0x55...0x58: 2
+            case 0x24...0x2B, 0x34...0x3B: 4
+            case 0x66: 5
+            case 0x67: 3
+            case 0x68: 7
+            default: bytes
+            }
+        }
     }
 
     /// The adapter works, but the car stays quiet. My car then shows how to turn the ignition on.
@@ -835,10 +851,86 @@ extension ELM {
         }
     }
 
-    func value(of pid: PID) -> Double? {
-        guard let b = Self.mode01Data(send(String(format: "01%02X", pid.id)), pid: pid.id), b.count >= pid.bytes else { return nil }
-        let v = pid.value(b.map(Double.init))
-        return v.isNaN ? nil : v
+    /// Asks for the live readings in few questions: on CAN one question can name six of them (SAE J1979).
+    /// A reading joins the others after it answered alone with the length the standard gives it. Whatever a joined answer does not bring in full is asked again alone.
+    struct Live {
+        let elm: ELM
+        private var joins: [UInt8: Bool] = [:]   // false: only ask it alone; nil: not known yet
+        private var lines: [String: Int] = [:]   // how many lines answered each joined question last time
+        private var strikes = 0                  // three bad joined answers in a row: this adapter or car can't do it
+        private var headers: Bool? = false       // supported() turned them off; nil: the adapter did not confirm the change
+        private lazy var can = elm.isCAN()
+
+        init(_ elm: ELM) { self.elm = elm }
+
+        /// Asks one question and takes the readings it settled out of `left`.
+        mutating func next(_ left: inout [PID]) -> [UInt8: Double] {
+            let group = strikes < 3 ? Array(left.filter { joins[$0.id] == true }.prefix(6)) : []
+            guard !group.isEmpty, can else {
+                let pid = left.removeFirst()
+                guard show(headers: false) else { return [:] }
+                guard let b = ELM.mode01Data(elm.send(String(format: "01%02X", pid.id)), pid: pid.id), b.count >= pid.bytes else { return [:] }
+                if joins[pid.id] == nil, b.count == pid.length { joins[pid.id] = true }
+                let v = pid.value(b.map(Double.init))
+                return v.isNaN ? [:] : [pid.id: v]
+            }
+            // Headers say which module sent which part of a long answer, and how long it is.
+            show(headers: true)
+            let size = Dictionary(uniqueKeysWithValues: group.map { ($0.id, $0.length) })
+            let cmd = "01" + group.map { String(format: "%02X", $0.id) }.joined(), reply = headers == true ? elm.send(cmd) : ""
+            // With a line fewer than last time, the rest can be one line made of two modules' halves.
+            guard let got = ELM.joined(reply, size: size), case let n = reply.elmLines.count, n >= lines.updateValue(n, forKey: cmd) ?? 0 else {
+                strikes += 1
+                group.forEach { joins[$0.id] = nil }
+                return [:]
+            }
+            strikes = 0
+            group.forEach { if got[$0.id] == nil { joins[$0.id] = false } }
+            left.removeAll { got[$0.id] != nil }
+            return group.reduce(into: [:]) { out, pid in
+                if let v = got[pid.id].map({ pid.value($0.map(Double.init)) }), !v.isNaN { out[pid.id] = v }
+            }
+        }
+
+        /// False when the adapter said nothing at all: waiting for the next question too would only take longer.
+        @discardableResult private mutating func show(headers on: Bool) -> Bool {
+            guard headers != on else { return true }
+            let reply = elm.send(on ? "ATH1" : "ATH0")
+            headers = reply.contains("OK") ? on : nil
+            return !reply.isEmpty
+        }
+    }
+
+    /// The data bytes of several readings in one answer with headers, or nil when any line is damaged, missing or not what was asked.
+    /// The first module that answers wins. Every frame must have eight bytes, as OBD asks for: in a shorter one the rest may have moved up.
+    static func joined(_ text: String, size: [UInt8: Int]) -> [UInt8: [UInt8]]? {
+        var parts: [(module: String, want: Int, data: [UInt8])] = []
+        for line in text.elmLines {
+            guard let (module, body) = DTC.frame(line), let b = hex(body.joined(separator: " ")), b.count == 8 else { return nil }
+            let i = parts.firstIndex { $0.module == module }
+            switch b[0] >> 4 {
+            case 0 where b[1] == 0x7F: continue   // "no", or "wait"
+            case 0 where i == nil && b[0] < 8: parts.append((module, Int(b[0]), Array(b[1...])))
+            case 1 where i == nil && (b[0] > 0x10 || b[1] > 7): parts.append((module, Int(b[0] & 15) << 8 | Int(b[1]), Array(b[2...])))
+            case 2:
+                // 6 bytes came in the first line, 7 in each later one.
+                guard let i, parts[i].data.count < parts[i].want, Int(b[0] & 15) == (parts[i].data.count + 1) / 7 else { return nil }
+                parts[i].data += b[1...]
+            default: return nil
+            }
+        }
+        var out: [UInt8: [UInt8]] = [:]
+        for p in parts {
+            guard p.want > 1, p.data.count >= p.want, p.data[0] == 0x41 else { return nil }
+            var rest = p.data[1..<p.want], mine: [UInt8: [UInt8]] = [:]
+            while let id = rest.popFirst() {
+                guard let n = size[id], rest.count >= n, mine[id] == nil else { return nil }
+                mine[id] = Array(rest.prefix(n))
+                rest = rest.dropFirst(n)
+            }
+            out.merge(mine) { old, _ in old }
+        }
+        return out.isEmpty ? nil : out
     }
 
     static func liveSelfTest() -> [String] {
@@ -862,6 +954,21 @@ extension ELM {
         let grouped = PIDGroup.all.flatMap { g in all.filter { g.ids.contains($0.id) } }
         if grouped.count != all.count { fails.append("reading groups: \(all.filter { p in !grouped.contains { $0.id == p.id } }.map(\.name))") }
         if mode01Data("NO DATA", pid: 0x0C) != nil { fails.append("NO DATA parsed") }
+        // Several readings in one answer. The first is the example in the ELM327 datasheet, with headers on.
+        let size: [UInt8: Int] = [0x04: 1, 0x05: 1, 0x0B: 1, 0x0C: 2], some: [UInt8: [UInt8]] = [0x04: [0x3F], 0x05: [0x44]]
+        let full = some.merging([0x0B: [0x21], 0x0C: [0x17, 0xB8]]) { $1 }
+        let one = "7E8 10 0A 41 04 3F 05 44 0B\n", two = "7E8 21 21 0C 17 B8 00 00 00\n", short = "7E8 05 41 04 3F 05 44 00 00\n", gearbox = "7E9 04 41 0C 17 B9 00 00 00\n", wait = "7E8 03 7F 01 78 00 00 00 00\n"
+        for (text, want) in [
+            (one + two, full), (wait + one + two, full), ("18 DA F1 10 10 0A 41 04 3F 05 44 0B\n18 DA F1 10 21 21 0C 17 B8 00 00 00", full),
+            (one + gearbox + two, full), (one + "7E9 10 0A 41 04 3E 05 43 0B\n" + two + "7E9 21 20 0C 17 B7 00 00 00", full), (short + gearbox, some.merging([0x0C: [0x17, 0xB9]]) { $1 }),
+            ("7E8 10 0A 41 0C 17 B8 0B 21\n7E8 21 04 3F 05 44 00 00 00", full), (short, some),                                   // another order, one missing
+            ("7E8 06 41 0C 05 04 05 44 00", [0x0C: [0x05, 0x04], 0x05: [0x44]]),                                                    // data that looks like a reading
+            (one, nil), (two, nil), (two + one, nil), (one + one + two, nil), (one + two + two, nil), (short + short, nil),         // lost, swapped, doubled
+            (one + "7E8 22 21 0C 17 B8 00 00 00", nil), (one + "7E8 21 21 0C 17 B8", nil), (one + "7E8 21 21 0C 17 B", nil),        // wrong number, not filled up, cut
+            ("7E8 05 41 04 3F 04 3F 00 00", nil), ("7E8 03 41 0D 40 00 00 00 00", nil), ("7E8 04 41 04 3F 05 00 00 00", nil),       // twice, not asked, no data
+            ("00A\n0: 41 04 3F 05 44 0B\n1: 21 0C 17 B8 00 00 00", nil), ("7E8100A41043F05440B\n7E821210C17B8000000", nil),         // headers off, no spaces
+            (wait, nil), ("NO DATA", nil), ("?", nil), ("", nil), (one + "STOPPED", nil), ("7E8 10 03 41 04 3F 05 44 0B", nil), (one + "BUFFER FULL", nil), ("0104050B0C\n" + one + two, nil),
+        ] as [(String, [UInt8: [UInt8]]?)] where joined(text, size: size) != want { fails.append("joined readings \(text.debugDescription)") }
         if let b = data("42 0C 00 1A F8", after: [0x42, 0x0C, 0x00]), rpm.value(b.map(Double.init)) != 1726 { fails.append("freeze rpm") }
         if data("42 0C 00 1A F8", after: [0x42, 0x0C, 0x00]) == nil { fails.append("freeze rpm missing") }
         if data("42 0C 01 1A F8", after: [0x42, 0x0C, 0x00]) != nil { fails.append("freeze frame 1 read as frame 0") }
