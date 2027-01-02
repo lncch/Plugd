@@ -501,6 +501,12 @@
 "Ask if FORScan worked" = "Запитати, чи працював FORScan";
 "Asks once. Nothing is sent unless you answer Yes" = "Запитує один раз. Нічого не надсилається без відповіді «Так»";
 "Report a Problem" = "Повідомити про проблему";
+"Suggest a Feature…" = "Запропонувати функцію…";
+"Suggest a Feature" = "Запропонувати функцію";
+"What would you like Plugd to do?" = "Що б ви хотіли бачити в Plugd?";
+"This sends only what you write here, your Plugd and macOS versions, and if your Mac has Apple Silicon or Intel" = "Надсилається лише те, що ви тут напишете, версії Plugd і macOS та який процесор у вашого Mac: Apple Silicon чи Intel";
+"I read every idea. If you gave your email, I may write back" = "Я читаю кожну ідею. Якщо ви вказали пошту, я можу відповісти";
+"Could not send. Try again in a few minutes" = "Не вдалося надіслати. Спробуйте ще раз за кілька хвилин";
 "The logs help me find the cause, and so do the details of a recent Plugd crash. The license key, hardware id, VIN, your Mac user name and your computer name are removed first" = "Журнали й дані про нещодавній збій Plugd допомагають знайти причину. Ключ ліцензії, ідентифікатор обладнання, VIN, ім'я користувача Mac і назву комп'ютера спочатку видалено";
 "The report is saved on your Desktop\n\nAttach it to the email that just opened, or send it to plugd@almoayyad.dev" = "Звіт збережено на робочому столі\n\nДодайте його до щойно відкритого листа або надішліть на plugd@almoayyad.dev";
 "For example: what you clicked, what happened, and which car and adapter you have" = "Наприклад: що ви натиснули, що сталося, яке у вас авто й адаптер";

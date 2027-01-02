@@ -312,6 +312,7 @@ struct PlugdCommands: Commands {
             Button("How to Use Plugd") { Go.page(.guide).send() }.keyboardShortcut("?")
             Link("Which adapter do I need?", destination: Links.adapters)
             ReportButton(engine: engine)
+            ReportButton(engine: engine, idea: true)
             Divider()
             Link("FORScan Website", destination: URL(string: "https://forscan.org")!)
         }
@@ -378,30 +379,32 @@ struct SettingsButton: View {
     }
 }
 
-/// The app menu's "Report a Problem…": opens the window first, since only the window shows the form (menu-bar mode).
+/// The Help menu's "Report a Problem…" and "Suggest a Feature…": opens the window first, since only the window shows the form (menu-bar mode).
 struct ReportButton: View {
     let engine: Engine
+    var idea = false
 
     var body: some View {
         if #available(macOS 13, *), OS.modern {
-            Reopening(engine: engine)
+            Reopening(engine: engine, idea: idea)
         } else {
-            Self.button(engine) { NSApp.windows.first { $0.frame.width > 300 }?.makeKeyAndOrderFront(nil) }
+            Self.button(engine, idea: idea) { NSApp.windows.first { $0.frame.width > 300 }?.makeKeyAndOrderFront(nil) }
         }
     }
 
     @available(macOS 13, *)
     private struct Reopening: View {
         let engine: Engine
+        let idea: Bool
         @Environment(\.openWindow) private var openWindow
-        var body: some View { ReportButton.button(engine) { openWindow(id: "main") } }
+        var body: some View { ReportButton.button(engine, idea: idea) { openWindow(id: "main") } }
     }
 
-    static func button(_ engine: Engine, showWindow: @escaping () -> Void) -> some View {
-        Button("Report a Problem…") {
+    static func button(_ engine: Engine, idea: Bool, showWindow: @escaping () -> Void) -> some View {
+        Button(idea ? "Suggest a Feature…" : "Report a Problem…") {
             showWindow()
             NSApp.activate(ignoringOtherApps: true)
-            engine.prompt = .report("")
+            engine.prompt = idea ? .idea : .report("")
         }
     }
 }
@@ -625,6 +628,8 @@ struct ContentView: View {
                         Button { NSWorkspace.shared.open(donate) } label: { small("heart") }
                             .buttonStyle(RowButtonStyle(quiet: Theme.dim)).help("Support Plugd").accessibilityLabel("Support Plugd")
                     }
+                    Button { engine.prompt = .idea } label: { small("lightbulb") }
+                        .buttonStyle(RowButtonStyle(quiet: Theme.dim)).help("Suggest a Feature…").accessibilityLabel("Suggest a Feature…")
                 }
                 helpMenu.fixedSize()
             }
