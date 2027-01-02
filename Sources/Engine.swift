@@ -750,6 +750,7 @@ final class Engine: ObservableObject {
         try? fm.removeItem(at: unpacked)
         guard fm.fileExists(atPath: forscanExe.path) else { forscan = .failed("FORScan.exe missing"); throw Fail("FORScan.exe missing") }
         forscan = .done
+        Self.removeOldInstallers(in: downloads)
         say("FORScan ready")
     }
 
