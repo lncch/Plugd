@@ -90,7 +90,8 @@ extension Engine {
         let asked = Date()
         let info = await Task.detached { ELM.probe(port) }.value
         // The adapter changed, or was plugged in again, while it answered: ask the one that is there now.
-        guard self.port == port, portsChanged <= asked else { Task { await probeAdapter() }; return }
+        // Not for Bluetooth: if connecting brings its port back, asking would never end.
+        guard self.port == port, portsChanged <= asked || Self.isBluetooth(port) else { Task { await probeAdapter() }; return }
         adapter = info
         noAnswer = info == nil && !Self.isWiFi(port)
         if let info, info.lowBattery, info.inCar { note(Event.battery, car: carID, volts: info.volts) }
