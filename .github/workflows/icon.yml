@@ -4,6 +4,8 @@ name: icon
 on:
   workflow_dispatch:
   push:
+    # GitHub ignores paths for tags, so without this the job ran on every release tag.
+    branches: ['**']
     paths: [brand/Plugd.icon/**]
 jobs:
   compile:
