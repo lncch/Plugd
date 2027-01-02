@@ -109,7 +109,7 @@ extension Engine {
         let log = forscanLog()
         let (result, frame, ready, kept, last, vin) = await Task.detached {
             let r = ELM.readCodes(port)
-            let last = log.flatMap { try? Data(contentsOf: $0) }.flatMap { Engine.carLabel(log: String(decoding: $0, as: UTF8.self)) }
+            let last = log.flatMap { try? Data(contentsOf: $0) }.flatMap { Engine.carLabel(log: Engine.logLines($0, with: " Vehicle] ")) }
             return (r.codes, r.freeze, r.readiness, r.permanent, last, r.vin)
         }.value
         // The adapter was unplugged or changed meanwhile: drop the answer, and don't leave "checking" up.
@@ -800,9 +800,8 @@ extension Engine {
         var logged: (ids: [String], names: [String]) = ([], [])
         if let flog, let data = try? Data(contentsOf: flog) {
             // The ids and names come from the whole log: the lines that carry them may be cut below.
-            let whole = String(decoding: data, as: UTF8.self)
-            logged = loggedIdentifiers(whole)
-            r += "\n\n--- FORScan log, last 1500 lines ---\n" + lastLines(whole, 1500)
+            logged = loggedIdentifiers(data)
+            r += "\n\n--- FORScan log, last 1500 lines ---\n" + lastLines(data, 1500)
         }
         return (redact(r, secrets: secrets(regFile) + logged.ids, names: logged.names), logged.ids, logged.names)
     }
@@ -824,10 +823,24 @@ extension Engine {
         return (ids, names)
     }
 
+    /// The same for the log as bytes. Each id and name comes once: FORScan logs them at every start, and `redact` makes a pass for each.
+    /// A safety net: the parser also reads every one of the last 1500 lines, the ones a report sends, so a miss of `search` can't leak those.
+    nonisolated static func loggedIdentifiers(_ log: Data, search: (Data, String) -> String = { Engine.logLines($0, with: $1) }) -> (ids: [String], names: [String]) {
+        let idLines = loggedIdentifiers(search(log, "hardware id:")), nameLines = loggedIdentifiers(search(log, " info:"))
+        let sent = loggedIdentifiers(lastLines(log, 1500))
+        // Found first, then what only the net saw: the order the parser met them, which is the order `redact` always had.
+        // Same bytes, not ==: a String treats two spellings of "é" as equal, and the name search in `redact` does not.
+        let union = { (found: [String], extra: [String]) -> [String] in
+            var seen = Set<[UInt8]>()
+            return (found + extra).filter { seen.insert(Array($0.utf8)).inserted }
+        }
+        return (union(idLines.ids, sent.ids), union(nameLines.names, sent.names))
+    }
+
     /// The ids and names in FORScan's whole log, read off the main thread.
     func loggedIdentifiers() async -> (ids: [String], names: [String]) {
         guard let log = forscanLog() else { return ([], []) }
-        return await Task.detached { Self.loggedIdentifiers(String(decoding: (try? Data(contentsOf: log)) ?? Data(), as: UTF8.self)) }.value
+        return await Task.detached { Self.loggedIdentifiers((try? Data(contentsOf: log)) ?? Data()) }.value
     }
 
     /// FORScan's license key and hardware id from user.reg, for `redact`.
@@ -865,6 +878,41 @@ extension Engine {
     /// so this splits with Foundation, which matches the "\n" alone; each "\r" stays on its line.
     nonisolated static func lastLines(_ text: String, _ n: Int) -> String {
         text.components(separatedBy: "\n").suffix(n).joined(separator: "\n")
+    }
+
+    /// `lastLines` of a log still in bytes, decoding only those lines: a big log takes seconds to split.
+    nonisolated static func lastLines(_ log: Data, _ n: Int) -> String {
+        var i = log.endIndex, left = n
+        while i > log.startIndex {
+            if log[i - 1] == 10 { left -= 1; if left == 0 { break } }
+            i -= 1
+        }
+        return String(decoding: log[i...], as: UTF8.self)
+    }
+
+    /// Only the lines of FORScan's log that hold `needle`, in any case: a byte search, as splitting all of a big log takes seconds.
+    /// The caller then parses these lines. `needle` is ASCII with at least one byte that is not a letter.
+    /// Foundation also takes "ſ" (U+017F) for "s": a needle for its caseInsensitive search must leave "s" out.
+    nonisolated static func logLines(_ log: Data, with needle: String) -> String {
+        let lower = { (b: UInt8) in b &- 65 < 26 ? b | 32 : b }
+        let n = needle.utf8.map(lower), a = n.lastIndex { $0 &- 97 >= 26 }!   // search for a byte that has no case
+        var out = Data()
+        log.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+            guard let p = raw.baseAddress?.assumingMemoryBound(to: UInt8.self) else { return }
+            var from = 0
+            while from < raw.count, let hit = memchr(p + from, Int32(n[a]), raw.count - from) {
+                let at = p.distance(to: hit.assumingMemoryBound(to: UInt8.self)), start = at - a
+                from = at + 1
+                guard start >= 0, start + n.count <= raw.count, n.indices.allSatisfy({ lower(p[start + $0]) == n[$0] }) else { continue }
+                var first = start, end = start
+                while first > 0, p[first - 1] != 10 { first -= 1 }
+                while end < raw.count, p[end] != 10 { end += 1 }
+                out.append(p + first, count: end - first)
+                out.append(10)
+                from = end + 1
+            }
+        }
+        return String(decoding: out, as: UTF8.self)
     }
 
     func forscanLog() -> URL? {
@@ -951,6 +999,28 @@ extension Engine {
         let named = redact("[GUI Main Window] User name: Jane Q Owner\r\nnext", secrets: [], user: "jdoe")
         if named != "[GUI Main Window] User name: [removed]\r\nnext" { fails.append("license holder's name left in report \(named.debugDescription)") }
         if lastLines("a\r\nb\r\nc\r\nd", 2) != "c\r\nd" || lastLines("a\nb", 5) != "a\nb" { fails.append("lastLines \(lastLines("a\r\nb\r\nc\r\nd", 2).debugDescription)") }
+        // The byte search finds every line the parser of the whole log finds.
+        let odd = Data(("[GUI] HARDWARE ID: KLZwFAKEid000001\r\n[GUI] Windows Info: 6.3, FAKE-PC-ONE\nwindow\u{17F} info: 6.3, FAKE-PC-TWO\r\n"
+            + "x\rHardware Id:KLZwFAKEid000002\u{2028}Windows info: a, Jose\u{301}-PC\nWindows info: a, Jos\u{E9}-PC\nhardware id: KLZwFAKEid000001\n").utf8)
+            + Data([0xFF, 0, 0xC3]) + Data("hardware id: KLZwFAKEid000003".utf8)
+        let found = loggedIdentifiers(odd), slow = loggedIdentifiers(String(decoding: odd, as: UTF8.self))
+        let bytes = { (a: [String]) in Set(a.map { Array($0.utf8) }) }
+        if bytes(found.ids) != bytes(slow.ids) || bytes(found.names) != bytes(slow.names)
+            || found.ids.count != 3 || found.names.count != 4 || redact(String(decoding: odd, as: UTF8.self), secrets: found.ids, user: "jdoe", names: found.names)
+            != redact(String(decoding: odd, as: UTF8.self), secrets: slow.ids, user: "jdoe", names: slow.names) {
+            fails.append("ids or names from the log's bytes \(found)")
+        }
+        for text in ["", "\n", "a", "a\r\nb\r\nc", "a\nb\nc\n", "a\rb\n\n"] {
+            for n in 1...4 where lastLines(Data(text.utf8), n) != lastLines(text, n) { fails.append("lastLines of bytes \(text.debugDescription) \(n)") }
+        }
+        // A byte search that finds nothing: the ids and names in the lines a report sends still go.
+        let sentLog = Data((["Hardware Id: KLZwFAKEidOLD001"] + (1...1600).map { "line \($0)" }
+            + ["Windows info: 6.3, FAKE-PC-NET", "Hardware Id: KLZwFAKEid777777", "again KLZwFAKEid777777 on FAKE-PC-NET"]).joined(separator: "\r\n").utf8)
+        let net = loggedIdentifiers(sentLog, search: { _, _ in "" })
+        let clean = redact(lastLines(sentLog, 1500), secrets: net.ids, user: "jdoe", names: net.names)
+        if net.ids != ["KLZwFAKEid777777"] || net.names != ["FAKE-PC-NET"] || clean.contains("777777") || clean.contains("FAKE-PC-NET") {
+            fails.append("safety net for the lines a report sends \(net)")
+        }
         // The whole report from files, as Send builds it: a CRLF log, the hardware id from user.reg, the last 1500 lines.
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("plugd-report-\(getpid())")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

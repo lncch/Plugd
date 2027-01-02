@@ -515,7 +515,7 @@ final class Engine: ObservableObject {
         let saved = new.map(\.lastPathComponent).filter { !copiedIn.contains($0) }
         if filesLoaded, running, !saved.isEmpty, let log = forscanLog() {
             Task {   // the log can be big: read it off the main thread
-                let car = await Task.detached { (try? Data(contentsOf: log)).flatMap { Self.carLabel(log: String(decoding: $0, as: UTF8.self)) } }.value
+                let car = await Task.detached { (try? Data(contentsOf: log)).flatMap { Self.carLabel(log: Self.logLines($0, with: " Vehicle] ")) } }.value
                 guard let car else { return }
                 for name in saved { backupCars[name] = car }
                 checkConnected()
@@ -539,7 +539,7 @@ final class Engine: ObservableObject {
         logSizeChecked = size
         Task {
             let found = await Task.detached {
-                (try? Data(contentsOf: log)).map { Engine.carInfo(log: String(decoding: $0, as: UTF8.self)) != nil } ?? false
+                (try? Data(contentsOf: log)).map { Engine.carInfo(log: Engine.logLines($0, with: " Vehicle] ")) != nil } ?? false
             }.value
             if found { hasConnected = true }
         }
