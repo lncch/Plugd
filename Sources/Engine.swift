@@ -631,6 +631,9 @@ final class Engine: ObservableObject {
     }
 
     private func installWine() async throws {
+        // Keep the Mac awake through the whole Wine setup, not only the download.
+        let awake = ProcessInfo.processInfo.beginActivity(options: .idleSystemSleepDisabled, reason: "Plugd is setting up Wine")
+        defer { ProcessInfo.processInfo.endActivity(awake) }
         let fm = FileManager.default
         try fm.createDirectory(at: downloads, withIntermediateDirectories: true)
         let (url, release, sha) = native ? (Self.nativeURL, Self.nativeRelease, Self.nativeSHA256) : (Self.wineURL, Self.wineRelease, Self.wineSHA256)
