@@ -70,15 +70,15 @@ enum Launcher {
         }
         // Test hook: run the parser and redaction checks, exit 1 on any failure.
         if CommandLine.arguments.contains("--self-test") {
-            var fails = DTC.selfTest() + Mod.selfTest() + Units.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + ELM.bluetoothSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + WhatsNew.selfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sendingSelfTest() + Engine.lastCrashSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Trail.selfTest() + FloatPlace.selfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.eventsSelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest() + Engine.carsSelfTest()
+            var fails = DTC.selfTest() + Mod.selfTest() + Units.selfTest() + Engine.redactSelfTest() + ELM.liveSelfTest() + Engine.portSelfTest() + Engine.driverSelfTest() + DTC.meaningSelfTest() + Engine.reportSelfTest() + ELM.wifiSelfTest() + ELM.wakeSelfTest() + ELM.baudOrderSelfTest() + ELM.memoSelfTest() + ELM.bluetoothSelfTest() + Relay.selfTest() + Engine.relaySelfTest() + Engine.fetchPageSelfTest() + Blocked.selfTest() + DashboardTests.selfTest() + Updater.notesSelfTest() + WhatsNew.selfTest() + Engine.wineAssetSelfTest() + Engine.carInfoSelfTest() + Engine.payloadSelfTest() + Engine.sendingSelfTest() + Engine.lastCrashSelfTest() + Engine.sessionCarSelfTest() + Engine.setupFailureSelfTest() + Engine.shownSelfTest() + Trail.selfTest() + FloatPlace.selfTest() + Engine.removeSelfTest() + Engine.historySelfTest() + Engine.eventsSelfTest() + Engine.downloadSelfTest() + Engine.portHeldSelfTest() + AsBuilt.selfTest() + Engine.carsSelfTest()
             if !Engine.remindBackup(backups: 0, on: true, reminded: false) || Engine.remindBackup(backups: 1, on: true, reminded: false)
                 || Engine.remindBackup(backups: 0, on: false, reminded: false) || Engine.remindBackup(backups: 0, on: true, reminded: true) { fails.append("remindBackup") }
             if !Engine.remindCompare(backups: 1, on: true, found: false, asking: false) || Engine.remindCompare(backups: 0, on: true, found: false, asking: false)
                 || Engine.remindCompare(backups: 1, on: false, found: false, asking: false) || Engine.remindCompare(backups: 1, on: true, found: true, asking: false)
                 || Engine.remindCompare(backups: 1, on: true, found: false, asking: true) { fails.append("remindCompare") }
-            if ELM.baudOrder(remembered: nil) != [38400, 115200, 9600, 230400, 2_000_000, 500_000] { fails.append("baudOrder default") }
-            if ELM.baudOrder(remembered: 9600) != [9600, 38400, 115200, 230400, 2_000_000, 500_000] { fails.append("baudOrder remembered") }
-            if ELM.baudOrder(remembered: 1234) != ELM.bauds { fails.append("baudOrder unknown speed") }
+            if ELM.baudOrder(remembered: nil) != [38400, 115200, 38400, 9600, 230400, 2_000_000, 500_000] { fails.append("baudOrder default") }
+            if ELM.baudOrder(remembered: 9600) != [9600, 38400, 9600, 115200, 230400, 2_000_000, 500_000] { fails.append("baudOrder remembered") }
+            if ELM.baudOrder(remembered: 1234) != ELM.baudOrder(remembered: nil) { fails.append("baudOrder unknown speed") }
             if Engine.setupVersion("FORScanSetup2.3.71.release.exe") != "2.3.71" { fails.append("setupVersion") }
             if !Engine.older("2.3.9", "2.3.71") || Engine.older("2.3.71", "2.3.71") { fails.append("older") }
             let log = "2026-10-22 12:40:00.000 [Ford Vehicle] Ford Focus 1.0L 2018 ( 2018 MY ), VIN: 1FA*********11111\r\n"

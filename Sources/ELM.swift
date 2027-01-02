@@ -76,16 +76,20 @@ struct ELM {
     static let bauds = [38400, 115200, 9600, 230400, 2_000_000, 500_000]
     /// The fastest speed Wine accepts on macOS.
     static let wineMax = 230400
-    /// The speed the adapter at `path` answered at, once it has.
-    static func speed(_ path: String) -> Int? { memo[path] }
+    /// The speed the adapter at `path` answered at, once it has since Plugd started: another adapter can be on that port by now.
+    static func speed(_ path: String) -> Int? { memo.confirmed(path) }
 
-    /// The speed that worked last time on each port, tried first so a slow guess isn't repeated.
+    /// The speed that worked last time on each port, tried first so a slow guess isn't repeated. Kept for the next launch.
     private final class Memo: @unchecked Sendable {
         private let lock = NSLock()
-        private var bauds: [String: Int] = [:]
+        private var bauds = UserDefaults.standard.dictionary(forKey: "adapterSpeeds") as? [String: Int] ?? [:] {
+            didSet { if bauds != oldValue { UserDefaults.standard.set(bauds, forKey: "adapterSpeeds") } }
+        }
+        private var checked: Set<String> = []
+        func confirmed(_ path: String) -> Int? { lock.lock(); defer { lock.unlock() }; return checked.contains(path) ? bauds[path] : nil }
         subscript(path: String) -> Int? {
             get { lock.lock(); defer { lock.unlock() }; return bauds[path] }
-            set { lock.lock(); defer { lock.unlock() }; bauds[path] = newValue }
+            set { lock.lock(); defer { lock.unlock() }; bauds[path] = newValue; checked.insert(path) }
         }
     }
     private static let memo = Memo()
@@ -165,10 +169,34 @@ struct ELM {
         return fails
     }
 
-    /// The speeds to try, the remembered one first.
+    /// The speeds to try, the remembered one first. The first is tried again after the second:
+    /// an adapter that was just plugged in can still be starting, and misses the first try.
+    /// One that needs even longer is found by a late try, so a speed from the end of the list keeps its turn there too.
     static func baudOrder(remembered: Int?) -> [Int] {
-        guard let r = remembered, bauds.contains(r) else { return bauds }
-        return [r] + bauds.filter { $0 != r }
+        let first = remembered.flatMap { bauds.contains($0) ? $0 : nil } ?? bauds[0]
+        let rest = bauds.filter { $0 != first }
+        let order = [first, rest[0], first] + rest.dropFirst()
+        return bauds.firstIndex(of: first)! > 2 ? order + [first] : order
+    }
+
+    static func baudOrderSelfTest() -> [String] {
+        var fails: [String] = []
+        if baudOrder(remembered: 500_000) != [500_000, 38400, 500_000, 115200, 9600, 230400, 2_000_000, 500_000] { fails.append("baudOrder fast") }
+        // Whatever is remembered, no speed has its last try before its turn in the plain list.
+        for r in [nil] + bauds.map(Optional.some) {
+            let order = baudOrder(remembered: r)
+            for (turn, baud) in bauds.enumerated() where (order.lastIndex(of: baud) ?? -1) < turn { fails.append("baudOrder(\(r ?? 0)) tries \(baud) too early") }
+        }
+        return fails
+    }
+
+    /// A speed is still tried first at the next launch but not trusted before the adapter answers, and a silent adapter's is forgotten.
+    static func memoSelfTest() -> [String] {
+        let memo = Memo(), port = "self-test"
+        memo[port] = 9600
+        let next = Memo(), kept = next[port] == 9600 && next.confirmed(port) == nil && memo.confirmed(port) == 9600
+        memo[port] = nil
+        return kept && Memo()[port] == nil ? [] : ["speed not kept for the next launch"]
     }
 
     // MARK: Wi-Fi adapters
