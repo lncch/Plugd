@@ -515,6 +515,34 @@ extension Engine {
 
     nonisolated static func older(_ a: String, _ b: String) -> Bool { a.compare(b, options: .numeric) == .orderedAscending }
 
+    /// Deletes the installers in `folder` that are older than the newest one. `.part` downloads and other files stay.
+    nonisolated static func removeOldInstallers(in folder: URL) {
+        let installers = ((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [])
+            .filter { $0.hasSuffix(".release.exe") }
+            .compactMap { name in Self.setupVersion(name).map { (name, $0) } }
+        guard let newest = installers.map(\.1).max(by: Self.older) else { return }
+        for (name, version) in installers where Self.older(version, newest) {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+        }
+    }
+
+    static func oldInstallersSelfTest() -> [String] {
+        var fails: [String] = []
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("plugd-old-installers-\(getpid())")
+        defer { try? fm.removeItem(at: root) }
+        let dir = root.appendingPathComponent("downloads"), empty = root.appendingPathComponent("empty")
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: empty, withIntermediateDirectories: true)
+        let kept = ["FORScanSetup2.3.10.release.exe", "FORScanSetup2.3.9.release.exe.part", "notes.txt"]
+        for name in kept + ["FORScanSetup2.3.9.release.exe"] { try? Data().write(to: dir.appendingPathComponent(name)) }
+        removeOldInstallers(in: dir)
+        if ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).sorted() != kept.sorted() { fails.append("old installers not removed") }
+        removeOldInstallers(in: empty)   // an empty folder is fine
+        if !((try? fm.contentsOfDirectory(atPath: empty.path)) ?? []).isEmpty { fails.append("empty folder") }
+        return fails
+    }
+
     func readInstalledVersion() {
         guard forscan == .done else { installedVersion = nil; return }
         if let v = try? String(contentsOf: home.appendingPathComponent("forscan-version.txt"), encoding: .utf8) {
