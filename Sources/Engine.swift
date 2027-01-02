@@ -1047,7 +1047,7 @@ final class Engine: ObservableObject {
         return lines.isEmpty ? "nothing" : lines.prefix(40).map { String($0.prefix(200)) }.joined(separator: "\n")
     }
 
-    /// FORScan crashes at every start: fetch the installer again and replace its files, then open it.
+    /// FORScan crashes at every start: replace its files from the installer, downloaded again unless a good one is here, then open it.
     func reinstallForscan() async {
         guard !busy, !running else { return }
         busy = true   // the test takes seconds: no second click, no Open
@@ -1413,6 +1413,10 @@ final class Engine: ObservableObject {
             let d = retryDownload(code: c.code, resuming: c.resuming)
             if d.retry != c.retry || d.restart != c.restart { fails.append("retryDownload(\(c.code), resuming \(c.resuming)) \(d)") }
         }
+        let web = URL(string: "https://forscan.org")!
+        if proxyArgs(web, settings: ["HTTPSEnable": 1, "HTTPSProxy": "10.0.0.1", "HTTPSPort": 7890] as CFDictionary) != ["--proxy", "http://10.0.0.1:7890"] { fails.append("https proxy") }
+        if proxyArgs(web, settings: ["SOCKSEnable": 1, "SOCKSProxy": "127.0.0.1", "SOCKSPort": 1080] as CFDictionary) != ["--proxy", "socks5h://127.0.0.1:1080"] { fails.append("socks proxy") }
+        if !proxyArgs(web, settings: [:] as CFDictionary).isEmpty { fails.append("proxy without one") }
         let (v9, v10, part) = ("FORScanSetup2.3.9.release.exe", "FORScanSetup2.3.10.release.exe", "FORScanSetup2.3.11.release.exe.part")
         let put = { (names: [String]) in for n in names { try? Data("garbage".utf8).write(to: dir.appendingPathComponent(n)) } }
         let left = { ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).filter { !$0.hasSuffix(".abt") }.sorted() }
@@ -1428,10 +1432,6 @@ final class Engine: ObservableObject {
         try? Data().write(to: dir.appendingPathComponent(v10))
         removeBadInstallers(in: dir)
         if left() != ["other.txt"] { fails.append("removeBadInstallers empty: \(left())") }
-        let web = URL(string: "https://forscan.org")!
-        if proxyArgs(web, settings: ["HTTPSEnable": 1, "HTTPSProxy": "10.0.0.1", "HTTPSPort": 7890] as CFDictionary) != ["--proxy", "http://10.0.0.1:7890"] { fails.append("https proxy") }
-        if proxyArgs(web, settings: ["SOCKSEnable": 1, "SOCKSProxy": "127.0.0.1", "SOCKSPort": 1080] as CFDictionary) != ["--proxy", "socks5h://127.0.0.1:1080"] { fails.append("socks proxy") }
-        if !proxyArgs(web, settings: [:] as CFDictionary).isEmpty { fails.append("proxy without one") }
         return fails
     }
 
