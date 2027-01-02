@@ -207,6 +207,8 @@ final class Engine: ObservableObject {
     var backupReminded: Set<String> = []   // by car: a second car gets its own reminder
 
     private var eulaAnswer: CheckedContinuation<Bool, Never>?
+    /// The installer download that runs while Wine is unpacked.
+    private var installerFetch: Task<URL, Error>?
     private var timer: Timer?
     private var sleepLock: NSObjectProtocol?
 
@@ -607,6 +609,7 @@ final class Engine: ObservableObject {
             if wine != .done { try await installWine() }
             if forscan != .done { try await installForscan() }
         } catch {
+            await stopInstallerFetch()
             say("Stopped: \(error.localizedDescription)")
             if error is Blocked {
                 if wine != .done { wine = .failed(Blocked.label) } else { forscan = .failed(Blocked.label) }
@@ -685,6 +688,8 @@ final class Engine: ObservableObject {
                 wine = .failed("Wine download didn't match")
                 throw Fail("Wine SHA-256 mismatch: \(sum.out.prefix(64))")
             }
+            // FORScan's server is slow, so its installer comes while Wine is unpacked.
+            if forscan != .done { installerFetch = Task { try await fetchInstaller() } }
             wine = .running("Unpacking Wine…")
             // Unpack beside the final folder and move it in one step: a full disk must not leave half a Wine that looks installed.
             let wineDir = home.appendingPathComponent("wine"), unpacking = home.appendingPathComponent("wine.unpacking")
@@ -713,26 +718,50 @@ final class Engine: ObservableObject {
         say("Wine ready")
     }
 
+    nonisolated static let noLink = "No installer link on forscan.org"
+
+    /// Looks up the latest FORScan and downloads its installer, unless it is here already.
+    private func fetchInstaller() async throws -> URL {
+        let html = try await Self.fetchPage(Self.forscanPage)
+        try Task.checkCancellation()
+        guard let url = Self.installerLink(String(decoding: html, as: UTF8.self)) else { throw Fail(Self.noLink) }
+        let installer = downloads.appendingPathComponent(url.lastPathComponent)
+        if !FileManager.default.fileExists(atPath: installer.path) {
+            // While Wine is still being set up, FORScan's row stays waiting.
+            try await download(url, to: installer, label: "Downloading FORScan") { if self.wine == .done { self.forscan = .running($0) } }
+        }
+        return installer
+    }
+
+    /// Set Up failed: the background download and its curl end before Set Up does.
+    private func stopInstallerFetch() async {
+        guard let fetch = installerFetch else { return }
+        installerFetch = nil
+        fetch.cancel()
+        let pattern = "curl .*-o " + NSRegularExpression.escapedPattern(for: downloads.appendingPathComponent("FORScanSetup").path)
+        // Cancelling a task does not stop curl, and curl may start just after one pkill: repeat until the task has ended.
+        let stopper = Task {
+            while !Task.isCancelled {
+                _ = await Self.run("/usr/bin/pkill", ["-9", "-f", pattern])
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+        }
+        _ = await fetch.result
+        stopper.cancel()
+    }
+
     func installForscan() async throws {
         let fm = FileManager.default
         forscan = .running("Finding the latest FORScan…")
-        let html: Data
+        let fetch = installerFetch
+        installerFetch = nil
+        let installer: URL
         do {
-            html = try await Self.fetchPage(Self.forscanPage)
+            if let fetch { installer = try await fetch.value } else { installer = try await fetchInstaller() }
         } catch {
-            forscan = .failed(Self.siteLabel); throw error
-        }
-        guard let installerURL = Self.installerLink(String(decoding: html, as: UTF8.self)) else {
-            forscan = .failed("Download link not found")
-            throw Fail("No installer link on forscan.org")
-        }
-        let installer = downloads.appendingPathComponent(installerURL.lastPathComponent)
-        if !fm.fileExists(atPath: installer.path) {
-            do {
-                try await download(installerURL, to: installer, label: "Downloading FORScan") { self.forscan = .running($0) }
-            } catch {
-                forscan = .failed(error is Blocked ? Blocked.label : Self.siteLabel); throw error   // an update keeps the installed FORScan: refreshSteps() puts it back to done
-            }
+            // An update keeps the installed FORScan: refreshSteps() puts it back to done.
+            forscan = .failed(error is Blocked ? Blocked.label : (error as? Fail)?.msg == Self.noLink ? "Download link not found" : Self.siteLabel)
+            throw error
         }
         say("Installer: \(installer.lastPathComponent)")
 
