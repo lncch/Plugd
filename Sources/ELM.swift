@@ -79,10 +79,12 @@ struct ELM {
     /// The speed the adapter at `path` answered at, once it has.
     static func speed(_ path: String) -> Int? { memo[path] }
 
-    /// The speed that worked last time on each port, tried first so a slow guess isn't repeated.
+    /// The speed that worked last time on each port, tried first so a slow guess isn't repeated. Kept for the next launch.
     private final class Memo: @unchecked Sendable {
         private let lock = NSLock()
-        private var bauds: [String: Int] = [:]
+        private var bauds = UserDefaults.standard.dictionary(forKey: "adapterSpeeds") as? [String: Int] ?? [:] {
+            didSet { if bauds != oldValue { UserDefaults.standard.set(bauds, forKey: "adapterSpeeds") } }
+        }
         subscript(path: String) -> Int? {
             get { lock.lock(); defer { lock.unlock() }; return bauds[path] }
             set { lock.lock(); defer { lock.unlock() }; bauds[path] = newValue }
@@ -165,10 +167,21 @@ struct ELM {
         return fails
     }
 
-    /// The speeds to try, the remembered one first.
+    /// The speeds to try, the remembered one first. The first is tried again after the second:
+    /// an adapter that was just plugged in can still be starting, and misses the first try.
     static func baudOrder(remembered: Int?) -> [Int] {
-        guard let r = remembered, bauds.contains(r) else { return bauds }
-        return [r] + bauds.filter { $0 != r }
+        let first = remembered.flatMap { bauds.contains($0) ? $0 : nil } ?? bauds[0]
+        let rest = bauds.filter { $0 != first }
+        return [first, rest[0], first] + rest.dropFirst()
+    }
+
+    /// A speed is still known at the next launch, and a silent adapter's is forgotten.
+    static func memoSelfTest() -> [String] {
+        let memo = Memo(), port = "self-test"
+        memo[port] = 9600
+        let kept = Memo()[port]
+        memo[port] = nil
+        return kept == 9600 && Memo()[port] == nil ? [] : ["speed not kept for the next launch"]
     }
 
     // MARK: Wi-Fi adapters
