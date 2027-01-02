@@ -1059,12 +1059,14 @@ final class Engine: ObservableObject {
         await openForscan()
     }
 
-    /// A good installer stays, so it is not downloaded again; one innoextract can't read (damaged, locked, `.part`) goes.
+    /// Only the newest installer can be reused, so only it is tested and may stay, to spare the download. The rest go.
     nonisolated static func removeBadInstallers(in dir: URL, innoextract: String = Engine.innoextract) {
-        for file in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
-        where file.lastPathComponent.hasPrefix("FORScanSetup") && shell(innoextract, ["--test", "-s", "--language", "eng", file.path]).code != 0 {
-            try? FileManager.default.removeItem(at: file)
-        }
+        let setups = ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("FORScanSetup") }
+        let version = { (file: URL) in file.pathExtension == "part" ? nil : setupVersion(file.lastPathComponent) }
+        let newest = setups.filter { version($0) != nil }.max { older(version($0)!, version($1)!) }
+        let keep = newest.flatMap { shell(innoextract, ["--test", "-s", "--language", "eng", $0.path]).code == 0 ? $0 : nil }
+        for file in setups where file != keep { try? FileManager.default.removeItem(at: file) }
     }
 
     func quitForscan() async {
@@ -1411,13 +1413,21 @@ final class Engine: ObservableObject {
             let d = retryDownload(code: c.code, resuming: c.resuming)
             if d.retry != c.retry || d.restart != c.restart { fails.append("retryDownload(\(c.code), resuming \(c.resuming)) \(d)") }
         }
-        let setups = ["FORScanSetup1.release.exe", "FORScanSetup2.release.exe", "FORScanSetup3.release.exe.part"]
-        for (name, text) in zip(setups + ["other.txt"], ["", "garbage", "garbage", "x"]) { try? Data(text.utf8).write(to: dir.appendingPathComponent(name)) }
-        let there = { (setups + ["other.txt"]).filter { FileManager.default.fileExists(atPath: dir.appendingPathComponent($0).path) } }
-        removeBadInstallers(in: dir, innoextract: "/usr/bin/true")   // a test that passes keeps the file
-        if there() != setups + ["other.txt"] { fails.append("removeBadInstallers deleted a good file") }
+        let (v9, v10, part) = ("FORScanSetup2.3.9.release.exe", "FORScanSetup2.3.10.release.exe", "FORScanSetup2.3.11.release.exe.part")
+        let put = { (names: [String]) in for n in names { try? Data("garbage".utf8).write(to: dir.appendingPathComponent(n)) } }
+        let left = { ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).filter { !$0.hasSuffix(".abt") }.sorted() }
+        put([v9, v10, "FORScanSetup.exe", "other.txt"])
+        removeBadInstallers(in: dir, innoextract: "/usr/bin/true")   // a test that passes keeps the newest only
+        if left() != [v10, "other.txt"] { fails.append("removeBadInstallers newest: \(left())") }
+        put([part])
+        removeBadInstallers(in: dir, innoextract: "/usr/bin/true")
+        if left() != [v10, "other.txt"] { fails.append("removeBadInstallers .part: \(left())") }
+        put([v9, part])
+        removeBadInstallers(in: dir)   // the real test: garbage does not pass
+        if left() != ["other.txt"] { fails.append("removeBadInstallers garbage: \(left())") }
+        try? Data().write(to: dir.appendingPathComponent(v10))
         removeBadInstallers(in: dir)
-        if there() != ["other.txt"] { fails.append("removeBadInstallers left \(there())") }
+        if left() != ["other.txt"] { fails.append("removeBadInstallers empty: \(left())") }
         let web = URL(string: "https://forscan.org")!
         if proxyArgs(web, settings: ["HTTPSEnable": 1, "HTTPSProxy": "10.0.0.1", "HTTPSPort": 7890] as CFDictionary) != ["--proxy", "http://10.0.0.1:7890"] { fails.append("https proxy") }
         if proxyArgs(web, settings: ["SOCKSEnable": 1, "SOCKSProxy": "127.0.0.1", "SOCKSPort": 1080] as CFDictionary) != ["--proxy", "socks5h://127.0.0.1:1080"] { fails.append("socks proxy") }
