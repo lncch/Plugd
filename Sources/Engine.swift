@@ -498,14 +498,20 @@ final class Engine: ObservableObject {
     /// A paired Bluetooth adapter keeps its port while it's off or out of range, so it only counts as connected once it answers.
     var bluetoothWaiting: Bool { port.map { !Self.isUSB($0) && !Self.isWiFi($0) } == true && adapter == nil }
 
+    /// Newest first. Each date is read once. Equal dates keep the folder's order, so the list does not reshuffle between polls.
+    nonisolated static func newestFirst(_ urls: [URL]) -> [URL] {
+        let dated = urls.map { u in ((try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast, u) }
+        return dated.enumerated().sorted { $0.element.0 != $1.element.0 ? $0.element.0 > $1.element.0 : $0.offset < $1.offset }.map { $0.element.1 }
+    }
+
     func refreshFiles(copiedIn: Set<String> = []) {
         let keys: [URLResourceKey] = [.contentModificationDateKey, .isRegularFileKey]
         let all = (try? FileManager.default.contentsOfDirectory(at: filesDir, includingPropertiesForKeys: keys,
                                                                  options: [.skipsHiddenFiles])) ?? []
-        let date = { (u: URL) in (try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
-        let sorted = all.sorted { date($0) > date($1) }
+        let sorted = Self.newestFirst(all)
         // A backup that shows up while FORScan is open was just saved from the car FORScan is connected to.
-        let new = sorted.filter { Self.isBackup($0) && !files.contains($0) }
+        let known = Set(files)
+        let new = sorted.filter { Self.isBackup($0) && !known.contains($0) }
         let saved = new.map(\.lastPathComponent).filter { !copiedIn.contains($0) }
         if filesLoaded, running, !saved.isEmpty, let log = forscanLog() {
             Task {   // the log can be big: read it off the main thread
@@ -1377,6 +1383,20 @@ final class Engine: ObservableObject {
             (56, true, true, false), (28, false, true, false), (6, false, true, false), (33, false, true, true),
             (22, true, true, true), (22, false, false, false), (1, false, false, false)]
         var fails: [String] = []
+        // Files folder order: newest first, equal dates keep their order, a missing file (no date) goes last.
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("plugd-newest-\(getpid())")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (old, newer) = (Date(timeIntervalSince1970: 1_000), Date(timeIntervalSince1970: 2_000))
+        var urls: [URL] = []
+        for (name, date) in [("a.abt", old), ("b.abt", newer), ("c.abt", old), ("d.abt", newer)] {
+            let u = dir.appendingPathComponent(name)
+            try? Data().write(to: u)
+            try? FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: u.path)
+            urls.append(u)
+        }
+        urls.append(dir.appendingPathComponent("gone.abt"))
+        if Engine.newestFirst(urls).map(\.lastPathComponent) != ["b.abt", "d.abt", "a.abt", "c.abt", "gone.abt"] { fails.append("newestFirst order") }
         for c in cases {
             let d = retryDownload(code: c.code, resuming: c.resuming)
             if d.retry != c.retry || d.restart != c.restart { fails.append("retryDownload(\(c.code), resuming \(c.resuming)) \(d)") }
