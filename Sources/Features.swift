@@ -271,18 +271,41 @@ extension Engine {
     /// Another program has the port open. Checked in poll(), not on every redraw.
     /// `link` is the relay's: while it exists and points to a live pty, the relay holds the adapter,
     /// and only Wine next to it on the link counts. A broken symlink falls through to checking `port`.
-    nonisolated static func portHeld(_ port: String?, link: String = "") -> Bool {
+    /// When the kernel can't say, lsof is asked: "free" is never a guess. `pids` is for the self-test.
+    nonisolated static func portHeld(_ port: String?, link: String = "", among pids: [Int32]? = Proc.all()) -> Bool {
         // The test emulator (PLUGD_PORT) always holds its own pty open, so skip the check there.
         guard let port, port.hasPrefix("/dev/"), ProcessInfo.processInfo.environment["PLUGD_PORT"] == nil else { return false }
         if !link.isEmpty, let tty = try? FileManager.default.destinationOfSymbolicLink(atPath: link),
            FileManager.default.fileExists(atPath: tty) {
-            return Proc.holders(tty) > 1
+            if let n = Proc.holders(tty, among: pids) { return n > 1 }
+            let r = shell("/usr/sbin/lsof", ["-w", "-t", "--", tty])
+            return lsofPIDCount(code: r.code, out: r.out) > 1
         }
-        return Proc.holders(port) > 0
+        if let n = Proc.holders(port, among: pids) { return n > 0 }
+        let r = shell("/usr/sbin/lsof", ["-w", "-t", "--", port])
+        return lsofHeld(code: r.code, out: r.out)
+    }
+
+    /// Number of processes in a successful `lsof -w -t` call, without Plugd itself: it keeps a Bluetooth adapter's port open.
+    nonisolated static func lsofPIDCount(code: Int32, out: String) -> Int {
+        guard code == 0 else { return 0 }
+        return out.split(whereSeparator: \.isNewline).compactMap { Int32($0) }.filter { $0 != getpid() }.count
+    }
+
+    /// lsof exits 0 when a process has the port open, 1 when none does. Its warnings go to the same output,
+    /// so only lines that are process ids count.
+    nonisolated static func lsofHeld(code: Int32, out: String) -> Bool {
+        lsofPIDCount(code: code, out: out) > 0
     }
 
     static func portHeldSelfTest() -> [String] {
         var fails: [String] = []
+        if lsofHeld(code: 1, out: "lsof: usage: lsof [-?hlnNOPRstUvVX] [-A A] [-c c] [-d s] [-F f] [-g [s]] [-i [i]] [-k k] [-m m]") { fails.append("lsof usage text counted as held") }
+        if lsofHeld(code: 1, out: "") { fails.append("empty lsof answer counted as held") }
+        if !lsofHeld(code: 0, out: "1234\n") { fails.append("lsof pid not counted as held") }
+        if lsofPIDCount(code: 1, out: "1234\n5678\n") != 0 { fails.append("lsofPIDCount counted pids on non-zero exit") }
+        if lsofPIDCount(code: 0, out: "lsof: warning\n1234\n5678\n") != 2 { fails.append("lsofPIDCount missed pids") }
+        if lsofHeld(code: 0, out: "\(getpid())\n") { fails.append("Plugd's own port counted as held") }
         var master: Int32 = 0, slave: Int32 = 0
         var name = [CChar](repeating: 0, count: 128)
         if openpty(&master, &slave, &name, nil, nil) == 0 {
@@ -309,6 +332,10 @@ extension Engine {
             holder()
             if Proc.holders(tty) != 1 || checks && !portHeld(tty) { fails.append("another program's port not counted as held") }
             if checks && portHeld(tty, link: link) { fails.append("the relay alone counted as held") }
+            for pids in [nil, [], [1, getpid()]] as [[Int32]?] where Proc.holders(tty, among: pids) != nil {
+                fails.append("an unreadable process list answered \(pids ?? [-1])")
+            }
+            if checks && (!portHeld(tty, among: []) || portHeld(tty, link: link, among: [])) { fails.append("lsof fallback") }
             holder()
             if Proc.holders(tty, room: 1) != 2 { fails.append("two holders, small file list") }
             if checks && !portHeld(tty, link: link) { fails.append("Wine beside the relay not counted as held") }

@@ -546,19 +546,37 @@ final class Engine: ObservableObject {
     /// True only for a FORScan started from this folder, not one from another Wine setup.
     nonisolated static func forscanRunning(in dir: URL) -> Bool { forscanPid(in: dir) != nil }
 
-    /// The process whose name starts with `named` and whose current folder is `dir`. `named` is for the self-test.
-    nonisolated static func forscanPid(in dir: URL, named: String = "FORScan") -> Int32? {
+    /// The process whose name starts with `named` and whose current folder is `dir`. "Not running" is only
+    /// believed when the kernel answered: otherwise lsof is asked. `named` and `pids` are for the self-test.
+    nonisolated static func forscanPid(in dir: URL, named: String = "FORScan", among pids: [Int32]? = Proc.all()) -> Int32? {
         // realpath, not resolvingSymlinksInPath: the latter turns /private/tmp into /tmp, the kernel does not.
         guard let real = realpath(dir.path, nil) else { return nil }
         defer { free(real) }
-        var name = [CChar](repeating: 0, count: 64)
-        return Proc.all().first { pid in
-            guard proc_name(pid, &name, 64) > 0, strncmp(name, named, named.utf8.count) == 0 else { return false }
+        var name = [CChar](repeating: 0, count: 64), answered = false
+        for pid in pids ?? [] where proc_name(pid, &name, 64) > 0 {
+            if pid != getpid() { answered = true }
+            guard strncmp(name, named, named.utf8.count) == 0 else { continue }
             var info = proc_vnodepathinfo()
             let size = Int32(MemoryLayout<proc_vnodepathinfo>.size)
-            guard proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, size) == size else { return false }
-            return withUnsafeBytes(of: &info.pvi_cdir.vip_path) { strcmp($0.baseAddress!.assumingMemoryBound(to: CChar.self), real) == 0 }
+            if proc_pidinfo(pid, PROC_PIDVNODEPATHINFO, 0, &info, size) != size {
+                if kill(pid, 0) != 0 { continue }   // it ended, or it is someone else's
+                answered = false
+                break
+            }
+            if withUnsafeBytes(of: &info.pvi_cdir.vip_path, { strcmp($0.baseAddress!.assumingMemoryBound(to: CChar.self), real) == 0 }) { return pid }
         }
+        if answered { return nil }
+        let out = shell("/usr/sbin/lsof", ["-a", "-d", "cwd", "-c", named, "-Fpn"], env: ["LANG": "en_US.UTF-8"]).out
+        return pid(inLsof: out, cwd: "n" + String(cString: real))
+    }
+
+    /// lsof -Fpn prints "p<pid>" and then that process's "n<folder>".
+    nonisolated static func pid(inLsof out: String, cwd: String) -> Int32? {
+        var pid: Int32?
+        for line in out.split(separator: "\n") {
+            if line.first == "p" { pid = Int32(line.dropFirst()) } else if line == cwd { return pid }
+        }
+        return nil
     }
 
     // MARK: - Setup
@@ -883,6 +901,8 @@ final class Engine: ObservableObject {
             || !needsRelay("/dev/cu.OBDLinkMXPlus", speed: nil, bluetooth: true)
             || !needsRelay("/dev/cu.OBDLinkMXPlus", speed: 38400, bluetooth: true) { fails.append("no relay") }
         if needsRelay("tcp:192.168.0.10:35000", speed: nil, bluetooth: false) { fails.append("relay for Wi-Fi") }
+        let out = "p12\nfcwd\nn/other\np34\nfcwd\nn/a b/FORScan\n"
+        if pid(inLsof: out, cwd: "n/a b/FORScan") != 34 || pid(inLsof: out, cwd: "n/none") != nil { fails.append("pid(inLsof:)") }
         // forscanPid: a real child, found by its folder (with a space, behind the /var symlink) and its name.
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("plugd a \(getpid())")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -896,6 +916,10 @@ final class Engine: ObservableObject {
             if forscanPid(in: folder, named: "sleep") != child.processIdentifier { fails.append("forscanPid by folder") }
             if forscanPid(in: folder.deletingLastPathComponent().appendingPathComponent("none"), named: "sleep") != nil { fails.append("forscanPid for a missing folder") }
             if forscanPid(in: folder) != nil { fails.append("forscanPid took a program with another name") }
+            // The kernel gives no list, an empty one, or only a process that can't be read: lsof still finds it.
+            for pids in [nil, [], [1]] as [[Int32]?] where forscanPid(in: folder, named: "sleep", among: pids) != child.processIdentifier {
+                fails.append("forscanPid without the kernel's list \(pids ?? [-1])")
+            }
             child.terminate()
             child.waitUntilExit()
         } catch { fails.append("forscanPid child") }
