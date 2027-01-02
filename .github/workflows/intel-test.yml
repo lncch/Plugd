@@ -17,6 +17,10 @@ jobs:
           lipo -archs Plugd.app/Contents/MacOS/Plugd
       - uses: actions/checkout@v4
         with: { path: src }
+      - name: Use the newest Xcode on the machine
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          swiftc --version
       - name: Swap in Plugd built from this commit (keeps the release's innoextract, Sparkle and icon)
         run: |
           swiftc -O -parse-as-library -target x86_64-apple-macos12.0 -F Plugd.app/Contents/Frameworks -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks src/Sources/*.swift -o Plugd.app/Contents/MacOS/Plugd
