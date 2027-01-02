@@ -169,10 +169,23 @@ struct ELM {
 
     /// The speeds to try, the remembered one first. The first is tried again after the second:
     /// an adapter that was just plugged in can still be starting, and misses the first try.
+    /// One that needs even longer is found by a late try, so a speed from the end of the list keeps its turn there too.
     static func baudOrder(remembered: Int?) -> [Int] {
         let first = remembered.flatMap { bauds.contains($0) ? $0 : nil } ?? bauds[0]
         let rest = bauds.filter { $0 != first }
-        return [first, rest[0], first] + rest.dropFirst()
+        let order = [first, rest[0], first] + rest.dropFirst()
+        return bauds.firstIndex(of: first)! > 2 ? order + [first] : order
+    }
+
+    static func baudOrderSelfTest() -> [String] {
+        var fails: [String] = []
+        if baudOrder(remembered: 500_000) != [500_000, 38400, 500_000, 115200, 9600, 230400, 2_000_000, 500_000] { fails.append("baudOrder fast") }
+        // Whatever is remembered, no speed has its last try before its turn in the plain list.
+        for r in [nil] + bauds.map(Optional.some) {
+            let order = baudOrder(remembered: r)
+            for (turn, baud) in bauds.enumerated() where (order.lastIndex(of: baud) ?? -1) < turn { fails.append("baudOrder(\(r ?? 0)) tries \(baud) too early") }
+        }
+        return fails
     }
 
     /// A speed is still known at the next launch, and a silent adapter's is forgotten.
