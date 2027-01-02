@@ -758,11 +758,17 @@ extension Engine {
     }
 
     /// The same for the log as bytes. Each id and name comes once: FORScan logs them at every start, and `redact` makes a pass for each.
-    nonisolated static func loggedIdentifiers(_ log: Data) -> (ids: [String], names: [String]) {
-        let idLines = loggedIdentifiers(logLines(log, with: "hardware id:")), nameLines = loggedIdentifiers(logLines(log, with: " info:"))
+    /// A safety net: the parser also reads every one of the last 1500 lines, the ones a report sends, so a miss of `search` can't leak those.
+    nonisolated static func loggedIdentifiers(_ log: Data, search: (Data, String) -> String = { Engine.logLines($0, with: $1) }) -> (ids: [String], names: [String]) {
+        let idLines = loggedIdentifiers(search(log, "hardware id:")), nameLines = loggedIdentifiers(search(log, " info:"))
+        let sent = loggedIdentifiers(lastLines(log, 1500))
+        // Found first, then what only the net saw: the order the parser met them, which is the order `redact` always had.
         // Same bytes, not ==: a String treats two spellings of "é" as equal, and the name search in `redact` does not.
-        var ids = Set<[UInt8]>(), names = Set<[UInt8]>()
-        return (idLines.ids.filter { ids.insert(Array($0.utf8)).inserted }, nameLines.names.filter { names.insert(Array($0.utf8)).inserted })
+        let union = { (found: [String], extra: [String]) -> [String] in
+            var seen = Set<[UInt8]>()
+            return (found + extra).filter { seen.insert(Array($0.utf8)).inserted }
+        }
+        return (union(idLines.ids, sent.ids), union(nameLines.names, sent.names))
     }
 
     /// The ids and names in FORScan's whole log, read off the main thread.
@@ -940,6 +946,14 @@ extension Engine {
         }
         for text in ["", "\n", "a", "a\r\nb\r\nc", "a\nb\nc\n", "a\rb\n\n"] {
             for n in 1...4 where lastLines(Data(text.utf8), n) != lastLines(text, n) { fails.append("lastLines of bytes \(text.debugDescription) \(n)") }
+        }
+        // A byte search that finds nothing: the ids and names in the lines a report sends still go.
+        let sentLog = Data((["Hardware Id: KLZwFAKEidOLD001"] + (1...1600).map { "line \($0)" }
+            + ["Windows info: 6.3, FAKE-PC-NET", "Hardware Id: KLZwFAKEid777777", "again KLZwFAKEid777777 on FAKE-PC-NET"]).joined(separator: "\r\n").utf8)
+        let net = loggedIdentifiers(sentLog, search: { _, _ in "" })
+        let clean = redact(lastLines(sentLog, 1500), secrets: net.ids, user: "jdoe", names: net.names)
+        if net.ids != ["KLZwFAKEid777777"] || net.names != ["FAKE-PC-NET"] || clean.contains("777777") || clean.contains("FAKE-PC-NET") {
+            fails.append("safety net for the lines a report sends \(net)")
         }
         // The whole report from files, as Send builds it: a CRLF log, the hardware id from user.reg, the last 1500 lines.
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("plugd-report-\(getpid())")
