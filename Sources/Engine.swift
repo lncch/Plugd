@@ -1047,14 +1047,26 @@ final class Engine: ObservableObject {
         return lines.isEmpty ? "nothing" : lines.prefix(40).map { String($0.prefix(200)) }.joined(separator: "\n")
     }
 
-    /// FORScan crashes at every start: fetch the installer again and replace its files, then open it.
+    /// FORScan crashes at every start: replace its files from the installer, downloaded again unless a good one is here, then open it.
     func reinstallForscan() async {
         guard !busy, !running else { return }
-        for old in (try? FileManager.default.contentsOfDirectory(at: downloads, includingPropertiesForKeys: nil)) ?? []
-        where old.lastPathComponent.hasPrefix("FORScanSetup") { try? FileManager.default.removeItem(at: old) }
+        busy = true   // the test takes seconds: no second click, no Open
+        let dir = downloads
+        await Task.detached { Self.removeBadInstallers(in: dir) }.value
+        busy = false   // updateForscan takes it again before its first await
         guard await updateForscan() else { return }
         reinstalled = true
         await openForscan()
+    }
+
+    /// Only the newest installer can be reused, so only it is tested and may stay, to spare the download. The rest go.
+    nonisolated static func removeBadInstallers(in dir: URL, innoextract: String = Engine.innoextract) {
+        let setups = ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("FORScanSetup") }
+        let version = { (file: URL) in file.pathExtension == "part" ? nil : setupVersion(file.lastPathComponent) }
+        let newest = setups.filter { version($0) != nil }.max { older(version($0)!, version($1)!) }
+        let keep = newest.flatMap { shell(innoextract, ["--test", "-s", "--language", "eng", $0.path]).code == 0 ? $0 : nil }
+        for file in setups where file != keep { try? FileManager.default.removeItem(at: file) }
     }
 
     func quitForscan() async {
@@ -1408,6 +1420,21 @@ final class Engine: ObservableObject {
         if proxyArgs(web, settings: ["HTTPSEnable": 1, "HTTPSProxy": "10.0.0.1", "HTTPSPort": 7890] as CFDictionary) != ["--proxy", "http://10.0.0.1:7890"] { fails.append("https proxy") }
         if proxyArgs(web, settings: ["SOCKSEnable": 1, "SOCKSProxy": "127.0.0.1", "SOCKSPort": 1080] as CFDictionary) != ["--proxy", "socks5h://127.0.0.1:1080"] { fails.append("socks proxy") }
         if !proxyArgs(web, settings: [:] as CFDictionary).isEmpty { fails.append("proxy without one") }
+        let (v9, v10, part) = ("FORScanSetup2.3.9.release.exe", "FORScanSetup2.3.10.release.exe", "FORScanSetup2.3.11.release.exe.part")
+        let put = { (names: [String]) in for n in names { try? Data("garbage".utf8).write(to: dir.appendingPathComponent(n)) } }
+        let left = { ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).filter { !$0.hasSuffix(".abt") }.sorted() }
+        put([v9, v10, "FORScanSetup.exe", "other.txt"])
+        removeBadInstallers(in: dir, innoextract: "/usr/bin/true")   // a test that passes keeps the newest only
+        if left() != [v10, "other.txt"] { fails.append("removeBadInstallers newest: \(left())") }
+        put([part])
+        removeBadInstallers(in: dir, innoextract: "/usr/bin/true")
+        if left() != [v10, "other.txt"] { fails.append("removeBadInstallers .part: \(left())") }
+        put([v9, part])
+        removeBadInstallers(in: dir)   // the real test: garbage does not pass
+        if left() != ["other.txt"] { fails.append("removeBadInstallers garbage: \(left())") }
+        try? Data().write(to: dir.appendingPathComponent(v10))
+        removeBadInstallers(in: dir)
+        if left() != ["other.txt"] { fails.append("removeBadInstallers empty: \(left())") }
         return fails
     }
 
