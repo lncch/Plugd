@@ -496,8 +496,10 @@ private struct TraceRow: View {
             HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: pid.title).foregroundStyle(Theme.soft).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
-                    Steady(number("0")) { number(value.map { "\u{2066}\(pid.format($0))\u{2069}" } ?? "–") }
-                    if !room.short { Steady(extent("0")) { extent(range).lineLimit(1).minimumScaleFactor(0.6) } }   // its box has no room for a second line
+                    let now = value.map { "\u{2066}\(pid.format($0))\u{2069}" } ?? "–", range = range
+                    // Longer text may shrink or take a second line, so it gets no box. The counts include the two direction marks.
+                    Steady(number("0"), when: now.count <= 9) { number(now) }
+                    if !room.short { Steady(extent("0"), when: range.count <= 19) { extent(range) } }
                 }
                 .padding(.trailing, 12).frame(width: Self.label(room), alignment: .leading)
                 Steady(Color.clear) { TraceView(points: history, least: Trace.least(pid.unit)) }.frame(height: room.short ? 42 : 48)
@@ -529,9 +531,11 @@ private struct TraceRow: View {
 
 /// What changes many times a second, over a box that keeps its size. Without the box every new number made SwiftUI measure the whole page again.
 private struct Steady<Box: View, Content: View>: View {
-    let box: Box, content: Content
-    init(_ box: Box, @ViewBuilder _ content: () -> Content) { (self.box, self.content) = (box, content()) }
-    var body: some View { box.frame(maxWidth: .infinity, alignment: .leading).hidden().overlay(alignment: .leading) { content } }
+    let box: Box, fits: Bool, content: Content
+    init(_ box: Box, when fits: Bool = true, @ViewBuilder _ content: () -> Content) { (self.box, self.fits, self.content) = (box, fits, content()) }
+    var body: some View {
+        if fits { box.frame(maxWidth: .infinity, alignment: .leading).hidden().overlay(alignment: .leading) { content } } else { content }
+    }
 }
 
 /// Where the points of a line go.
