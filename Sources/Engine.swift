@@ -195,6 +195,8 @@ final class Engine: ObservableObject {
     @Published var prompt: Prompt?
     /// What was typed in a report that was not sent.
     var reportDraft = (text: "", email: "")
+    /// The same for an idea.
+    var ideaDraft = (text: "", email: "")
     /// FORScan's log size when FORScan opened, so "Did it work?" reads only this session's part.
     var forscanLogStart: UInt64?
     /// A backup of this FORScan session differed from the one before it.
@@ -264,7 +266,7 @@ final class Engine: ObservableObject {
 
     /// Switches between the two setups. Nothing is deleted, so switching back finds everything as it was.
     func useNative(_ on: Bool) async {
-        guard on != native, !busy, !running else { return }
+        guard on != native, !on || Self.canSkipRosetta, !busy, !running else { return }
         busy = true
         await stopLive()
         await warmTask?.value
@@ -273,14 +275,17 @@ final class Engine: ObservableObject {
         await stopRelay()
         native = on
         UserDefaults.standard.set(on, forKey: "withoutRosetta")
+        pollCount += 1   // discard any background poll started for the other setup
         forscanLogStart = nil
         reinstalled = false
         carLogRead = 0; logSizeChecked = nil   // each setup has its own FORScan log
+        if case .failed = rosetta { rosetta = .waiting }
         wine = .waiting; forscan = .waiting   // a red "failed" belongs to the other setup
         refreshSteps()
         readMappedPort()
         readLicense()
         readInstalledVersion()
+        checkConnected()
         if on, !ready { withoutForscan = false }   // shows Set Up
         say(on ? "Switched to FORScan without Rosetta" : "Switched to FORScan with Rosetta")
         busy = false
@@ -636,22 +641,45 @@ final class Engine: ObservableObject {
         let (url, release, sha) = native ? (Self.nativeURL, Self.nativeRelease, Self.nativeSHA256) : (Self.wineURL, Self.wineRelease, Self.wineSHA256)
         let tarball = downloads.appendingPathComponent(native ? "wine-without-rosetta.tar.xz" : "wine.tar.xz")
         if !fm.fileExists(atPath: wineBin.appendingPathComponent("wine").path) {
-            do {
-                try await download(url, to: tarball, label: "Downloading Wine") { self.wine = .running($0) }
-            } catch {
-                // The file may have been renamed again; the SHA-256 check below still guards whatever comes back.
-                guard let json = await Self.fetchOnce(release),
-                      let moved = Self.wineAsset(inRelease: json, sha: sha), moved != url else { wine = .failed("Download failed"); throw error }
-                say("Wine moved to \(moved.lastPathComponent)")
+            // True when the file holds bytes from an earlier try, so a wrong checksum is worth one more download.
+            func get(_ from: URL) async throws -> Bool {
+                try await download(from, to: tarball, label: "Downloading Wine", sha: sha) { self.wine = .running($0) }
+            }
+            var from = url
+            var reused = fm.isReadableFile(atPath: tarball.path)   // finished before Plugd closed; checked below. One an antivirus app locked is downloaded again
+            if !reused {
                 do {
-                    try await download(moved, to: tarball, label: "Downloading Wine") { self.wine = .running($0) }
+                    reused = try await get(url)
                 } catch {
-                    wine = .failed("Download failed"); throw error   // red text and "Report This Problem", not back to waiting
+                    if error is Blocked { throw error }
+                    // The file may have been renamed again; the SHA-256 check below still guards whatever comes back.
+                    guard let json = await Self.fetchOnce(release),
+                          let moved = Self.wineAsset(inRelease: json, sha: sha), moved != url else { wine = .failed("Download failed"); throw error }
+                    say("Wine moved to \(moved.lastPathComponent)")
+                    from = moved
+                    do {
+                        reused = try await get(moved)
+                    } catch {
+                        if error is Blocked { throw error }
+                        wine = .failed("Download failed"); throw error   // red text and "Report This Problem", not back to waiting
+                    }
                 }
             }
             wine = .running("Checking Wine…")
-            let sum = await Self.run("/usr/bin/shasum", ["-a", "256", tarball.path])
+            var sum = await Self.run("/usr/bin/shasum", ["-a", "256", tarball.path])
             try Blocked.check(tarball)
+            if reused, !sum.out.hasPrefix(sha + " ") {
+                say("Wine download didn't match, downloading it again")
+                try? fm.removeItem(at: tarball)
+                do {
+                    _ = try await get(from)
+                } catch {
+                    wine = .failed("Download failed"); throw error
+                }
+                wine = .running("Checking Wine…")
+                sum = await Self.run("/usr/bin/shasum", ["-a", "256", tarball.path])
+                try Blocked.check(tarball)
+            }
             guard sum.out.hasPrefix(sha + " ") else {
                 try? fm.removeItem(at: tarball)
                 wine = .failed("Wine download didn't match")
@@ -661,11 +689,12 @@ final class Engine: ObservableObject {
             // Unpack beside the final folder and move it in one step: a full disk must not leave half a Wine that looks installed.
             let wineDir = home.appendingPathComponent("wine"), unpacking = home.appendingPathComponent("wine.unpacking")
             try? fm.removeItem(at: unpacking)
+            defer { try? fm.removeItem(at: unpacking) }
             try fm.createDirectory(at: unpacking, withIntermediateDirectories: true)
             let r = await Self.run("/usr/bin/tar", ["-xf", tarball.path, "-C", unpacking.path])
             guard r.code == 0 else {
-                try? fm.removeItem(at: unpacking)
                 try Blocked.check(tarball)
+                // The download stays: its checksum was right, so the next try (after a full disk, say) can use it.
                 wine = .failed("Unpack failed"); throw Fail("tar: \(r.out.suffix(300))")
             }
             try? fm.removeItem(at: wineDir)
@@ -1317,13 +1346,21 @@ final class Engine: ObservableObject {
         return fails
     }
 
-    private func download(_ url: URL, to file: URL, label: String, progress: @escaping (String) -> Void) async throws {
+    /// `sha`: the caller checks the finished file against it, so a part may be kept for the next try.
+    /// Returns true when curl continued an earlier part.
+    @discardableResult
+    private func download(_ url: URL, to file: URL, label: String, sha: String? = nil, progress: @escaping (String) -> Void) async throws -> Bool {
         var req = URLRequest(url: url, timeoutInterval: 10)
         req.httpMethod = "HEAD"
         let total = (try? await URLSession.shared.data(for: req).1.expectedContentLength) ?? -1
-        let tmp = file.appendingPathExtension("part")
+        // The SHA in the name keeps a part of another Wine version out.
+        let tmp = file.appendingPathExtension(sha.map { "\($0.prefix(8)).part" } ?? "part")
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? FileManager.default.removeItem(at: tmp)
+        // The curl of a Plugd that quit keeps running: stop it, so two never write one file.
+        _ = await Self.run("/usr/bin/pkill", ["-9", "-f", Self.curlWriting(tmp.path)])
+        // A part an antivirus app locked would fail every later try.
+        if sha == nil || !FileManager.default.isReadableFile(atPath: tmp.path) { try? FileManager.default.removeItem(at: tmp) }
+        var resumed = false
         let watcher = Task { @MainActor in
             while !Task.isCancelled {
                 let size = (try? FileManager.default.attributesOfItem(atPath: tmp.path)[.size] as? Int64) ?? 0
@@ -1342,7 +1379,7 @@ final class Engine: ObservableObject {
             let resuming = ((try? FileManager.default.attributesOfItem(atPath: tmp.path)[.size] as? Int64) ?? 0) > 0
             var args = ["-fsSL", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "30",
                         "--speed-limit", "1024", "--speed-time", "30", "-o", tmp.path, url.absoluteString]
-            if resuming { args += ["-C", "-"] }
+            if resuming { args += ["-C", "-"]; resumed = true }
             args += Self.proxyArgs(url)
             r = await Self.run("/usr/bin/curl", args, timeout: 3600)
             if r.code == 0 { break }
@@ -1353,12 +1390,23 @@ final class Engine: ObservableObject {
             try await Task.sleep(nanoseconds: UInt64(2 * attempt) * 1_000_000_000)
         }
         guard r.code == 0 else {
-            try? FileManager.default.removeItem(at: tmp)
+            if !Self.keepPart(code: r.code, checked: sha != nil) { try? FileManager.default.removeItem(at: tmp) }
             throw Fail("\(label) failed: \(r.out.suffix(200))")
         }
         try Blocked.check(tmp)
         try? FileManager.default.removeItem(at: file)
         try FileManager.default.moveItem(at: tmp, to: file)
+        return resumed
+    }
+
+    /// `pkill -f` pattern for a curl that writes to `path`.
+    nonisolated static func curlWriting(_ path: String) -> String {
+        "curl .*-o " + NSRegularExpression.escapedPattern(for: path) + " "
+    }
+
+    /// After a failed download: keep the part only after network trouble, and only when a checksum will prove the result.
+    nonisolated static func keepPart(code: Int32, checked: Bool) -> Bool {
+        checked && retryDownload(code: code, resuming: false).retry
     }
 
     /// The proxy from System Settings, which curl does not look at by itself.
@@ -1401,6 +1449,11 @@ final class Engine: ObservableObject {
             let d = retryDownload(code: c.code, resuming: c.resuming)
             if d.retry != c.retry || d.restart != c.restart { fails.append("retryDownload(\(c.code), resuming \(c.resuming)) \(d)") }
         }
+        if !keepPart(code: 56, checked: true) || keepPart(code: 56, checked: false) || keepPart(code: 23, checked: true) { fails.append("keepPart") }
+        let path = "/Users/a (1)/Application Support/Plugd/x.part"
+        let line = "/usr/bin/curl -fsSL -o \(path) https://x"
+        if line.range(of: curlWriting(path), options: .regularExpression) == nil
+            || line.range(of: curlWriting(path + ".other"), options: .regularExpression) != nil { fails.append("curlWriting") }
         let web = URL(string: "https://forscan.org")!
         if proxyArgs(web, settings: ["HTTPSEnable": 1, "HTTPSProxy": "10.0.0.1", "HTTPSPort": 7890] as CFDictionary) != ["--proxy", "http://10.0.0.1:7890"] { fails.append("https proxy") }
         if proxyArgs(web, settings: ["SOCKSEnable": 1, "SOCKSProxy": "127.0.0.1", "SOCKSPort": 1080] as CFDictionary) != ["--proxy", "socks5h://127.0.0.1:1080"] { fails.append("socks proxy") }

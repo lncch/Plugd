@@ -91,6 +91,19 @@ test("handler: problem with a log saves the file, opens an issue, emails", async
   assert.equal(f.mails[0].subject, "Problem: It froze");
 });
 
+test("handler: an idea opens an issue and emails, and never saves a log", async () => {
+  const f = fake();
+  const res = await worker.fetch(post({ kind: "idea", app, text: "@octocat a dark icon", email: "me@x.org", log: "a log" }), f.env);
+  assert.equal(res.status, 200);
+  assert.deepEqual(f.calls, ["POST /issues"]);
+  assert.equal(f.mails[0].subject, "Idea: @octocat a dark icon");
+  const issue = issueFor(ok({ kind: "idea", app, text: "@octocat a dark icon", email: "me@x.org" }), null);
+  assert.deepEqual(issue.labels, ["idea"]);
+  assert.ok(issue.body.startsWith("~~~~text\n@octocat a dark icon\n~~~~"), "text not fenced");
+  assert.match(issue.body, /\| Reply to \| `me@x\.org` \|$/);
+  bad({ kind: "idea", app, text: "  " }, "text");
+});
+
 test("handler: rate limit, wrong path, bad body", async () => {
   assert.equal((await worker.fetch(post({ kind: "worked", app }), fake({ limited: true }).env)).status, 429);
   const everyone = fake();
@@ -151,6 +164,9 @@ test("issueFor cuts the title by code points, never inside an emoji", () => {
   const title = issueFor(ok({ kind: "problem", app, text: "a".repeat(59) + "\u{1F697} rest of the line" }), null).title;
   assert.equal(title, "Problem: " + "a".repeat(59) + "\u{1F697}…");
   assert.equal(issueFor(ok({ kind: "problem", app, text: "\u{1F697}".repeat(60) }), null).title, "Problem: " + "\u{1F697}".repeat(60));
+  assert.equal(issueFor(ok({ kind: "problem", app, text: "```\nCannot connect\n```" }), null).title, "Problem: Cannot connect");
+  assert.equal(issueFor(ok({ kind: "idea", app, text: "| | |\nDark icon" }), null).title, "Idea: Dark icon");
+  assert.equal(issueFor(ok({ kind: "idea", app, text: "```|||" }), null).title, "Idea: (no title)");
 });
 
 test("base64 is the same with and without the runtime's toBase64", () => {

@@ -1,8 +1,8 @@
 # Plugd report server
 
-A Cloudflare Worker at `https://reports.almoayyad.dev/report`. Plugd posts problem reports and
-"Did it work?" answers here (`Sources/Report.swift`). Each one becomes an issue in the private repo
-`lncch/plugd-reports`; a problem report's log is saved as a file there, and the owner gets an email.
+A Cloudflare Worker at `https://reports.almoayyad.dev/report`. Plugd posts problem reports, feature
+ideas and "Did it work?" answers here (`Sources/Report.swift`). Each one becomes an issue in the private repo
+`lncch/plugd-reports`; a problem report's log is saved as a file there. The owner gets an email for problems and ideas.
 
 ## Test
 
