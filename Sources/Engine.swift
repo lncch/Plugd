@@ -253,7 +253,40 @@ final class Engine: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.pollInBackground() }
         }
+        watchPorts()
         checkConnected()
+    }
+
+    /// When a serial port last came or went, as macOS told it.
+    var portsChanged = Date.distantPast
+
+    /// macOS tells when a serial port comes or goes, so a plug does not wait for the next poll. Set up once, kept until Plugd quits.
+    /// The timer still finds everything else, and a change that was missed here.
+    private func watchPorts() {
+        guard let notify = IONotificationPortCreate(kIOMainPortDefault) else { return }
+        IONotificationPortSetDispatchQueue(notify, .main)
+        for kind in [kIOMatchedNotification, kIOTerminatedNotification] {
+            var ports: io_iterator_t = 0
+            IOServiceAddMatchingNotification(notify, kind, IOServiceMatching("IOSerialBSDClient"), { _, ports in
+                Engine.drain(ports)
+                Task { @MainActor in
+                    Engine.active?.portsChanged = Date()
+                    Engine.active?.pollInBackground()
+                }
+            }, nil, &ports)
+            Self.drain(ports)   // the ports that are there already
+        }
+    }
+
+    /// macOS tells about the next change only after this list was read to its end.
+    nonisolated private static func drain(_ ports: io_iterator_t) {
+        while case let port = IOIteratorNext(ports), port != 0 { IOObjectRelease(port) }
+    }
+
+    /// An adapter needs a moment to start, and one that is asked too early counts as not answering.
+    /// 1 s is how long a plug went unseen on average when only the timer looked.
+    nonisolated static func startWait(since plugged: Date, now: Date = Date()) -> TimeInterval {
+        min(1, max(0, 1 - now.timeIntervalSince(plugged)))   // never more, also when the clock was set back
     }
 
     /// COM1 stays in the registry between launches; re-mapping it costs a full Wine start.
@@ -487,6 +520,8 @@ final class Engine: ObservableObject {
         check(mac + ["cu.OBDLinkMXPlus", "cu.FTDI-Unknown"], "", "/dev/cu.OBDLinkMXPlus", usb: ["cu.FTDI-Unknown"]) // Bluetooth by name beats an unknown USB port
         check(mac + ["cu.OBDLinkMXPlus", "cu.usbserial-120"], "", "/dev/cu.usbserial-120") // a known USB prefix beats Bluetooth
         check(mac + ["cu.Konnwei-BT"], "", "/dev/cu.Konnwei-BT")                     // a new Bluetooth word
+        let now = Date()
+        if startWait(since: now, now: now) != 1 || startWait(since: now - 5, now: now) != 0 || startWait(since: .distantPast) != 0 || startWait(since: now + 60, now: now) != 1 { fails.append("startWait") }
         if serialPorts(mac) != ["cu.AlmoayadsAirPodsPro"] { fails.append("serialPorts \(serialPorts(mac))") }
         if otherPorts(mac) != [] || otherPorts(mac + ["cu.usbserial-120"]) != [] { fails.append("otherPorts \(otherPorts(mac))") }   // AirPods not offered
         if otherPorts(mac + ["cu.BeatsStudio", "cu.MySpeaker", "cu.Headphones"]) != [] { fails.append("otherPorts offered audio device") }
