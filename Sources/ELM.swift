@@ -76,8 +76,8 @@ struct ELM {
     static let bauds = [38400, 115200, 9600, 230400, 2_000_000, 500_000]
     /// The fastest speed Wine accepts on macOS.
     static let wineMax = 230400
-    /// The speed the adapter at `path` answered at, once it has.
-    static func speed(_ path: String) -> Int? { memo[path] }
+    /// The speed the adapter at `path` answered at, once it has since Plugd started: another adapter can be on that port by now.
+    static func speed(_ path: String) -> Int? { memo.confirmed(path) }
 
     /// The speed that worked last time on each port, tried first so a slow guess isn't repeated. Kept for the next launch.
     private final class Memo: @unchecked Sendable {
@@ -85,9 +85,11 @@ struct ELM {
         private var bauds = UserDefaults.standard.dictionary(forKey: "adapterSpeeds") as? [String: Int] ?? [:] {
             didSet { if bauds != oldValue { UserDefaults.standard.set(bauds, forKey: "adapterSpeeds") } }
         }
+        private var checked: Set<String> = []
+        func confirmed(_ path: String) -> Int? { lock.lock(); defer { lock.unlock() }; return checked.contains(path) ? bauds[path] : nil }
         subscript(path: String) -> Int? {
             get { lock.lock(); defer { lock.unlock() }; return bauds[path] }
-            set { lock.lock(); defer { lock.unlock() }; bauds[path] = newValue }
+            set { lock.lock(); defer { lock.unlock() }; bauds[path] = newValue; checked.insert(path) }
         }
     }
     private static let memo = Memo()
@@ -188,13 +190,13 @@ struct ELM {
         return fails
     }
 
-    /// A speed is still known at the next launch, and a silent adapter's is forgotten.
+    /// A speed is still tried first at the next launch but not trusted before the adapter answers, and a silent adapter's is forgotten.
     static func memoSelfTest() -> [String] {
         let memo = Memo(), port = "self-test"
         memo[port] = 9600
-        let kept = Memo()[port]
+        let next = Memo(), kept = next[port] == 9600 && next.confirmed(port) == nil && memo.confirmed(port) == 9600
         memo[port] = nil
-        return kept == 9600 && Memo()[port] == nil ? [] : ["speed not kept for the next launch"]
+        return kept && Memo()[port] == nil ? [] : ["speed not kept for the next launch"]
     }
 
     // MARK: Wi-Fi adapters
