@@ -778,6 +778,7 @@ final class Engine: ObservableObject {
             say("License shown to tester: \(text.prefix(60))…")
             return true
         }
+        NSApp?.requestUserAttention(.informationalRequest)   // Set Up waits here until the person looks: bounce the Dock icon once if Plugd is in the background
         return await withCheckedContinuation { c in
             eulaAnswer = c
             eulaText = text
