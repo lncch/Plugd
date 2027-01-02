@@ -1318,9 +1318,6 @@ final class Engine: ObservableObject {
     }
 
     private func download(_ url: URL, to file: URL, label: String, progress: @escaping (String) -> Void) async throws {
-        // A Mac that goes to sleep by itself stops the download.
-        let awake = ProcessInfo.processInfo.beginActivity(options: .idleSystemSleepDisabled, reason: "Plugd is downloading")
-        defer { ProcessInfo.processInfo.endActivity(awake) }
         var req = URLRequest(url: url, timeoutInterval: 10)
         req.httpMethod = "HEAD"
         let total = (try? await URLSession.shared.data(for: req).1.expectedContentLength) ?? -1
@@ -1339,6 +1336,9 @@ final class Engine: ObservableObject {
             }
         }
         defer { watcher.cancel() }
+        // A Mac that goes to sleep by itself stops the download.
+        let awake = ProcessInfo.processInfo.beginActivity(options: .idleSystemSleepDisabled, reason: "Plugd is downloading")
+        defer { ProcessInfo.processInfo.endActivity(awake) }
         // curl often dies part way (exit 56, "Connection reset by peer"): try again, resuming the partial file.
         var r = (code: Int32(0), out: "")
         for attempt in 1...6 {
