@@ -86,8 +86,11 @@ extension Engine {
         guard canUseAdapter else { return }
         serialBusy = true
         defer { serialBusy = false }
+        while case let wait = Self.startWait(since: portsChanged), wait > 0, !Task.isCancelled { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+        let asked = Date()
         let info = await Task.detached { ELM.probe(port) }.value
-        guard self.port == port else { return }   // the adapter changed while it answered
+        // The adapter changed, or was plugged in again, while it answered: ask the one that is there now.
+        guard self.port == port, portsChanged <= asked else { Task { await probeAdapter() }; return }
         adapter = info
         noAnswer = info == nil && !Self.isWiFi(port)
         if let info, info.lowBattery, info.inCar { note(Event.battery, car: carID, volts: info.volts) }
