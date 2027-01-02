@@ -25,6 +25,7 @@ extension Engine {
                 }
                 let vin = e.vin()
                 await MainActor.run { self.recognize(vin: vin) }
+                var live = ELM.Live(e)
                 var misses = 0, heard = Date(), quiet: [UInt8: Int] = [:]
                 while !Task.isCancelled {
                     var got = false, answered = Set<UInt8>()
@@ -32,17 +33,19 @@ extension Engine {
                     // The whole window updates with every change, so readings go to the screen at most 10 times a second.
                     var fresh: [UInt8: Double] = [:]
                     var shown = Date()
-                    for pid in pids where !Task.isCancelled {
-                        guard let v = e.value(of: pid) else {
+                    var left = pids
+                    while !left.isEmpty, !Task.isCancelled {
+                        let values = live.next(&left)
+                        if values.isEmpty {
                             // A frozen adapter: with many readings, three empty passes would take minutes.
                             if Date().timeIntervalSince(heard) > 12 { return Task.isCancelled ? nil : "The car stopped answering" }
                             continue
                         }
                         heard = Date()
                         got = true
-                        answered.insert(pid.id)
-                        fresh[pid.id] = v
-                        if Date().timeIntervalSince(shown) >= 0.1 {
+                        answered.formUnion(values.keys)
+                        fresh.merge(values) { $1 }
+                        if !left.isEmpty, Date().timeIntervalSince(shown) >= 0.1 {   // the last ones go with the whole pass, below
                             let new = fresh
                             await MainActor.run { self.readings.live.merge(new) { $1 } }
                             fresh = [:]
