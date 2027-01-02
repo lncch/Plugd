@@ -176,6 +176,10 @@ def no_stops(page):
     """The site's style: no full stop at the end of a headline, a line or a paragraph. Between two sentences it stays."""
     return re.sub(r"(?<!\.)[.。](?=(?:\s*</(?:a|b|strong|em|i|span|code|small)>)*\s*(?:</(?:h\d|p|li|dt|dd|td|th|div|label|summary|button|figcaption)>|<input))", "", page)
 
+# Chrome on a slow link fetches the pictures far below the fold at once, and the top picture waits for them. Held back until
+# the page has loaded or is scrolled. In the page itself, so that nothing stays hidden when site.js does not arrive.
+HOLD = "<script>(function(c){c.add('early');function go(){c.remove('early')}addEventListener('load',go);addEventListener('scroll',go,{once:true,passive:true})})(document.documentElement.classList)</script>\n"
+
 def build():
     css, js = read(HERE, "site.css"), read(HERE, "site.js")
     ver = hashlib.sha256((css + js).encode()).hexdigest()[:8]
@@ -200,7 +204,7 @@ def build():
 <meta name="theme-color" content="#0B0B0B">
 {top}<link rel="icon" href="{up}img/icon.png?v=0.5.0">
 {fonts}<link rel="stylesheet" href="{up}site.css?v={ver}">
-<noscript><style>.win, .try, .wire p, #hold {{ display: none; }}</style></noscript>
+{HOLD if kind == "home" else ""}<noscript><style>.win, .try, .wire p, #hold {{ display: none; }}</style></noscript>
 <script src="{up}site.js?v={ver}" defer></script>
 </head>
 <body class="{kind}">
