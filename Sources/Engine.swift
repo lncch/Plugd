@@ -1050,11 +1050,21 @@ final class Engine: ObservableObject {
     /// FORScan crashes at every start: fetch the installer again and replace its files, then open it.
     func reinstallForscan() async {
         guard !busy, !running else { return }
-        for old in (try? FileManager.default.contentsOfDirectory(at: downloads, includingPropertiesForKeys: nil)) ?? []
-        where old.lastPathComponent.hasPrefix("FORScanSetup") { try? FileManager.default.removeItem(at: old) }
+        busy = true   // the test takes seconds: no second click, no Open
+        let dir = downloads
+        await Task.detached { Self.removeBadInstallers(in: dir) }.value
+        busy = false   // updateForscan takes it again before its first await
         guard await updateForscan() else { return }
         reinstalled = true
         await openForscan()
+    }
+
+    /// A good installer stays, so it is not downloaded again; one innoextract can't read (damaged, locked, `.part`) goes.
+    nonisolated static func removeBadInstallers(in dir: URL, innoextract: String = Engine.innoextract) {
+        for file in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+        where file.lastPathComponent.hasPrefix("FORScanSetup") && shell(innoextract, ["--test", "-s", "--language", "eng", file.path]).code != 0 {
+            try? FileManager.default.removeItem(at: file)
+        }
     }
 
     func quitForscan() async {
@@ -1401,6 +1411,13 @@ final class Engine: ObservableObject {
             let d = retryDownload(code: c.code, resuming: c.resuming)
             if d.retry != c.retry || d.restart != c.restart { fails.append("retryDownload(\(c.code), resuming \(c.resuming)) \(d)") }
         }
+        let setups = ["FORScanSetup1.release.exe", "FORScanSetup2.release.exe", "FORScanSetup3.release.exe.part"]
+        for (name, text) in zip(setups + ["other.txt"], ["", "garbage", "garbage", "x"]) { try? Data(text.utf8).write(to: dir.appendingPathComponent(name)) }
+        let there = { (setups + ["other.txt"]).filter { FileManager.default.fileExists(atPath: dir.appendingPathComponent($0).path) } }
+        removeBadInstallers(in: dir, innoextract: "/usr/bin/true")   // a test that passes keeps the file
+        if there() != setups + ["other.txt"] { fails.append("removeBadInstallers deleted a good file") }
+        removeBadInstallers(in: dir)
+        if there() != ["other.txt"] { fails.append("removeBadInstallers left \(there())") }
         let web = URL(string: "https://forscan.org")!
         if proxyArgs(web, settings: ["HTTPSEnable": 1, "HTTPSProxy": "10.0.0.1", "HTTPSPort": 7890] as CFDictionary) != ["--proxy", "http://10.0.0.1:7890"] { fails.append("https proxy") }
         if proxyArgs(web, settings: ["SOCKSEnable": 1, "SOCKSProxy": "127.0.0.1", "SOCKSPort": 1080] as CFDictionary) != ["--proxy", "socks5h://127.0.0.1:1080"] { fails.append("socks proxy") }
