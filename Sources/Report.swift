@@ -2,11 +2,11 @@ import AppKit
 import SwiftUI
 import Foundation
 
-/// What a problem report or a "Did it work?" answer sends. The server checks the same fields: server/reports/worker.js.
+/// What a problem report, an idea or a "Did it work?" answer sends. The server checks the same fields: server/reports/worker.js.
 struct ReportPayload: Encodable {
     struct App: Encodable { let version, build, macos, arch: String }
     struct Adapter: Encodable { let name, chip, version, link: String? }
-    let kind: String          // "problem" or "worked"
+    let kind: String          // "problem", "idea" or "worked"
     var text: String?
     var email: String?
     let app: App
@@ -51,9 +51,9 @@ extension Engine {
         // A problem with no adapter plugged in must say so.
         let used = port == nil && kind == "worked" ? unplugged : nil
         return Self.payload(kind: kind, text: text, email: email, log: log, car: car, adapterName: adapterName ?? foundAdapterName,
-                     chip: used?.chip ?? chip, adapterVersion: (used?.info ?? adapter)?.version, port: used?.port ?? port,
+                     chip: used?.chip ?? chip, adapterVersion: (used?.info ?? adapter)?.version, port: kind == "idea" ? nil : used?.port ?? port,   // an idea says nothing about the adapter
                      secrets: text == nil ? [] : Self.secrets(prefix.appendingPathComponent("user.reg")) + ids,
-                     names: text == nil ? [] : names, native: native)
+                     names: text == nil ? [] : names, native: native && kind != "idea")
     }
 
     /// What the adapter calls itself: "OBDLink EX". Nil for the many that say nothing.
@@ -140,6 +140,8 @@ extension Engine {
         if !problem.contains(#""text":"It froze""#) || problem.contains(#""email""#) || !problem.contains(#""link":"wifi""#) {
             fails.append("problem payload \(problem)")
         }
+        let e = Engine(), wish = json({ e.port = "/dev/cu.usbserial-120"; return e.payload(kind: "idea", text: "A dark icon for 1FAHP2E89DG123456", email: "a@b.co", ids: ["KLZwFAKEid123456"]) }())
+        if !wish.contains(#""kind":"idea""#) || !wish.contains("A dark icon for [VIN]") || !wish.contains("a@b.co") || wish.contains("123456") || wish.contains(#""adapter""#) || wish.contains(#""log""#) || wish.contains("no Rosetta") { fails.append("idea payload \(wish)") }
         if json(payload(kind: "problem", text: "x")).contains(#""adapter""#) { fails.append("adapter sent with no port") }
         if json(payload(kind: "problem", text: "FORScan says VIN: 1FA*********23456")).contains("23456") { fails.append("VIN left in the user's text") }
         if json(payload(kind: "problem", text: "My hardware id is KLZwFAKEid123456", secrets: ["KLZwFAKEid123456"])).contains("FAKEid") {
@@ -162,6 +164,7 @@ extension String {
 /// The sheet the window shows next. It waits while no Plugd window is open.
 enum Prompt: Identifiable {
     case report(String)        // the text to start with
+    case idea                  // a feature someone wants
     case worked(CarInfo, Date) // asked at that time; dropped after 24 hours
     case backup                // no As-Built backup yet, at Open FORScan
     case change(Mod)           // a line of My changes to add or edit
@@ -169,6 +172,7 @@ enum Prompt: Identifiable {
     var id: String {
         switch self {
         case .report: "report"
+        case .idea: "idea"
         case .worked: "worked"
         case .backup: "backup"
         case .whichCar: "whichCar"
@@ -185,12 +189,12 @@ extension Engine {
     func askIfItWorked() {
         guard let start = forscanLogStart else { return }
         forscanLogStart = nil
-        switch prompt { case .report, .whichCar, .change: return; default: break }   // never replace a report being written, or the question which car it was
+        switch prompt { case .report, .idea, .whichCar, .change: return; default: break }   // never replace a report being written, or the question which car it was
         guard Settings.on("askWorked"), !UserDefaults.standard.bool(forKey: askedWorkedKey),
               let url = forscanLog() else { return }
         Task {
             guard let car = await Task.detached(operation: { Self.sessionCar(url, from: start) }).value else { return }
-            switch prompt { case .report, .whichCar, .change: return; default: break }   // started while the log was read
+            switch prompt { case .report, .idea, .whichCar, .change: return; default: break }   // started while the log was read
             prompt = .worked(car, Date())
         }
     }
@@ -291,6 +295,7 @@ struct PromptSheet: View {
     var body: some View {
         switch prompt {
         case .report(let text): ReportSheet(text: text)
+        case .idea: ReportSheet(text: "", idea: true)
         case .worked(let car, _): WorkedSheet(car: car)
         case .backup: BackupSheet()
         case .change(let mod): ChangeSheet(mod: mod)
@@ -299,9 +304,11 @@ struct PromptSheet: View {
     }
 }
 
+/// The form for a problem, or for an idea: the same without the logs.
 struct ReportSheet: View {
     @EnvironmentObject var engine: Engine
     @State var text: String
+    var idea = false
     @State private var start = ""      // the text the form opened with
     @State private var email = ""
     @State private var includeLog = true
@@ -311,37 +318,46 @@ struct ReportSheet: View {
     @FocusState private var inEmail: Bool
 
     private var empty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var question: LocalizedStringKey { idea ? "What would you like Plugd to do?" : "What went wrong?" }
+    private var draft: (text: String, email: String) {
+        get { idea ? engine.ideaDraft : engine.reportDraft }
+        nonmutating set { if idea { engine.ideaDraft = newValue } else { engine.reportDraft = newValue } }
+    }
     private var problem: LocalizedStringKey? {
         switch result {
         case .offline: "Could not send. Check your internet connection. If your Mac is on the adapter's Wi-Fi, join your normal Wi-Fi first. Then click Try Again"
         case .busy: "Too many reports came in at once. Wait a minute, then click Try Again"
-        case .failed: "Could not send. Try again in a few minutes, or send it by email"
+        case .failed: idea ? "Could not send. Try again in a few minutes" : "Could not send. Try again in a few minutes, or send it by email"
         default: nil
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Report a Problem").headline()
+            Text(idea ? "Suggest a Feature" : "Report a Problem").headline()
             if result == .ok {
                 Label("Sent. Thank you", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.good).font(.ui(13, .semibold))
-                Text("I read every report. If you gave your email, I will write back").foregroundStyle(Theme.soft)
+                Text(idea ? "I read every idea. If you gave your email, I may write back" : "I read every report. If you gave your email, I will write back").foregroundStyle(Theme.soft)
                 HStack {
                     Spacer()
                     Button("Done") { engine.prompt = nil }.buttonStyle(BrandButtonStyle()).keyboardShortcut(.defaultAction)
                 }
             } else {
-                Text("What went wrong?").font(.ui(13, .semibold))
+                Text(question).font(.ui(13, .semibold))
                 TextEditor(text: $text)
                     .field(lines: 110)
-                    .accessibilityLabel(Text("What went wrong?"))
+                    .accessibilityLabel(Text(question))
                     .disabled(sending)
-                small("For example: what you clicked, what happened, and which car and adapter you have")
+                if !idea { small("For example: what you clicked, what happened, and which car and adapter you have") }
                 Text("Your email, if you want a reply").font(.ui(13, .semibold)).padding(.top, 4)
                 TextField("Optional", text: $email).focused($inEmail).field(bad: checkEmail && !Engine.goodEmail(email)).disabled(sending)
                 if checkEmail, !Engine.goodEmail(email) { small("This email doesn't look right. Fix it, or leave it empty", Theme.warn) }
-                Toggle("Include logs", isOn: $includeLog).padding(.top, 4).disabled(sending)
-                small("The logs help me find the cause, and so do the details of a recent Plugd crash. The license key, hardware id, VIN, your Mac user name and your computer name are removed first")
+                if idea {
+                    small("This sends only what you write here, your Plugd and macOS versions, and if your Mac has Apple Silicon or Intel").padding(.top, 4)
+                } else {
+                    Toggle("Include logs", isOn: $includeLog).padding(.top, 4).disabled(sending)
+                    small("The logs help me find the cause, and so do the details of a recent Plugd crash. The license key, hardware id, VIN, your Mac user name and your computer name are removed first")
+                }
                 Button("See what is sent") { Task { await show() } }.buttonStyle(TextButtonStyle()).font(.ui(12)).disabled(sending || empty)
                 if let problem, !sending {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -351,7 +367,7 @@ struct ReportSheet: View {
                     .padding(.top, 4)
                 }
                 HStack {
-                    if problem != nil { Button("Send by Email") { Task { await sendByEmail() } }.disabled(sending || empty) }
+                    if problem != nil, !idea { Button("Send by Email") { Task { await sendByEmail() } }.disabled(sending || empty) }
                     Spacer()
                     if sending { Wait() }
                     Button("Cancel") { keep(); engine.prompt = nil }.keyboardShortcut(.cancelAction).disabled(sending)
@@ -365,9 +381,9 @@ struct ReportSheet: View {
         .frame(width: 460)
         .onAppear {
             guard start.isEmpty else { return }
-            text = Engine.startText(text, draft: engine.reportDraft.text)
+            text = Engine.startText(text, draft: draft.text)
             start = text
-            email = engine.reportDraft.email
+            email = draft.email
         }
     }
 
@@ -376,13 +392,13 @@ struct ReportSheet: View {
     }
 
     /// Cancel keeps what was typed until Plugd quits: it comes back the next time the form opens.
-    private func keep() { engine.reportDraft = (text == start ? engine.reportDraft.text : text, email) }
+    private func keep() { draft = (text == start ? draft.text : text, email) }
 
     /// The report as it is sent, saved or shown: always the cleaned text, never what the person typed.
     private func report() async -> ReportPayload {
         let log: String?
         let ids: (ids: [String], names: [String])
-        if includeLog {
+        if includeLog, !idea {
             let r = await engine.reportWithIdentifiers()
             log = r.report
             ids = (r.ids, r.names)
@@ -390,7 +406,7 @@ struct ReportSheet: View {
             log = nil
             ids = await engine.loggedIdentifiers()
         }
-        return engine.payload(kind: "problem", text: text, email: email, log: log, ids: ids.ids, names: ids.names)
+        return engine.payload(kind: idea ? "idea" : "problem", text: text, email: email, log: log, ids: ids.ids, names: ids.names)
     }
 
     private func send() async {
@@ -398,7 +414,7 @@ struct ReportSheet: View {
         sending = true
         result = await engine.send(await report())
         sending = false
-        if result == .ok { engine.reportDraft = ("", "") }
+        if result == .ok { draft = ("", "") }
     }
 
     private func sendByEmail() async {
@@ -564,9 +580,10 @@ struct PromptHost: ViewModifier {
             // On its own view: two .sheet modifiers on one view can clash on macOS 12.
             .background(Color.clear.sheet(item: shown) { PromptSheet(prompt: $0).environmentObject(engine).themed(sheet: true) })
             .onAppear {
-                // PLUGD_PROMPT=report|worked|thanks|backup opens that sheet; setupfail, avfail, sitefail and error show a failure. For screenshots.
+                // PLUGD_PROMPT=report|idea|worked|thanks|backup opens that sheet; setupfail, avfail, sitefail and error show a failure. For screenshots.
                 switch ProcessInfo.processInfo.environment["PLUGD_PROMPT"] {
                 case "report": engine.prompt = .report("")
+                case "idea": engine.prompt = .idea
                 case "worked": engine.prompt = .worked(CarInfo(model: "Ford Focus", year: "2018"), Date())
                 case "thanks": engine.starNote = .ask
                 case "backup": engine.prompt = .backup

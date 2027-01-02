@@ -195,6 +195,8 @@ final class Engine: ObservableObject {
     @Published var prompt: Prompt?
     /// What was typed in a report that was not sent.
     var reportDraft = (text: "", email: "")
+    /// The same for an idea.
+    var ideaDraft = (text: "", email: "")
     /// FORScan's log size when FORScan opened, so "Did it work?" reads only this session's part.
     var forscanLogStart: UInt64?
     /// A backup of this FORScan session differed from the one before it.
@@ -264,7 +266,7 @@ final class Engine: ObservableObject {
 
     /// Switches between the two setups. Nothing is deleted, so switching back finds everything as it was.
     func useNative(_ on: Bool) async {
-        guard on != native, !busy, !running else { return }
+        guard on != native, !on || Self.canSkipRosetta, !busy, !running else { return }
         busy = true
         await stopLive()
         await warmTask?.value
@@ -273,14 +275,17 @@ final class Engine: ObservableObject {
         await stopRelay()
         native = on
         UserDefaults.standard.set(on, forKey: "withoutRosetta")
+        pollCount += 1   // discard any background poll started for the other setup
         forscanLogStart = nil
         reinstalled = false
         carLogRead = 0; logSizeChecked = nil   // each setup has its own FORScan log
+        if case .failed = rosetta { rosetta = .waiting }
         wine = .waiting; forscan = .waiting   // a red "failed" belongs to the other setup
         refreshSteps()
         readMappedPort()
         readLicense()
         readInstalledVersion()
+        checkConnected()
         if on, !ready { withoutForscan = false }   // shows Set Up
         say(on ? "Switched to FORScan without Rosetta" : "Switched to FORScan with Rosetta")
         busy = false
@@ -641,11 +646,12 @@ final class Engine: ObservableObject {
                 try await download(from, to: tarball, label: "Downloading Wine", sha: sha) { self.wine = .running($0) }
             }
             var from = url
-            var reused = fm.fileExists(atPath: tarball.path)   // finished before Plugd closed; checked below
+            var reused = fm.isReadableFile(atPath: tarball.path)   // finished before Plugd closed; checked below. One an antivirus app locked is downloaded again
             if !reused {
                 do {
                     reused = try await get(url)
                 } catch {
+                    if error is Blocked { throw error }
                     // The file may have been renamed again; the SHA-256 check below still guards whatever comes back.
                     guard let json = await Self.fetchOnce(release),
                           let moved = Self.wineAsset(inRelease: json, sha: sha), moved != url else { wine = .failed("Download failed"); throw error }
@@ -654,6 +660,7 @@ final class Engine: ObservableObject {
                     do {
                         reused = try await get(moved)
                     } catch {
+                        if error is Blocked { throw error }
                         wine = .failed("Download failed"); throw error   // red text and "Report This Problem", not back to waiting
                     }
                 }
@@ -682,11 +689,12 @@ final class Engine: ObservableObject {
             // Unpack beside the final folder and move it in one step: a full disk must not leave half a Wine that looks installed.
             let wineDir = home.appendingPathComponent("wine"), unpacking = home.appendingPathComponent("wine.unpacking")
             try? fm.removeItem(at: unpacking)
+            defer { try? fm.removeItem(at: unpacking) }
             try fm.createDirectory(at: unpacking, withIntermediateDirectories: true)
             let r = await Self.run("/usr/bin/tar", ["-xf", tarball.path, "-C", unpacking.path])
             guard r.code == 0 else {
-                try? fm.removeItem(at: unpacking)
                 try Blocked.check(tarball)
+                // The download stays: its checksum was right, so the next try (after a full disk, say) can use it.
                 wine = .failed("Unpack failed"); throw Fail("tar: \(r.out.suffix(300))")
             }
             try? fm.removeItem(at: wineDir)
@@ -1350,7 +1358,8 @@ final class Engine: ObservableObject {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         // The curl of a Plugd that quit keeps running: stop it, so two never write one file.
         _ = await Self.run("/usr/bin/pkill", ["-9", "-f", Self.curlWriting(tmp.path)])
-        if sha == nil { try? FileManager.default.removeItem(at: tmp) }
+        // A part an antivirus app locked would fail every later try.
+        if sha == nil || !FileManager.default.isReadableFile(atPath: tmp.path) { try? FileManager.default.removeItem(at: tmp) }
         var resumed = false
         let watcher = Task { @MainActor in
             while !Task.isCancelled {

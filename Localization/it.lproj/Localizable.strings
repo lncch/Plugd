@@ -501,6 +501,12 @@
 "Ask if FORScan worked" = "Chiedi se FORScan ha funzionato";
 "Asks once. Nothing is sent unless you answer Yes" = "Chiede una sola volta. Non viene inviato nulla se non rispondi Sì";
 "Report a Problem" = "Segnala un problema";
+"Suggest a Feature…" = "Suggerisci una funzione…";
+"Suggest a Feature" = "Suggerisci una funzione";
+"What would you like Plugd to do?" = "Cosa vorresti che facesse Plugd?";
+"This sends only what you write here, your Plugd and macOS versions, and if your Mac has Apple Silicon or Intel" = "Viene inviato solo ciò che scrivi qui, le tue versioni di Plugd e macOS e se il tuo Mac ha Apple Silicon o Intel";
+"I read every idea. If you gave your email, I may write back" = "Leggo ogni idea. Se hai lasciato la tua email, potrei risponderti";
+"Could not send. Try again in a few minutes" = "Invio non riuscito. Riprova tra qualche minuto";
 "The logs help me find the cause, and so do the details of a recent Plugd crash. The license key, hardware id, VIN, your Mac user name and your computer name are removed first" = "I log e i dettagli di un recente arresto anomalo di Plugd aiutano a trovare la causa. La chiave di licenza, l’ID hardware, il VIN, il nome utente del Mac e il nome del computer vengono rimossi prima";
 "The report is saved on your Desktop\n\nAttach it to the email that just opened, or send it to plugd@almoayyad.dev" = "Il rapporto è stato salvato sulla Scrivania\n\nAllegalo all’e-mail appena aperta oppure invialo a plugd@almoayyad.dev";
 "For example: what you clicked, what happened, and which car and adapter you have" = "Per esempio: cosa hai selezionato, cosa è successo e quale auto e adattatore hai";

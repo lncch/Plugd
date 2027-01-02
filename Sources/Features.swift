@@ -1049,6 +1049,10 @@ extension Engine {
         let ports = "[Software\\\\Wine\\\\Ports] 1\n#time=1\n\"COM1\"=\"/dev/cu.usbserial-120\"\n"
         if forscanRegistry(ports, key: #"Software\\Wine\\Ports"#)["COM1"] != "/dev/cu.usbserial-120" { fails.append("COM1 not read") }
         if forscanRegistry("REGEDIT4\n\n" + reg + ports, key: #"Software\\Wine\\Ports"#) != ["COM1": "/dev/cu.usbserial-120"] { fails.append("COM1 not read after other keys") }
+        let dupLog = "[GUI Main Window] Hardware Id: \(id)\r\n[GUI Main Window] Hardware Id: \(id)\r\n"
+            + "[GUI Main Window] Windows info: Windows 10, JANES-MACBOOK-A\r\n[GUI Main Window] Windows info: Windows 10, JANES-MACBOOK-A\r\n"
+        let dup = loggedIdentifiers(Data(dupLog.utf8))
+        if dup.ids != [id] || dup.names != ["JANES-MACBOOK-A"] { fails.append("loggedIdentifiers did not deduplicate: \(dup)") }
         if !forscanRegistry(reg, key: "Nope").isEmpty { fails.append("values for a missing key") }
         return fails
     }
