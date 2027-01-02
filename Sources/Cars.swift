@@ -14,7 +14,7 @@ struct Car: Codable, Equatable, Identifiable {
 
     var byHand: Bool { id.contains(Self.added) }
     static let added = " · added "
-    static func newID(_ model: String) -> String { model + added + UUID().uuidString.prefix(8) }
+    static func newID(_ model: String) -> String { model + added + String(UUID().uuidString.prefix(8)) }
 
     var title: String { name ?? (model.isEmpty ? L("Your car") : model) }
     var vinTail: Substring? { tail?.suffix(5) ?? (id.isEmpty || byHand ? nil : id.suffix(5)) }
