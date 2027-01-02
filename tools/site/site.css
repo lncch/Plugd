@@ -139,6 +139,9 @@ figcaption { color: var(--dim); font-size: 14px; margin-top: 14px; }
 .shots { display: grid; }
 .shots > div { grid-area: 1 / 1; transition: opacity .45s var(--ease), transform .6s var(--ease); }
 .shots > [hidden] { display: block; visibility: hidden; opacity: 0; transform: translateY(14px) scale(.985); transition: opacity .3s, transform .3s, visibility 0s .3s; }
+/* while the page loads, so the top picture comes first: these are not fetched yet and their room is kept (see HOLD in build.py) */
+@media screen { .early .shots img { display: none; } .early .shots > div { aspect-ratio: 2080 / 1280; } }
+@media screen and (max-width: 700px) { .early .shots > div { aspect-ratio: 1; } }
 @media (min-width: 1001px) { .side.side .huge { font-size: clamp(32px, 2.95vw, 42px); line-height: 1.1; } [dir=rtl] .side.side .huge { line-height: 1.35; } }
 .pinned { height: 280vh; padding-block: 0; }
 .pinned .pin { position: sticky; top: 0; height: 100vh; display: flex; align-items: center; padding-top: 64px; }
