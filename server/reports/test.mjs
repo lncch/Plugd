@@ -1,7 +1,7 @@
 // node --test server/reports/test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker, { check, issueFor, senderKey } from "./worker.js";
+import worker, { base64, check, issueFor, senderKey } from "./worker.js";
 
 const app = { version: "0.3.9", build: "14", macos: "15.2.0", arch: "arm64" };
 const body = (o) => JSON.stringify(o);
@@ -151,4 +151,88 @@ test("issueFor cuts the title by code points, never inside an emoji", () => {
   const title = issueFor(ok({ kind: "problem", app, text: "a".repeat(59) + "\u{1F697} rest of the line" }), null).title;
   assert.equal(title, "Problem: " + "a".repeat(59) + "\u{1F697}…");
   assert.equal(issueFor(ok({ kind: "problem", app, text: "\u{1F697}".repeat(60) }), null).title, "Problem: " + "\u{1F697}".repeat(60));
+});
+
+test("base64 is the same with and without the runtime's toBase64", () => {
+  const native = Uint8Array.prototype.toBase64;
+  const texts = ["", "a", "ab", "abc", "\u00FC\u{1F697}\uD800", "log line \u0645\u064E\u{1F697}\n".repeat(20000)];
+  const want = texts.map((t) => Buffer.from(t, "utf8").toString("base64"));
+  assert.deepEqual(texts.map(base64), want);
+  try {
+    delete Uint8Array.prototype.toBase64;
+    assert.deepEqual(texts.map(base64), want);
+  } finally {
+    if (native) Object.defineProperty(Uint8Array.prototype, "toBase64", { value: native, writable: true, configurable: true });
+  }
+});
+
+const MAX = 2 * 1024 * 1024;
+// A body that arrives in pieces, as one without a Content-Length does. `end` runs after the last piece.
+function streamed(bytes, { headers = {}, end = (c) => c.close() } = {}) {
+  const seen = { pulled: 0, cancelled: false };
+  let at = 0;
+  const stream = new ReadableStream({
+    pull(c) {
+      if (at >= bytes.length) return end(c);
+      seen.pulled++;
+      c.enqueue(bytes.slice(at, (at += 65536)));
+    },
+    cancel() { seen.cancelled = true; },
+  });
+  const req = new Request("https://reports.almoayyad.dev/report",
+    { method: "POST", body: stream, duplex: "half", headers: { "Content-Type": "application/json", ...headers } });
+  return { req, seen };
+}
+// A valid worked answer padded with spaces to exactly `size` bytes.
+const sized = (size) => Buffer.from(body({ kind: "worked", app }).padEnd(size));
+const answer = async (req, env = fake().env) => { const res = await worker.fetch(req, env); return [res.status, (await res.json()).error]; };
+
+test("handler: a body over the limit without a length is refused, and the reading stops early", async () => {
+  const f = fake();
+  const { req, seen } = streamed(new Uint8Array(8 * MAX).fill(97));
+  assert.equal(req.headers.get("Content-Length"), null);
+  assert.deepEqual(await answer(req, f.env), [413, "too big"]);
+  assert.ok(seen.cancelled);
+  assert.ok(seen.pulled <= MAX / 65536 + 3, `${seen.pulled} pieces read`);
+  assert.equal(f.calls.length, 0);
+});
+
+test("handler: the limit is exact", async () => {
+  const bom = Buffer.from([0xef, 0xbb, 0xbf]);
+  assert.deepEqual(await answer(streamed(sized(MAX)).req), [200, undefined]);
+  assert.deepEqual(await answer(streamed(sized(MAX + 1)).req), [413, "too big"]);
+  assert.deepEqual(await answer(streamed(Buffer.concat([bom, sized(MAX)])).req), [200, undefined]);
+  assert.deepEqual(await answer(streamed(Buffer.concat([bom, sized(MAX + 1)])).req), [413, "too big"]);
+});
+
+test("handler: a wrong Content-Length does not get past the limit", async () => {
+  assert.deepEqual(await answer(streamed(sized(MAX + 100), { headers: { "Content-Length": "10" } }).req), [413, "too big"]);
+  assert.deepEqual(await answer(streamed(sized(100), { headers: { "Content-Length": String(MAX + 1) } }).req), [413, "too big"]);
+});
+
+test("handler: invalid UTF-8 counts as the text it turns into, and no body is not JSON", async () => {
+  // Each bad byte becomes a 3-byte replacement character.
+  const junk = Buffer.alloc(MAX / 2, 0xff);
+  assert.deepEqual(await answer(streamed(junk).req), [413, "too big"]);
+  assert.deepEqual(await answer(streamed(junk.subarray(0, 100)).req), [400, "not JSON"]);
+  const bad = Buffer.from(body({ kind: "problem", app, text: "a?b" }));
+  bad[bad.indexOf("?")] = 0xff;
+  assert.deepEqual(await answer(streamed(bad).req), [200, undefined]);
+  const none = new Request("https://reports.almoayyad.dev/report", { method: "POST", headers: { "Content-Type": "application/json" } });
+  assert.deepEqual(await answer(none), [400, "not JSON"]);
+});
+
+test("handler: a client that drops half way saves nothing", async () => {
+  const f = fake();
+  const { req } = streamed(sized(100000), { end: (c) => c.error(new Error("connection lost")) });
+  await assert.rejects(worker.fetch(req, f.env), /connection lost/);
+  assert.equal(f.calls.length, 0);
+});
+
+test("check: long text with an emoji across the cut is counted in code points", () => {
+  const car = "\u{1F697}";
+  ok({ kind: "problem", app, text: "a".repeat(4999) + car });
+  bad({ kind: "problem", app, text: "a".repeat(5000) + car }, "text");
+  ok({ kind: "problem", app, text: car.repeat(4999) + "a" });   // 9999 units
+  bad({ kind: "problem", app, text: car.repeat(5000) + "a" }, "text");   // 10001 units
 });

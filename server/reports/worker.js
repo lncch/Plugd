@@ -6,7 +6,8 @@ const LINKS = ["usb", "bluetooth", "wifi"];
 
 const fail = (status, error) => ({ ok: false, status, error });
 // Lengths count Unicode code points, as the app does (Arabic with vowel marks is 2 UTF-16 units a letter).
-const str = (v, max) => typeof v === "string" && [...v].length <= max;
+// A code point is at most 2 units, so a longer string is refused before spreading it (slow for megabytes).
+const str = (v, max) => typeof v === "string" && v.length <= 2 * max && [...v].length <= max;
 
 /** Checks a request body. Returns { ok: true, report } with only the known fields, or { ok: false, status, error }. */
 export function check(raw, size) {
@@ -73,8 +74,9 @@ export function issueFor(r, logPath) {
   };
 }
 
-function base64(text) {
+export function base64(text) {
   const bytes = new TextEncoder().encode(text);
+  if (bytes.toBase64) return bytes.toBase64();   // native, far less CPU than the loop
   let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(bin);
@@ -107,6 +109,18 @@ export function senderKey(ip) {
 
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
 
+// Content-Length can be left out or wrong, so count while reading and stop at the limit. null: too big.
+async function readBody(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req.body ?? []) {
+    // +3: a byte order mark is not part of the text, and check() measures the text.
+    if ((size += chunk.byteLength) > MAX_BODY + 3) return null;
+    chunks.push(chunk);
+  }
+  return new Response(new Blob(chunks)).text();   // decoded the same way as req.text()
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -120,7 +134,8 @@ export default {
       if (limiter && !(await limiter.limit({ key })).success) return json({ ok: false, error: "too many reports, try again in a minute" }, 429);
     }
     if (Number(req.headers.get("Content-Length") ?? 0) > MAX_BODY) return json({ ok: false, error: "too big" }, 413);
-    const raw = await req.text();
+    const raw = await readBody(req);
+    if (raw === null) return json({ ok: false, error: "too big" }, 413);
     const c = check(raw, new TextEncoder().encode(raw).length);
     if (!c.ok) return json({ ok: false, error: c.error }, c.status);
     const r = c.report;
