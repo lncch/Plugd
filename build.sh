@@ -110,7 +110,7 @@ DMG=$(mktemp -d)
 cp -R "$APP" "$DMG/"
 ln -s /Applications "$DMG/Applications"
 rm -f Plugd.dmg
-hdiutil create -quiet -volname Plugd -srcfolder "$DMG" -format UDZO Plugd.dmg
+hdiutil create -quiet -volname Plugd -srcfolder "$DMG" -format ULMO Plugd.dmg
 rm -rf "$DMG"
 if [ -n "$NOTARY" ]; then
   codesign --force --timestamp --sign "$ID" Plugd.dmg
