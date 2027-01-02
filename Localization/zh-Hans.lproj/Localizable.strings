@@ -501,6 +501,12 @@
 "Ask if FORScan worked" = "询问 FORScan 是否正常工作";
 "Asks once. Nothing is sent unless you answer Yes" = "只询问一次。除非你回答“是”，否则不会发送任何内容";
 "Report a Problem" = "报告问题";
+"Suggest a Feature…" = "建议新功能…";
+"Suggest a Feature" = "建议新功能";
+"What would you like Plugd to do?" = "你希望 Plugd 做什么？";
+"This sends only what you write here, your Plugd and macOS versions, and if your Mac has Apple Silicon or Intel" = "只会发送你在这里写的内容、你的 Plugd 和 macOS 版本，以及你的 Mac 使用 Apple 芯片还是 Intel";
+"I read every idea. If you gave your email, I may write back" = "每条建议我都会看。如果你留了邮箱，我可能会回复你";
+"Could not send. Try again in a few minutes" = "无法发送。请过几分钟再试";
 "The logs help me find the cause, and so do the details of a recent Plugd crash. The license key, hardware id, VIN, your Mac user name and your computer name are removed first" = "日志和最近一次 Plugd 崩溃的详细信息有助于查找原因。许可证密钥、硬件 ID、VIN、Mac 用户名和电脑名称会先被删除";
 "The report is saved on your Desktop\n\nAttach it to the email that just opened, or send it to plugd@almoayyad.dev" = "报告已保存到桌面\n\n将其附加到刚打开的电子邮件中，或发送至 plugd@almoayyad.dev";
 "For example: what you clicked, what happened, and which car and adapter you have" = "例如：你点按了什么、发生了什么，以及你使用的车辆和适配器";

@@ -1,5 +1,5 @@
 // Plugd's report server (Cloudflare Worker). The app posts here (Sources/Report.swift);
-// reports land as issues in the private repo lncch/plugd-reports, and problem reports email the owner.
+// reports land as issues in the private repo lncch/plugd-reports, and problems and ideas email the owner.
 const REPO = "lncch/plugd-reports";
 const MAX_BODY = 2 * 1024 * 1024;
 const LINKS = ["usb", "bluetooth", "wifi"];
@@ -15,8 +15,8 @@ export function check(raw, size) {
   let r;
   try { r = JSON.parse(raw); } catch { return fail(400, "not JSON"); }
   if (!r || typeof r !== "object") return fail(400, "not an object");
-  if (!["problem", "worked"].includes(r.kind)) return fail(400, "kind");
-  if (r.kind === "problem" && !(str(r.text, 5000) && r.text.trim())) return fail(400, "text");
+  if (!["problem", "worked", "idea"].includes(r.kind)) return fail(400, "kind");
+  if (r.kind !== "worked" && !(str(r.text, 5000) && r.text.trim())) return fail(400, "text");
   if (r.text != null && !str(r.text, 5000)) return fail(400, "text");
   // Not checked further: Plugd 0.4.4 and older send typos, and the report matters more. It shows as code, so it can't do anything.
   if (r.email != null && !str(r.email, 200)) return fail(400, "email");
@@ -63,12 +63,18 @@ export function issueFor(r, logPath) {
       labels: ["worked"],
     };
   }
-  const first = [...cell(r.text.trim().split(/\r?\n/)[0])];   // code points, so an emoji is never cut in half
+  const line = r.text.trim().split(/\r?\n/).map(cell).find(Boolean) || "(no title)";
+  const first = [...line];   // code points, so an emoji is never cut in half
+  const title = first.length > 60 ? first.slice(0, 60).join("") + "…" : first.join("");
+  const reply = `| Reply to | ${r.email?.trim() ? code(r.email) : "no email given"} |`;
+  if (r.kind === "idea") {
+    return { title: `Idea: ${title}`, body: fence(r.text) + `\n\n| | |\n|---|---|\n| App | ${code(app)} |\n${reply}`, labels: ["idea"] };
+  }
   return {
-    title: `Problem: ${first.length > 60 ? first.slice(0, 60).join("") + "…" : first.join("")}`,
+    title: `Problem: ${title}`,
     body: fence(r.text) + "\n\n| | |\n|---|---|\n"
       + `| App | ${code(app)} |\n| Adapter | ${code(ad)} |\n${named}`
-      + `| Reply to | ${r.email?.trim() ? code(r.email) : "no email given"} |\n`
+      + `${reply}\n`
       + `| Log | ${logPath ? `[${logPath}](../blob/main/${logPath})` : "not included"} |`,
     labels: ["problem"],
   };

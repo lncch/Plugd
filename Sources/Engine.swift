@@ -195,6 +195,8 @@ final class Engine: ObservableObject {
     @Published var prompt: Prompt?
     /// What was typed in a report that was not sent.
     var reportDraft = (text: "", email: "")
+    /// The same for an idea.
+    var ideaDraft = (text: "", email: "")
     /// FORScan's log size when FORScan opened, so "Did it work?" reads only this session's part.
     var forscanLogStart: UInt64?
     /// A backup of this FORScan session differed from the one before it.
