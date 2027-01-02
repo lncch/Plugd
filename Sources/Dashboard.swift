@@ -426,6 +426,8 @@ private struct Traces: View {
         }
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named(Board.space)).onChanged { board.drag($0, listed: false, engine) }.onEnded { board.drop($0, engine) })
+        // Back on screen: draw what was read meanwhile at once, also when the adapter has stopped answering since.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { _ in readings.objectWillChange.send() }
     }
 
     private func row(_ pid: ELM.PID) -> some View { TraceRow(pid: pid, value: readings.live[pid.id], history: readings.history[pid.id] ?? []) }
@@ -660,6 +662,7 @@ enum DashboardTests {
         if Trace.scale([90, 91], least: 10, old: 0...200) == 0...200 { fails.append("trace scale stayed too large") }
         let kept = Trace.pushed(.init(t: 100, v: 4), onto: [.init(t: 10, v: 1), .init(t: 50, v: 2)])
         if kept != [.init(t: 50, v: 2), .init(t: 100, v: 4)] { fails.append("trace history keep") }
+        if !Readings.seen([(.borderless, []), (.titled, .visible)]) || Readings.seen([(.borderless, .visible), (.titled, [])]) || Readings.seen([]) { fails.append("readings drawn only when a window is seen") }
         return fails
     }
 }
