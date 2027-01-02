@@ -266,7 +266,7 @@ final class Engine: ObservableObject {
 
     /// Switches between the two setups. Nothing is deleted, so switching back finds everything as it was.
     func useNative(_ on: Bool) async {
-        guard on != native, !busy, !running else { return }
+        guard on != native, !on || Self.canSkipRosetta, !busy, !running else { return }
         busy = true
         await stopLive()
         await warmTask?.value
@@ -275,14 +275,17 @@ final class Engine: ObservableObject {
         await stopRelay()
         native = on
         UserDefaults.standard.set(on, forKey: "withoutRosetta")
+        pollCount += 1   // discard any background poll started for the other setup
         forscanLogStart = nil
         reinstalled = false
         carLogRead = 0; logSizeChecked = nil   // each setup has its own FORScan log
+        if case .failed = rosetta { rosetta = .waiting }
         wine = .waiting; forscan = .waiting   // a red "failed" belongs to the other setup
         refreshSteps()
         readMappedPort()
         readLicense()
         readInstalledVersion()
+        checkConnected()
         if on, !ready { withoutForscan = false }   // shows Set Up
         say(on ? "Switched to FORScan without Rosetta" : "Switched to FORScan with Rosetta")
         busy = false
@@ -641,6 +644,7 @@ final class Engine: ObservableObject {
             do {
                 try await download(url, to: tarball, label: "Downloading Wine") { self.wine = .running($0) }
             } catch {
+                if error is Blocked { throw error }
                 // The file may have been renamed again; the SHA-256 check below still guards whatever comes back.
                 guard let json = await Self.fetchOnce(release),
                       let moved = Self.wineAsset(inRelease: json, sha: sha), moved != url else { wine = .failed("Download failed"); throw error }
@@ -648,6 +652,7 @@ final class Engine: ObservableObject {
                 do {
                     try await download(moved, to: tarball, label: "Downloading Wine") { self.wine = .running($0) }
                 } catch {
+                    if error is Blocked { throw error }
                     wine = .failed("Download failed"); throw error   // red text and "Report This Problem", not back to waiting
                 }
             }
@@ -663,11 +668,12 @@ final class Engine: ObservableObject {
             // Unpack beside the final folder and move it in one step: a full disk must not leave half a Wine that looks installed.
             let wineDir = home.appendingPathComponent("wine"), unpacking = home.appendingPathComponent("wine.unpacking")
             try? fm.removeItem(at: unpacking)
+            defer { try? fm.removeItem(at: unpacking) }
             try fm.createDirectory(at: unpacking, withIntermediateDirectories: true)
             let r = await Self.run("/usr/bin/tar", ["-xf", tarball.path, "-C", unpacking.path])
             guard r.code == 0 else {
-                try? fm.removeItem(at: unpacking)
                 try Blocked.check(tarball)
+                try? fm.removeItem(at: tarball)
                 wine = .failed("Unpack failed"); throw Fail("tar: \(r.out.suffix(300))")
             }
             try? fm.removeItem(at: wineDir)
