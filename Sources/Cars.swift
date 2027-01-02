@@ -169,7 +169,7 @@ extension Engine {
         guard (try? f.seek(toOffset: from)) != nil, let data = try? f.readToEnd(), let end = data.lastIndex(of: 10) else { return ([], from) }
         // A line FORScan is still writing waits for the next look.
         let whole = data[data.startIndex...end]
-        return (logCars(String(decoding: whole, as: UTF8.self)), from + UInt64(whole.count))
+        return (logCars(Engine.logLines(whole, with: " Vehicle] ")), from + UInt64(whole.count))
     }
 
     /// Every car in the log, oldest first, each once at its last place.
@@ -230,6 +230,7 @@ extension Engine {
         let demo = "2026 [Ford Vehicle] Ford Focus Zetec 1.8L 2002 MY, VIN: FOR*********\r\n"
         let got = logCars(a + b + demo + a)
         check("log", got.map(\.id) == ["Ford Transit · VIN …23456", "Ford Focus · VIN …11111"] && got.first?.model == "Ford Transit Connect" && got.last?.year == "2018")
+        check("car lines from bytes", logCars(Engine.logLines(Data(("noise\r\n" + a + "x\rVehicle]\n" + b + demo + a.dropLast()).utf8), with: " Vehicle] ")) == got)
         let draft = Car(name: "Blue one")
         let (first, id) = merged([draft], [got[1]])
         check("draft moves to the first car", first.count == 1 && first[0].name == "Blue one" && id == got[1].id)
